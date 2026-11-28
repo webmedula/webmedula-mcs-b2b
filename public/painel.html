@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Painel do portal · MCS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header class="topo"><div class="wrap topo-linha">
+    <a class="marca" href="/painel"><span class="marca-nome">MCS</span><span class="marca-sub">Painel do portal de atacado</span></a>
+    <div class="topo-acoes"><a class="btn btn-linha btn-pequeno" href="/" target="_blank">Ver o site</a><button class="btn btn-faixa btn-pequeno" id="sair" hidden>Sair</button></div>
+  </div></header>
+  <main class="wrap painel">
+    <form id="entrar" class="form-caixa" style="max-width:420px;margin:40px auto">
+      <h1 style="font-size:1.4rem;margin-bottom:16px">Entrar no painel</h1>
+      <div id="entrar-msg"></div>
+      <div class="campo"><label for="senha">Senha do painel</label><input id="senha" type="password" autocomplete="current-password" required></div>
+      <button class="btn btn-escuro" type="submit">Entrar</button>
+    </form>
+    <div id="app" hidden>
+      <div class="abas" role="tablist">
+        <button role="tab" data-aba="geral" aria-selected="true">Visão geral</button>
+        <button role="tab" data-aba="produtos" aria-selected="false">Produtos</button>
+        <button role="tab" data-aba="planilha" aria-selected="false">Planilha</button>
+        <button role="tab" data-aba="cadastros" aria-selected="false">Cadastros <span id="n-pend"></span></button>
+      </div>
+      <div id="aviso"></div>
+      <section data-painel="geral"></section>
+      <section data-painel="produtos" hidden>
+        <div class="barra">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input id="p-busca" placeholder="Buscar por código ou nome" style="padding:.55em .8em;border:1px solid var(--borda);border-radius:4px;min-width:260px">
+            <select id="p-filtro" style="padding:.55em;border:1px solid var(--borda);border-radius:4px">
+              <option value="todos">Todos</option><option value="visiveis">No site</option><option value="ocultos">Fora do site</option>
+              <option value="sem-foto">No site sem foto</option><option value="sem-aplicacao">No site sem aplicação</option>
+            </select>
+          </div>
+          <span id="p-total" class="muted"></span>
+        </div>
+        <div style="overflow-x:auto"><table class="tabela"><thead><tr><th></th><th>Código</th><th>Nome no site</th><th>Estoque</th><th>Site</th><th></th></tr></thead><tbody id="p-lista"></tbody></table></div>
+      </section>
+      <section data-painel="planilha" hidden>
+        <div class="form-caixa" style="max-width:900px">
+          <h2 style="font-size:1.2rem;margin-bottom:10px">Preencher vários produtos pelo Excel</h2>
+          <p class="muted">Baixe a planilha, preencha aplicações e dados técnicos e cole de volta aqui. Célula vazia não mexe no que já está salvo. Listas usam a barra vertical: <code>Volvo FH|Scania R</code>.</p>
+          <p><a class="btn btn-escuro btn-pequeno" id="baixar" href="#">Baixar planilha atual (CSV)</a></p>
+          <div class="campo"><label for="csv">Cole aqui o conteúdo do CSV (ou escolha o arquivo)</label><input type="file" id="csv-arquivo" accept=".csv,text/csv"><textarea id="csv" rows="10" style="font-family:monospace;font-size:.85rem"></textarea></div>
+          <button class="btn btn-faixa" id="importar">Importar</button>
+          <div id="import-msg" style="margin-top:14px"></div>
+        </div>
+      </section>
+      <section data-painel="cadastros" hidden>
+        <div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Data</th><th>Empresa</th><th>Contato</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody id="c-lista"></tbody></table></div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="editar">
+    <form method="dialog" id="editar-form">
+      <div class="dialogo-cabeca"><strong id="e-titulo"></strong><button value="cancelar" class="btn btn-linha btn-pequeno" formnovalidate>Fechar</button></div>
+      <div class="dialogo-corpo">
+        <p class="muted" id="e-tiny" style="font-size:.88rem"></p>
+        <label style="display:flex;gap:16px;margin-bottom:14px;flex-wrap:wrap">
+          <span><input type="checkbox" id="e-visivel"> Mostrar no site</span>
+          <span><input type="checkbox" id="e-destaque"> Destaque na página inicial</span>
+          <span><input type="checkbox" id="e-lancamento"> Marcar como lançamento</span>
+        </label>
+        <div class="campo"><label for="e-nome">Nome no site</label><input id="e-nome" placeholder="Em branco usa o nome do Tiny"></div>
+        <div class="duas">
+          <div class="campo"><label for="e-linha">Linha de produto</label><input id="e-linha" list="linhas-sugestao" placeholder="Em branco usa a categoria do Tiny"></div>
+          <div class="campo"><label for="e-multiplo">Venda em múltiplos de</label><input id="e-multiplo" type="number" min="1" step="1"></div>
+          <div class="campo"><label for="e-tensao">Tensão</label><input id="e-tensao" list="tensoes" placeholder="12V, 24V, 12/24V"></div>
+          <div class="campo"><label for="e-tecnologia">Tecnologia</label><input id="e-tecnologia" list="tecnologias" placeholder="LED ou Lâmpada"></div>
+          <div class="campo"><label for="e-cor">Cor da lente</label><input id="e-cor" list="cores"></div>
+          <div class="campo"><label for="e-lado">Lado</label><input id="e-lado" list="lados"></div>
+        </div>
+        <div class="campo"><label for="e-aplicacoes">Aplicações</label><input id="e-aplicacoes" placeholder="Separe por vírgula: Volvo FH, Scania R, Randon"><span class="ajuda">Montadora e modelo, ou implementadora. Use “Universal” quando servir em tudo.</span></div>
+        <div class="campo"><label for="e-refs">Referências originais</label><input id="e-refs" placeholder="Códigos da montadora ou de concorrentes, separados por vírgula"></div>
+        <div class="campo"><label for="e-relacionados">Produtos relacionados</label><input id="e-relacionados" placeholder="Códigos MCS, separados por vírgula (ex.: o par do outro lado)"></div>
+        <div class="campo"><label for="e-resumo">Descrição curta</label><textarea id="e-resumo" rows="3"></textarea></div>
+        <h3 style="font-size:1rem;margin:10px 0">Ficha técnica extra</h3>
+        <div id="e-ficha"></div>
+        <button type="button" class="btn btn-linha btn-pequeno" id="e-mais">Adicionar linha</button>
+      </div>
+      <div class="dialogo-pe"><span id="e-msg" class="muted" style="margin-right:auto"></span><button value="cancelar" class="btn btn-linha" style="color:var(--tinta)" formnovalidate>Cancelar</button><button type="button" class="btn btn-faixa" id="e-salvar">Salvar</button></div>
+    </form>
+  </dialog>
+  <datalist id="tensoes"><option>12V</option><option>24V</option><option>12/24V</option></datalist>
+  <datalist id="tecnologias"><option>LED</option><option>Lâmpada</option></datalist>
+  <datalist id="cores"><option>Âmbar</option><option>Vermelha</option><option>Cristal</option><option>Bicolor</option><option>Tricolor</option></datalist>
+  <datalist id="lados"><option>Direito</option><option>Esquerdo</option><option>Par</option><option>Universal</option></datalist>
+  <datalist id="linhas-sugestao"></datalist>
+  <script src="/js/painel.js"></script>
+</body>
+</html>

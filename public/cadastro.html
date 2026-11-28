@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastrar CNPJ · MCS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <div id="topo"></div>
+  <main>
+    <div class="pagina-topo">
+      <div class="wrap">
+        <div class="trilha"><a href="/">Início</a> / Cadastro</div>
+        <h1 style="font-size:clamp(1.6rem,3vw,2.4rem)">Cadastre a sua empresa</h1>
+        <p>Venda só para CNPJ. Buscamos os dados na Receita Federal e o comercial aprova em horário comercial.</p>
+      </div>
+    </div>
+    <div class="wrap" style="display:grid;grid-template-columns:minmax(0,640px) 1fr;gap:40px;padding:32px 20px 64px;align-items:start" id="cadastro-grade">
+      <form class="form-caixa" id="form" novalidate>
+        <div id="msg"></div>
+        <div class="campo">
+          <label for="cnpj">CNPJ da empresa</label>
+          <div style="display:flex;gap:8px">
+            <input id="cnpj" name="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off" required>
+            <button type="button" class="btn btn-escuro" id="consultar">Consultar</button>
+          </div>
+        </div>
+        <div id="receita"></div>
+        <div class="duas">
+          <div class="campo"><label for="contatoNome">Seu nome</label><input id="contatoNome" name="contatoNome" autocomplete="name" required></div>
+          <div class="campo"><label for="tipoCliente">Tipo de empresa</label><select id="tipoCliente" name="tipoCliente"></select></div>
+          <div class="campo"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" required></div>
+          <div class="campo"><label for="telefone">Telefone ou WhatsApp</label><input id="telefone" name="telefone" type="tel" autocomplete="tel" placeholder="(00) 00000-0000" required></div>
+        </div>
+        <div class="campo"><label for="mensagem">Quer dizer algo ao comercial? <span class="muted">(opcional)</span></label><textarea id="mensagem" name="mensagem" rows="3" placeholder="Linhas que mais vende, região que atende…"></textarea></div>
+        <input class="isca" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:18px"><input type="checkbox" id="aceite" style="margin-top:5px"> <span>Autorizo a MCS a usar estes dados para analisar o cadastro e entrar em contato comercial.</span></label>
+        <button class="btn btn-faixa" type="submit" id="enviar">Enviar cadastro</button>
+      </form>
+      <div>
+        <h2 style="font-size:1.3rem;margin-bottom:12px">Depois de enviar</h2>
+        <ol class="passos" style="grid-template-columns:1fr;gap:18px">
+          <li><h3>Análise</h3><p>Conferimos o CNPJ e o ramo da empresa.</p></li>
+          <li><h3>Aprovação</h3><p>Avisamos pelo e-mail ou WhatsApp informado e liberamos a tabela de preço.</p></li>
+          <li><h3>Pedido</h3><p>Você compra pelo portal ou direto com o comercial.</p></li>
+        </ol>
+      </div>
+    </div>
+  </main>
+  <div id="rodape"></div>
+  <script src="/js/comum.js"></script>
+  <script src="/js/cadastro.js"></script>
+</body>
+</html>

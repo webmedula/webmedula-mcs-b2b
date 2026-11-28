@@ -1,0 +1,245 @@
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CHAVE = 'mcs-painel-senha';
+  let senha = '';
+  try { senha = sessionStorage.getItem(CHAVE) || ''; } catch {}
+
+  async function api(url, opcoes = {}) {
+    const res = await fetch(url, { ...opcoes, headers: { 'x-admin-key': senha, ...(opcoes.headers || {}) } });
+    const tipo = res.headers.get('content-type') || '';
+    const dados = tipo.includes('json') ? await res.json().catch(() => ({})) : await res.text();
+    if (res.status === 401) { sair(); throw new Error(dados.erro || 'Senha incorreta.'); }
+    if (!res.ok) throw new Error(dados.erro || `Erro ${res.status}`);
+    return dados;
+  }
+
+  const quando = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca');
+  const aviso = (tipo, texto) => { $('aviso').innerHTML = texto ? `<div class="msg msg-${tipo}">${texto}</div>` : ''; };
+
+  function sair() {
+    senha = '';
+    try { sessionStorage.removeItem(CHAVE); } catch {}
+    $('app').hidden = true; $('entrar').hidden = false; $('sair').hidden = true;
+  }
+  $('sair').addEventListener('click', sair);
+
+  $('entrar').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    senha = $('senha').value;
+    try {
+      await api('/api/painel/status');
+      try { sessionStorage.setItem(CHAVE, senha); } catch {}
+      abrir();
+    } catch (err) {
+      $('entrar-msg').innerHTML = `<div class="msg msg-erro">${esc(err.message)}</div>`;
+    }
+  });
+
+  // ---------- Abas ----------
+  document.querySelector('.abas').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-aba]');
+    if (b) mostrar(b.dataset.aba);
+  });
+  function mostrar(aba) {
+    document.querySelectorAll('[data-aba]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.aba === aba)));
+    document.querySelectorAll('[data-painel]').forEach((s) => (s.hidden = s.dataset.painel !== aba));
+    history.replaceState(null, '', `#${aba}`);
+    if (aba === 'geral') geral();
+    if (aba === 'produtos') produtos();
+    if (aba === 'cadastros') cadastros();
+  }
+
+  function abrir() {
+    $('entrar').hidden = true; $('app').hidden = false; $('sair').hidden = false;
+    if (new URLSearchParams(location.search).get('tiny') === 'ok') aviso('ok', 'Tiny conectado. A primeira sincronização começou e pode levar alguns minutos.');
+    mostrar((location.hash || '#geral').slice(1) || 'geral');
+  }
+
+  // ---------- Visão geral ----------
+  let relogio = null;
+  async function geral() {
+    const s = await api('/api/painel/status').catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!s) return;
+    $('n-pend').textContent = s.totais.cadastrosPendentes ? `(${s.totais.cadastrosPendentes})` : '';
+    const t = s.tiny.authenticated;
+    const sy = s.sync;
+    document.querySelector('[data-painel="geral"]').innerHTML = `
+      ${s.demo ? '<div class="msg msg-info">Modo demonstração: o site mostra produtos de exemplo porque o Tiny ainda não foi conectado e sincronizado.</div>' : ''}
+      <div class="cartoes">
+        <div class="cartao-num"><strong>${s.totais.visiveis}</strong><span>produtos no site</span></div>
+        <div class="cartao-num"><strong>${s.totais.noPortal}</strong><span>produtos lidos do Tiny</span></div>
+        <div class="cartao-num"><strong>${s.totais.semFoto}</strong><span>no site sem foto</span></div>
+        <div class="cartao-num"><strong>${s.totais.semAplicacao}</strong><span>no site sem aplicação</span></div>
+        <div class="cartao-num"><strong>${s.totais.cadastrosPendentes}</strong><span>cadastros esperando análise</span></div>
+      </div>
+      <div class="form-caixa" style="display:grid;gap:12px">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+          <div><strong>Tiny</strong>: ${t ? '<span class="tag tag-ok">conectado</span>' : '<span class="tag tag-nao">não conectado</span>'}</div>
+          <button class="btn btn-escuro btn-pequeno" id="conectar">${t ? 'Reconectar Tiny' : 'Conectar Tiny'}</button>
+        </div>
+        <div>Catálogo sincronizado em <strong>${quando(sy.ultimoCatalogo)}</strong> (a cada ${s.regras.syncProdutosHoras} h). Estoque em <strong>${quando(sy.ultimoEstoque)}</strong> (a cada ${s.regras.syncEstoqueMinutos} min).</div>
+        ${sy.rodando ? `<div class="msg msg-info" style="margin:0">Sincronizando ${esc(sy.rodando)}… ${sy.detalhesLidos ? `${sy.detalhesLidos} detalhe(s) lidos até agora.` : ''}</div>` : ''}
+        ${sy.ultimoErro ? `<div class="msg msg-erro" style="margin:0">Último erro: ${esc(sy.ultimoErro)}</div>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-faixa btn-pequeno" data-sync="catalogo" ${!t || sy.rodando ? 'disabled' : ''}>Sincronizar tudo agora</button>
+          <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-sync="estoque" ${!t || sy.rodando ? 'disabled' : ''}>Só o estoque</button>
+        </div>
+        <p class="muted" style="margin:0;font-size:.88rem">O portal só lê o Tiny. Regras: ${s.regras.visibilidade === 'manual' ? 'só aparecem produtos ligados aqui' : 'todo produto ativo aparece, salvo os que você desligar'}${s.regras.categorias.length ? `; categorias: ${esc(s.regras.categorias.join(', '))}` : ''}; estoque mostrado em ${s.regras.estoqueExibicao === 'numero' ? 'número' : 'faixas'}. Versão ${esc(s.versao)}.</p>
+      </div>`;
+    $('conectar').onclick = async () => {
+      try { const r = await api('/api/painel/tiny/login-url', { method: 'POST' }); location.href = r.url; } catch (e) { aviso('erro', esc(e.message)); }
+    };
+    document.querySelectorAll('[data-sync]').forEach((b) => (b.onclick = async () => {
+      try { await api(`/api/painel/sync/${b.dataset.sync}`, { method: 'POST' }); aviso('ok', 'Sincronização iniciada.'); setTimeout(geral, 1500); } catch (e) { aviso('erro', esc(e.message)); }
+    }));
+    clearTimeout(relogio);
+    if (sy.rodando) relogio = setTimeout(() => !document.querySelector('[data-painel="geral"]').hidden && geral(), 5000);
+  }
+
+  // ---------- Produtos ----------
+  let itens = [];
+  let atrasoBusca = null;
+  async function produtos() {
+    const q = encodeURIComponent($('p-busca').value);
+    const r = await api(`/api/painel/produtos?q=${q}&filtro=${$('p-filtro').value}`).catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    itens = r.itens;
+    const linhas = [...new Set(itens.map((i) => i.conteudo.linha).filter(Boolean))];
+    $('linhas-sugestao').innerHTML = linhas.map((l) => `<option>${esc(l)}</option>`).join('');
+    $('p-total').textContent = `${r.total} produto(s)${r.total > itens.length ? `, mostrando ${itens.length}` : ''}`;
+    $('p-lista').innerHTML = itens.map((p, i) => `<tr>
+      <td>${p.foto ? `<img src="${esc(p.foto)}" alt="">` : '<span class="tag tag-esp">sem foto</span>'}</td>
+      <td>${esc(p.codigo)}</td>
+      <td>${esc(p.conteudo.nome || p.descricao)}<br><span class="muted" style="font-size:.82rem">${esc(p.conteudo.linha || p.categoria || '')}${p.conteudo.aplicacoes?.length ? '' : ' · <span style="color:var(--alerta)">sem aplicação</span>'}</span></td>
+      <td>${p.estoque ?? '–'}</td>
+      <td><label><input type="checkbox" data-vis="${i}" ${p.visivel ? 'checked' : ''} ${p.situacao !== 'A' ? 'disabled title="Inativo no Tiny"' : ''}> ${p.situacao !== 'A' ? '<span class="tag">inativo</span>' : ''}</label></td>
+      <td><button class="btn btn-escuro btn-pequeno" data-editar="${i}">Editar</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum produto.</td></tr>';
+  }
+  $('p-busca').addEventListener('input', () => { clearTimeout(atrasoBusca); atrasoBusca = setTimeout(produtos, 300); });
+  $('p-filtro').addEventListener('change', produtos);
+  $('p-lista').addEventListener('change', async (e) => {
+    const i = e.target.dataset.vis;
+    if (i == null) return;
+    try { await api(`/api/painel/produtos/${encodeURIComponent(itens[i].codigo)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ visivel: e.target.checked }) }); }
+    catch (err) { aviso('erro', esc(err.message)); e.target.checked = !e.target.checked; }
+  });
+  $('p-lista').addEventListener('click', (e) => {
+    const i = e.target.closest('[data-editar]')?.dataset.editar;
+    if (i != null) editar(itens[i]);
+  });
+
+  // ---------- Edição ----------
+  let editando = null;
+  const lista = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
+  function linhaFicha(r = '', v = '') {
+    const d = document.createElement('div');
+    d.className = 'linha-ficha';
+    d.innerHTML = `<input placeholder="Ex.: Grau de proteção" value="${esc(r)}"><input placeholder="Ex.: IP67" value="${esc(v)}"><button type="button" class="btn btn-linha btn-pequeno" style="color:var(--tinta)" aria-label="Remover linha">✕</button>`;
+    d.querySelector('button').onclick = () => d.remove();
+    $('e-ficha').appendChild(d);
+  }
+  $('e-mais').onclick = () => linhaFicha();
+  function editar(p) {
+    editando = p;
+    const c = p.conteudo;
+    $('e-titulo').textContent = `${p.codigo}`;
+    $('e-tiny').textContent = `No Tiny: ${p.descricao}${p.categoria ? ` (${p.categoria})` : ''}`;
+    $('e-visivel').checked = p.visivel;
+    $('e-destaque').checked = !!c.destaque;
+    $('e-lancamento').checked = !!c.lancamento;
+    $('e-nome').value = c.nome || '';
+    $('e-linha').value = c.linha || '';
+    $('e-multiplo').value = c.multiploVenda || '';
+    $('e-tensao').value = c.tensao || '';
+    $('e-tecnologia').value = c.tecnologia || '';
+    $('e-cor').value = c.cor || '';
+    $('e-lado').value = c.lado || '';
+    $('e-aplicacoes').value = (c.aplicacoes || []).join(', ');
+    $('e-refs').value = (c.codigosOriginais || []).join(', ');
+    $('e-relacionados').value = (c.relacionados || []).join(', ');
+    $('e-resumo').value = c.resumo || '';
+    $('e-ficha').innerHTML = '';
+    (c.ficha || []).forEach((f) => linhaFicha(f.rotulo, f.valor));
+    $('e-msg').textContent = '';
+    $('editar').showModal();
+  }
+  $('e-salvar').onclick = async () => {
+    const corpo = {
+      visivel: $('e-visivel').checked,
+      destaque: $('e-destaque').checked,
+      lancamento: $('e-lancamento').checked,
+      nome: $('e-nome').value,
+      linha: $('e-linha').value,
+      multiploVenda: Number($('e-multiplo').value) || 1,
+      tensao: $('e-tensao').value,
+      tecnologia: $('e-tecnologia').value,
+      cor: $('e-cor').value,
+      lado: $('e-lado').value,
+      aplicacoes: lista($('e-aplicacoes').value),
+      codigosOriginais: lista($('e-refs').value),
+      relacionados: lista($('e-relacionados').value),
+      resumo: $('e-resumo').value,
+      ficha: [...$('e-ficha').children].map((d) => { const [r, v] = d.querySelectorAll('input'); return { rotulo: r.value, valor: v.value }; }),
+    };
+    $('e-salvar').disabled = true;
+    try {
+      await api(`/api/painel/produtos/${encodeURIComponent(editando.codigo)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+      $('editar').close();
+      aviso('ok', `${esc(editando.codigo)} salvo.`);
+      produtos();
+    } catch (e) {
+      $('e-msg').textContent = e.message;
+    } finally {
+      $('e-salvar').disabled = false;
+    }
+  };
+
+  // ---------- Planilha ----------
+  $('baixar').addEventListener('click', async (e) => {
+    e.preventDefault();
+    try {
+      const csv = await api('/api/painel/conteudo/exportar');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'conteudo-portal.csv';
+      a.click();
+    } catch (err) { aviso('erro', esc(err.message)); }
+  });
+  $('csv-arquivo').addEventListener('change', async (e) => {
+    const f = e.target.files[0];
+    if (f) $('csv').value = await f.text();
+  });
+  $('importar').addEventListener('click', async () => {
+    try {
+      const r = await api('/api/painel/conteudo/importar', { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: $('csv').value });
+      $('import-msg').innerHTML = `<div class="msg msg-ok">${r.aplicados} produto(s) atualizados.</div>${r.erros.length ? `<div class="msg msg-erro">${r.erros.map(esc).join('<br>')}</div>` : ''}`;
+    } catch (err) { $('import-msg').innerHTML = `<div class="msg msg-erro">${esc(err.message)}</div>`; }
+  });
+
+  // ---------- Cadastros ----------
+  async function cadastros() {
+    const r = await api('/api/painel/cadastros').catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    const tag = { pendente: 'tag-esp', aprovado: 'tag-ok', recusado: 'tag-nao' };
+    $('n-pend').textContent = (() => { const n = r.itens.filter((c) => c.situacao === 'pendente').length; return n ? `(${n})` : ''; })();
+    $('c-lista').innerHTML = r.itens.map((c) => `<tr>
+      <td>${quando(c.criadoEm)}</td>
+      <td><strong>${esc(c.razaoSocial)}</strong><br>${esc(c.cnpj)}<br><span class="muted" style="font-size:.85rem">${esc([c.cidade, c.uf].filter(Boolean).join('/'))}${c.situacaoReceita ? `, Receita: ${esc(c.situacaoReceita)}` : ''}${c.cnae ? `<br>${esc(c.cnae)}` : ''}</span></td>
+      <td>${esc(c.contatoNome)}<br><a href="mailto:${esc(c.email)}">${esc(c.email)}</a><br>${esc(c.telefone)}${c.mensagem ? `<br><em class="muted">${esc(c.mensagem)}</em>` : ''}</td>
+      <td>${esc(c.tipoCliente)}</td>
+      <td><span class="tag ${tag[c.situacao]}">${c.situacao}</span></td>
+      <td style="white-space:nowrap">${c.situacao !== 'aprovado' ? `<button class="btn btn-faixa btn-pequeno" data-c="${c.id}" data-s="aprovado">Aprovar</button>` : ''}
+          ${c.situacao !== 'recusado' ? `<button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-c="${c.id}" data-s="recusado">Recusar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum cadastro ainda.</td></tr>';
+  }
+  $('c-lista').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-c]');
+    if (!b) return;
+    try {
+      await api(`/api/painel/cadastros/${b.dataset.c}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ situacao: b.dataset.s }) });
+      cadastros();
+    } catch (err) { aviso('erro', esc(err.message)); }
+  });
+
+  if (senha) api('/api/painel/status').then(abrir).catch(() => sair());
+})();

@@ -1,0 +1,358 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import fastifyStatic from '@fastify/static';
+import { config } from './config';
+import { logger } from './logger';
+import { buildAuthorizationUrl, exchangeCodeForToken, getAuthStatus, isValidState } from './oauth/oauthClient';
+import { cnpjValido, consultarReceita } from './core/cnpj';
+import { criarCadastro, decidirCadastro, ErroCadastro, TIPOS_CLIENTE } from './core/cadastros';
+import { estaVisivel } from './core/catalogo';
+import { conteudoParaCsv, linhasParaConteudo } from './core/planilha';
+import { conteudoDe, lerEstado, listarCadastros, salvarConteudo, todosProdutos } from './core/store';
+import { sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
+import { buscarCatalogo, fonte, produtoPublico, resumoInicio } from './core/vitrine';
+import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
+import type { ConteudoProduto } from './core/tipos';
+
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+
+function senhaConfere(recebida: string | undefined): boolean {
+  if (!config.adminPassword || !recebida) return false;
+  const a = Buffer.from(crypto.createHash('sha256').update(recebida).digest('hex'));
+  const b = Buffer.from(crypto.createHash('sha256').update(config.adminPassword).digest('hex'));
+  return crypto.timingSafeEqual(a, b);
+}
+
+async function exigirAdmin(req: FastifyRequest, reply: FastifyReply) {
+  const chave = req.headers['x-admin-key'];
+  if (!senhaConfere(typeof chave === 'string' ? chave : undefined)) {
+    return reply.code(401).send({ erro: config.adminPassword ? 'Senha do painel incorreta.' : 'Defina ADMIN_PASSWORD no servidor para usar o painel.' });
+  }
+}
+
+/** Limite simples por IP para as rotas publicas que chamam servico externo (CNPJ, cadastro). */
+const contagem = new Map<string, { n: number; desde: number }>();
+function limitar(req: FastifyRequest, max: number, janelaMs = 60 * 60 * 1000): boolean {
+  const chave = `${req.routeOptions.url}|${req.ip}`;
+  const agora = Date.now();
+  const c = contagem.get(chave);
+  if (!c || agora - c.desde > janelaMs) {
+    contagem.set(chave, { n: 1, desde: agora });
+    return true;
+  }
+  c.n++;
+  return c.n <= max;
+}
+
+function texto(v: unknown, max = 300): string | undefined {
+  if (v == null) return undefined;
+  return String(v).trim().slice(0, max);
+}
+
+function listaTexto(v: unknown, max = 60): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  return v.map((x) => String(x).trim().slice(0, 120)).filter(Boolean).slice(0, max);
+}
+
+/** Aceita do painel so os campos conhecidos, com tamanho limitado. */
+export function limparConteudo(b: any): ConteudoProduto {
+  const c: ConteudoProduto = {};
+  if (typeof b.visivel === 'boolean') c.visivel = b.visivel;
+  if (typeof b.destaque === 'boolean') c.destaque = b.destaque;
+  if (typeof b.lancamento === 'boolean') c.lancamento = b.lancamento;
+  for (const k of ['nome', 'linha', 'tensao', 'tecnologia', 'cor', 'lado'] as const) {
+    const v = texto(b[k], 160);
+    if (v !== undefined) c[k] = v;
+  }
+  const resumo = texto(b.resumo, 1500);
+  if (resumo !== undefined) c.resumo = resumo;
+  const ap = listaTexto(b.aplicacoes);
+  if (ap) c.aplicacoes = ap;
+  const refs = listaTexto(b.codigosOriginais);
+  if (refs) c.codigosOriginais = refs;
+  const rel = listaTexto(b.relacionados, 12);
+  if (rel) c.relacionados = rel.map((x) => x.toUpperCase());
+  if (Array.isArray(b.ficha)) {
+    c.ficha = b.ficha
+      .map((i: any) => ({ rotulo: String(i?.rotulo ?? '').trim().slice(0, 60), valor: String(i?.valor ?? '').trim().slice(0, 200) }))
+      .filter((i: any) => i.rotulo && i.valor)
+      .slice(0, 30);
+  }
+  if (b.multiploVenda !== undefined) {
+    const m = Number(b.multiploVenda);
+    c.multiploVenda = Number.isInteger(m) && m > 0 ? m : 1;
+  }
+  return c;
+}
+
+export async function buildServer() {
+  const app = Fastify({ logger: false, trustProxy: true, bodyLimit: 2 * 1024 * 1024 });
+
+  app.addContentTypeParser('text/csv', { parseAs: 'string' }, (_req, body, done) => done(null, body));
+  app.addContentTypeParser('text/plain', { parseAs: 'string' }, (_req, body, done) => done(null, body));
+
+  await app.register(fastifyStatic, { root: PUBLIC_DIR, prefix: '/', index: false, wildcard: true });
+  fs.mkdirSync(config.mediaDir, { recursive: true });
+  await app.register(fastifyStatic, {
+    root: path.resolve(config.mediaDir),
+    prefix: '/media/',
+    decorateReply: false,
+    maxAge: '7d',
+  });
+
+  // Paginas com endereco limpo
+  const pagina = (arquivo: string) => async (_req: FastifyRequest, reply: FastifyReply) =>
+    reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').sendFile(arquivo);
+  app.get('/', pagina('index.html'));
+  app.get('/catalogo', pagina('catalogo.html'));
+  app.get('/produto/:codigo', pagina('produto.html'));
+  app.get('/cadastro', pagina('cadastro.html'));
+  app.get('/como-comprar', pagina('como-comprar.html'));
+  app.get('/painel', pagina('painel.html'));
+
+  app.get('/health', async () => ({
+    status: 'ok',
+    versao: config.appVersion,
+    tiny: tinyConectado(),
+    demo: fonte().demo,
+  }));
+
+  // ---------------- Site publico ----------------
+  app.get('/api/site', async () => ({
+    empresa: config.empresaNome,
+    cnpj: config.empresaCnpj,
+    endereco: config.empresaEndereco,
+    whatsapp: config.whatsapp,
+    email: config.emailComercial,
+    estoqueExibicao: config.estoqueExibicao,
+    tiposCliente: TIPOS_CLIENTE,
+    demo: fonte().demo,
+  }));
+
+  app.get('/api/inicio', async () => resumoInicio());
+
+  app.get('/api/catalogo', async (req) => {
+    const q = req.query as Record<string, string | undefined>;
+    return buscarCatalogo({
+      q: texto(q.q, 120),
+      linha: q.linha,
+      aplicacao: q.aplicacao,
+      tensao: q.tensao,
+      tecnologia: q.tecnologia,
+      cor: q.cor,
+      lado: q.lado,
+      estoque: q.estoque === '1',
+      ordenar: (['relevancia', 'nome', 'codigo', 'novidades'] as const).find((o) => o === q.ordenar),
+      pagina: Number(q.pagina) || 1,
+      porPagina: Number(q.porPagina) || 24,
+    });
+  });
+
+  app.get('/api/produtos/:codigo', async (req, reply) => {
+    const { codigo } = req.params as { codigo: string };
+    const r = produtoPublico(codigo);
+    if (!r) return reply.code(404).send({ erro: 'Produto não encontrado.' });
+    return r;
+  });
+
+  app.get('/api/cnpj/:cnpj', async (req, reply) => {
+    const { cnpj } = req.params as { cnpj: string };
+    if (!cnpjValido(cnpj)) return reply.code(400).send({ erro: 'CNPJ inválido. Confira os números.' });
+    if (!limitar(req, 30)) return reply.code(429).send({ erro: 'Muitas consultas. Tente de novo mais tarde.' });
+    try {
+      const dados = await consultarReceita(cnpj);
+      if (!dados) return reply.code(404).send({ erro: 'Não encontramos este CNPJ na Receita Federal.' });
+      return dados;
+    } catch (err) {
+      return reply.code(503).send({ erro: 'A consulta à Receita está fora do ar. Você pode seguir com o cadastro mesmo assim.' });
+    }
+  });
+
+  app.post('/api/cadastro', async (req, reply) => {
+    if (!limitar(req, 8)) return reply.code(429).send({ erro: 'Muitas tentativas. Tente de novo mais tarde.' });
+    const b = (req.body || {}) as Record<string, unknown>;
+    if (b.site) return reply.code(200).send({ ok: true }); // campo-isca contra robo
+    if (b.aceite !== true) return reply.code(400).send({ erro: 'É preciso aceitar os termos para enviar o cadastro.' });
+    try {
+      const c = await criarCadastro({
+        cnpj: String(b.cnpj ?? ''),
+        contatoNome: String(b.contatoNome ?? ''),
+        email: String(b.email ?? ''),
+        telefone: String(b.telefone ?? ''),
+        tipoCliente: String(b.tipoCliente ?? ''),
+        mensagem: b.mensagem ? String(b.mensagem) : undefined,
+      });
+      return { ok: true, razaoSocial: c.razaoSocial };
+    } catch (err) {
+      if (err instanceof ErroCadastro) return reply.code(err.status).send({ erro: err.message });
+      logger.error('[CADASTRO]', err);
+      return reply.code(500).send({ erro: 'Não foi possível enviar agora. Tente de novo em instantes.' });
+    }
+  });
+
+  // ---------------- Login no Tiny ----------------
+  app.post('/api/painel/tiny/login-url', { preHandler: exigirAdmin }, async (_req, reply) => {
+    if (!config.tinyClientId) return reply.code(400).send({ erro: 'Defina TINY_CLIENT_ID e TINY_CLIENT_SECRET no servidor.' });
+    return { url: buildAuthorizationUrl() };
+  });
+
+  app.get('/oauth/callback', async (req, reply) => {
+    const { code, state, error } = req.query as Record<string, string | undefined>;
+    if (error) return reply.type('text/html').send(`<p>O Tiny recusou o acesso: ${String(error).replace(/[<>&]/g, '')}</p><p><a href="/painel">Voltar ao painel</a></p>`);
+    if (!code || !isValidState(state)) return reply.code(400).type('text/html').send('<p>Link de retorno inválido ou expirado. Volte ao painel e clique em Conectar Tiny de novo.</p>');
+    try {
+      await exchangeCodeForToken(code);
+      sincronizarCatalogo()
+        .then(() => sincronizarEstoque())
+        .catch((e) => logger.warn('[SYNC] primeira sincronizacao:', (e as Error).message));
+      return reply.redirect('/painel?tiny=ok');
+    } catch (err) {
+      logger.error('[OAUTH]', err);
+      return reply.code(500).type('text/html').send('<p>Não consegui concluir o login no Tiny. Veja os logs do servidor.</p>');
+    }
+  });
+
+  // ---------------- Painel interno ----------------
+  app.register(async (painel) => {
+    painel.addHook('preHandler', exigirAdmin);
+
+    painel.get('/api/painel/status', async () => {
+      const { produtos, conteudo, demo } = fonte();
+      const visiveis = produtos.filter((p) => estaVisivel(p, conteudo[p.codigo.toUpperCase()]));
+      return {
+        versao: config.appVersion,
+        tiny: getAuthStatus(),
+        sync: lerEstado(),
+        demo,
+        totais: {
+          noPortal: produtos.length,
+          visiveis: visiveis.length,
+          semFoto: visiveis.filter((p) => !p.imagens.length && !conteudo[p.codigo.toUpperCase()]?.imagens?.length).length,
+          semAplicacao: visiveis.filter((p) => !conteudo[p.codigo.toUpperCase()]?.aplicacoes?.length).length,
+          cadastrosPendentes: listarCadastros().filter((c) => c.situacao === 'pendente').length,
+        },
+        regras: {
+          visibilidade: config.visibilidade,
+          categorias: config.categoriasPermitidas,
+          estoqueExibicao: config.estoqueExibicao,
+          syncProdutosHoras: config.syncProdutosHoras,
+          syncEstoqueMinutos: config.syncEstoqueMinutos,
+        },
+      };
+    });
+
+    painel.post('/api/painel/sync/:tipo', async (req, reply) => {
+      const { tipo } = req.params as { tipo: string };
+      if (lerEstado().rodando) return reply.code(409).send({ erro: `Já está sincronizando (${lerEstado().rodando}).` });
+      if (!tinyConectado()) return reply.code(400).send({ erro: 'Conecte o Tiny primeiro.' });
+      const job = tipo === 'estoque' ? sincronizarEstoque() : sincronizarCatalogo().then(() => sincronizarEstoque());
+      job.catch((e) => logger.warn('[SYNC]', (e as Error).message));
+      return { ok: true, iniciado: tipo === 'estoque' ? 'estoque' : 'catalogo' };
+    });
+
+    painel.get('/api/painel/produtos', async (req) => {
+      const q = req.query as Record<string, string | undefined>;
+      const termo = (q.q || '').trim().toLowerCase();
+      const filtro = q.filtro || 'todos';
+      const { produtos, conteudo } = fonte();
+      const lista = produtos
+        .filter((p) => p.situacao !== 'E')
+        .map((p) => {
+          const c = conteudo[p.codigo.toUpperCase()];
+          return {
+            codigo: p.codigo,
+            descricao: p.descricao,
+            categoria: p.categoria,
+            situacao: p.situacao,
+            visivel: estaVisivel(p, c),
+            fotos: c?.imagens?.length || p.imagens.length,
+            foto: c?.imagens?.[0] ?? (p.imagens[0] ? `/media/${p.imagens[0]}` : null),
+            estoque: p.estoque?.disponivel ?? null,
+            estoqueEm: p.estoqueEm,
+            conteudo: c ?? {},
+          };
+        })
+        .filter((x) => !termo || `${x.codigo} ${x.descricao} ${x.conteudo.nome ?? ''}`.toLowerCase().includes(termo))
+        .filter((x) => {
+          if (filtro === 'visiveis') return x.visivel;
+          if (filtro === 'ocultos') return !x.visivel;
+          if (filtro === 'sem-foto') return x.visivel && !x.fotos;
+          if (filtro === 'sem-aplicacao') return x.visivel && !x.conteudo.aplicacoes?.length;
+          return true;
+        })
+        .sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }));
+      return { total: lista.length, itens: lista.slice(0, 500) };
+    });
+
+    painel.put('/api/painel/produtos/:codigo', async (req, reply) => {
+      const { codigo } = req.params as { codigo: string };
+      const { produtos } = fonte();
+      if (!produtos.some((p) => p.codigo.toUpperCase() === codigo.toUpperCase())) return reply.code(404).send({ erro: 'Produto não encontrado.' });
+      return { ok: true, conteudo: salvarConteudo(codigo, limparConteudo(req.body || {})) };
+    });
+
+    painel.get('/api/painel/conteudo/exportar', async (_req, reply) => {
+      const { produtos, conteudo } = fonte();
+      const csv = conteudoParaCsv(
+        produtos
+          .filter((p) => p.situacao !== 'E')
+          .sort((a, b) => a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }))
+          .map((p) => ({ codigo: p.codigo, descricao: p.descricao, c: conteudo[p.codigo.toUpperCase()] })),
+      );
+      return reply
+        .type('text/csv; charset=utf-8')
+        .header('content-disposition', 'attachment; filename="conteudo-portal.csv"')
+        .send(csv);
+    });
+
+    painel.post('/api/painel/conteudo/importar', async (req, reply) => {
+      const corpo = typeof req.body === 'string' ? req.body : String((req.body as any)?.csv ?? '');
+      const { itens, erros } = linhasParaConteudo(corpo);
+      const { produtos } = fonte();
+      const existe = new Set(produtos.map((p) => p.codigo.toUpperCase()));
+      let aplicados = 0;
+      for (const [codigo, c] of itens) {
+        if (!existe.has(codigo)) {
+          erros.push(`${codigo}: não existe no catálogo sincronizado.`);
+          continue;
+        }
+        salvarConteudo(codigo, c);
+        aplicados++;
+      }
+      return reply.send({ aplicados, erros: erros.slice(0, 100) });
+    });
+
+    painel.get('/api/painel/cadastros', async () => ({ itens: listarCadastros() }));
+
+    painel.post('/api/painel/cadastros/:id', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const b = (req.body || {}) as Record<string, unknown>;
+      const situacao = (['aprovado', 'recusado', 'pendente'] as const).find((s) => s === b.situacao);
+      if (!situacao) return reply.code(400).send({ erro: 'Situação inválida.' });
+      try {
+        return { ok: true, cadastro: decidirCadastro(id, situacao, b.observacao != null ? String(b.observacao) : undefined) };
+      } catch (err) {
+        if (err instanceof ErroCadastro) return reply.code(err.status).send({ erro: err.message });
+        throw err;
+      }
+    });
+
+    /** Diagnostico: mostra o JSON cru de um produto do Tiny para conferir nomes de campos. */
+    painel.get('/api/painel/tiny/amostra', async (req, reply) => {
+      if (!tinyConectado()) return reply.code(400).send({ erro: 'Conecte o Tiny primeiro.' });
+      const q = req.query as Record<string, string | undefined>;
+      const id = q.id || todosProdutos()[0]?.id || (await listarProdutos(1))[0]?.id;
+      if (!id) return reply.code(404).send({ erro: 'Nenhum produto no Tiny.' });
+      return { id, bruto: await lerProdutoBruto(id), conteudo: conteudoDe(todosProdutos().find((p) => p.id === id)?.codigo ?? '') };
+    });
+  });
+
+  app.setNotFoundHandler((req, reply) => {
+    if (req.url.startsWith('/api/')) return reply.code(404).send({ erro: 'Rota não encontrada.' });
+    return reply.code(404).type('text/html; charset=utf-8').sendFile('404.html');
+  });
+
+  return app;
+}

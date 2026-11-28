@@ -1,0 +1,76 @@
+import 'dotenv/config';
+import path from 'node:path';
+
+const dataDir = process.env.DATA_DIR || './data';
+
+function lista(v: string | undefined): string[] {
+  return (v || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export const config = {
+  /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
+  appVersion: 'v1 (2026-11-28)',
+
+  port: Number(process.env.PORT || 3010),
+  /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
+  publicUrl: (process.env.PUBLIC_URL || 'http://localhost:3010').replace(/\/$/, ''),
+
+  /** Senha do painel interno (/painel). Sem ela o painel fica bloqueado. */
+  adminPassword: process.env.ADMIN_PASSWORD || '',
+
+  /** Modo demonstracao: sem Tiny conectado, mostra produtos de exemplo para ver o visual. */
+  demo: (process.env.DEMO || 'false').toLowerCase() === 'true',
+
+  // Tiny (Olist ERP) - app proprio do portal, OAuth2 igual aos outros sistemas da MCS
+  tinyClientId: process.env.TINY_CLIENT_ID || '',
+  tinyClientSecret: process.env.TINY_CLIENT_SECRET || '',
+  tinyRedirectUri: process.env.TINY_REDIRECT_URI || 'http://localhost:3010/oauth/callback',
+  authUrl: 'https://accounts.tiny.com.br/realms/tiny/protocol/openid-connect/auth',
+  tokenUrl: 'https://accounts.tiny.com.br/realms/tiny/protocol/openid-connect/token',
+  apiBaseUrl: 'https://api.tiny.com.br/public-api/v3',
+  rateLimitDelayMs: Number(process.env.RATE_LIMIT_DELAY_MS || 700),
+
+  /**
+   * Quais produtos do Tiny entram no site:
+   *  - "todos": todo produto ativo (o painel pode esconder um a um) [padrao]
+   *  - "manual": nenhum aparece ate ser ligado no painel
+   */
+  visibilidade: (process.env.B2B_VISIBILIDADE || 'todos').toLowerCase() === 'manual' ? 'manual' : 'todos',
+  /** Se preenchido, so entram produtos cuja categoria do Tiny contenha um destes nomes (separados por virgula). */
+  categoriasPermitidas: lista(process.env.B2B_CATEGORIAS),
+
+  /** Sincronizacao: catalogo completo (horas) e estoque (minutos). */
+  syncProdutosHoras: Number(process.env.SYNC_PRODUTOS_HORAS || 6),
+  syncEstoqueMinutos: Number(process.env.SYNC_ESTOQUE_MINUTOS || 30),
+  /** Limite de produtos lidos por varredura (protege contra catalogo gigante). */
+  syncLimiteProdutos: Number(process.env.SYNC_LIMITE_PRODUTOS || 3000),
+
+  /** Estoque: "faixa" (disponivel / ultimas unidades / sob consulta) ou "numero". */
+  estoqueExibicao: (process.env.ESTOQUE_EXIBICAO || 'faixa').toLowerCase() === 'numero' ? 'numero' : 'faixa',
+  /** Ate quantas unidades disponiveis aparece "ultimas unidades". */
+  estoqueUltimas: Number(process.env.ESTOQUE_ULTIMAS || 10),
+  /** Depois de quantos minutos sem sincronizar o estoque o site avisa que pode estar desatualizado. */
+  estoqueVelhoMinutos: Number(process.env.ESTOQUE_VELHO_MINUTOS || 90),
+
+  // Contato exibido no site
+  whatsapp: (process.env.WHATSAPP || '').replace(/\D/g, ''),
+  emailComercial: process.env.EMAIL_COMERCIAL || '',
+  empresaNome: process.env.EMPRESA_NOME || 'MCS',
+  empresaCnpj: process.env.EMPRESA_CNPJ || '39.501.387/0001-03',
+  empresaEndereco: process.env.EMPRESA_ENDERECO || '',
+
+  /** Aviso de cadastro novo no Telegram (opcional). */
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
+  telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
+
+  dataDir,
+  tokenStorePath: path.join(dataDir, 'token.json'),
+  produtosPath: path.join(dataDir, 'produtos.json'),
+  conteudoPath: path.join(dataDir, 'conteudo.json'),
+  cadastrosPath: path.join(dataDir, 'cadastros.json'),
+  syncStatePath: path.join(dataDir, 'sync.json'),
+  mediaDir: path.join(dataDir, 'media'),
+};

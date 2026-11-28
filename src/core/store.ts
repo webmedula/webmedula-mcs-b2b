@@ -1,0 +1,101 @@
+import { config } from '../config';
+import { gravarJson, lerJson } from './jsonFile';
+import type { Cadastro, ConteudoProduto, ProdutoSync } from './tipos';
+
+/**
+ * Dados do portal em arquivos JSON dentro de data/ (precisa de volume no deploy, como os outros
+ * sistemas da MCS). Mantidos em memoria e gravados a cada mudanca. Suficiente para alguns
+ * milhares de produtos; se crescer muito, troca-se por SQLite sem mudar as rotas.
+ */
+
+export interface EstadoSync {
+  ultimoCatalogo: string | null;
+  ultimoEstoque: string | null;
+  rodando: string | null;
+  ultimoErro: string | null;
+  lidosNoTiny: number;
+  detalhesLidos: number;
+  imagensBaixadas: number;
+}
+
+const estadoPadrao: EstadoSync = {
+  ultimoCatalogo: null,
+  ultimoEstoque: null,
+  rodando: null,
+  ultimoErro: null,
+  lidosNoTiny: 0,
+  detalhesLidos: 0,
+  imagensBaixadas: 0,
+};
+
+let produtos: Record<string, ProdutoSync> | null = null; // chave: id do Tiny
+let conteudo: Record<string, ConteudoProduto> | null = null; // chave: codigo (SKU)
+let cadastros: Cadastro[] | null = null;
+let estado: EstadoSync | null = null;
+
+export function todosProdutos(): ProdutoSync[] {
+  if (!produtos) produtos = lerJson(config.produtosPath, {});
+  return Object.values(produtos);
+}
+
+export function produtoPorCodigo(codigo: string): ProdutoSync | undefined {
+  const alvo = codigo.trim().toUpperCase();
+  return todosProdutos().find((p) => p.codigo.toUpperCase() === alvo);
+}
+
+export function salvarProdutos(lista: ProdutoSync[]): void {
+  produtos = Object.fromEntries(lista.map((p) => [p.id, p]));
+  gravarJson(config.produtosPath, produtos);
+}
+
+export function atualizarProduto(p: ProdutoSync): void {
+  todosProdutos();
+  produtos![p.id] = p;
+  gravarJson(config.produtosPath, produtos);
+}
+
+export function todoConteudo(): Record<string, ConteudoProduto> {
+  if (!conteudo) conteudo = lerJson(config.conteudoPath, {});
+  return conteudo;
+}
+
+export function conteudoDe(codigo: string): ConteudoProduto | undefined {
+  return todoConteudo()[codigo.toUpperCase()];
+}
+
+export function salvarConteudo(codigo: string, dados: ConteudoProduto): ConteudoProduto {
+  const c = todoConteudo();
+  const chave = codigo.toUpperCase();
+  c[chave] = { ...c[chave], ...dados };
+  gravarJson(config.conteudoPath, c);
+  return c[chave];
+}
+
+export function listarCadastros(): Cadastro[] {
+  if (!cadastros) cadastros = lerJson(config.cadastrosPath, []);
+  return cadastros;
+}
+
+export function salvarCadastros(lista: Cadastro[]): void {
+  cadastros = lista;
+  gravarJson(config.cadastrosPath, lista);
+}
+
+export function lerEstado(): EstadoSync {
+  if (!estado) estado = { ...estadoPadrao, ...lerJson(config.syncStatePath, {}) };
+  return estado;
+}
+
+export function salvarEstado(parcial: Partial<EstadoSync>): EstadoSync {
+  estado = { ...lerEstado(), ...parcial };
+  gravarJson(config.syncStatePath, estado);
+  return estado;
+}
+
+/** Para testes: esquece o que esta em memoria. */
+export function _resetarMemoria(): void {
+  produtos = null;
+  conteudo = null;
+  cadastros = null;
+  estado = null;
+}
