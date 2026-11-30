@@ -1,0 +1,127 @@
+// Partes comuns do site: cabeçalho, rodapé, botão de WhatsApp, cartão de produto e utilitários.
+(function () {
+  const esc = (s) =>
+    String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  async function api(url, opcoes) {
+    const res = await fetch(url, opcoes);
+    const dados = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(dados.erro || `Erro ${res.status}`), { status: res.status, dados });
+    return dados;
+  }
+
+  const sinalSvg = `<svg class="marca-sinal" viewBox="0 0 46 28" aria-hidden="true">
+    <rect x="1" y="1" width="44" height="26" rx="5" fill="#252f3d" stroke="#f2c230" stroke-width="2"/>
+    <rect x="6" y="6" width="10" height="16" rx="2" fill="#f2c230"/>
+    <rect x="18" y="6" width="10" height="16" rx="2" fill="#d7261e"/>
+    <rect x="30" y="6" width="10" height="16" rx="2" fill="#e9ecef"/></svg>`;
+
+  const zapSvg = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.4-.2Z"/></svg>`;
+
+  let site = null;
+  async function carregarSite() {
+    if (!site) site = await api('/api/site').catch(() => ({ empresa: 'MCS', whatsapp: '', tiposCliente: [] }));
+    return site;
+  }
+
+  function linkZap(texto) {
+    if (!site?.whatsapp) return null;
+    return `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(texto || 'Olá! Vim pelo portal de atacado da MCS.')}`;
+  }
+
+  function montarTopo(atual) {
+    const el = document.getElementById('topo');
+    if (!el) return;
+    const q = new URLSearchParams(location.search).get('q') || '';
+    const item = (href, nome, chave) =>
+      `<li><a href="${href}"${atual === chave ? ' aria-current="page"' : ''}>${nome}</a></li>`;
+    el.outerHTML = `
+      ${site?.demo ? '<div class="aviso-demo">Modo demonstração: os produtos abaixo são exemplos, não o catálogo real.</div>' : ''}
+      <header class="topo">
+        <div class="wrap topo-linha">
+          <a class="marca" href="/" aria-label="Início">${sinalSvg}<span class="marca-nome">${esc(site?.empresa || 'MCS')}</span><span class="marca-sub">Sinalização para veículos pesados</span></a>
+          <form class="busca" role="search" action="/catalogo">
+            <label class="sr" for="busca-topo">Buscar peça</label>
+            <input id="busca-topo" name="q" value="${esc(q)}" placeholder="Código MCS, referência original ou nome da peça" autocomplete="off">
+            <button type="submit">Buscar</button>
+          </form>
+          <div class="topo-acoes">
+            <a class="btn btn-linha btn-pequeno" href="/como-comprar">Como comprar</a>
+            <a class="btn btn-faixa btn-pequeno" href="/cadastro">Cadastrar CNPJ</a>
+          </div>
+        </div>
+        <nav class="menu" aria-label="Principal"><div class="wrap"><ul>
+          ${item('/catalogo', 'Catálogo completo', 'catalogo')}
+          ${item('/catalogo?linha=lanternas-traseiras', 'Lanternas traseiras', 'x1')}
+          ${item('/catalogo?linha=lanternas-laterais', 'Laterais', 'x2')}
+          ${item('/catalogo?linha=delimitadoras', 'Delimitadoras', 'x3')}
+          ${item('/catalogo?ordenar=novidades', 'Lançamentos', 'novidades')}
+          ${item('/como-comprar', 'Como comprar', 'como')}
+        </ul></div></nav>
+      </header>`;
+  }
+
+  function montarRodape() {
+    const el = document.getElementById('rodape');
+    if (!el) return;
+    const zap = linkZap();
+    el.outerHTML = `
+      <footer class="rodape">
+        <div class="wrap">
+          <div class="rodape-grade">
+            <div>
+              <a class="marca" href="/">${sinalSvg}<span class="marca-nome" style="color:#fff">${esc(site?.empresa || 'MCS')}</span></a>
+              <p style="margin-top:14px">Venda no atacado para empresas com CNPJ: revendas, distribuidores, oficinas e frotistas.</p>
+            </div>
+            <div><h3>Catálogo</h3><ul>
+              <li><a href="/catalogo">Todos os produtos</a></li>
+              <li><a href="/catalogo?ordenar=novidades">Lançamentos</a></li>
+              <li><a href="/catalogo?estoque=1">Com estoque</a></li></ul></div>
+            <div><h3>Sua empresa</h3><ul>
+              <li><a href="/cadastro">Cadastrar CNPJ</a></li>
+              <li><a href="/como-comprar">Como comprar</a></li></ul></div>
+            <div><h3>Atendimento</h3><ul>
+              ${zap ? `<li><a href="${zap}" target="_blank" rel="noopener">WhatsApp do comercial</a></li>` : ''}
+              ${site?.email ? `<li><a href="mailto:${esc(site.email)}">${esc(site.email)}</a></li>` : ''}
+              <li>Segunda a sexta, horário comercial</li></ul></div>
+          </div>
+          <div class="rodape-base">
+            <span>${esc(site?.empresa || 'MCS')}${site?.cnpj ? `, CNPJ ${esc(site.cnpj)}` : ''}${site?.endereco ? `<br>${esc(site.endereco)}` : ''}</span>
+            <span>Venda exclusiva para pessoa jurídica</span>
+          </div>
+        </div>
+      </footer>
+      ${zap ? `<a class="zap" href="${zap}" target="_blank" rel="noopener">${zapSvg}<span>WhatsApp</span></a>` : ''}`;
+  }
+
+  const ESPECS = (p) => [p.tensao, p.tecnologia, p.cor, p.lado].filter(Boolean);
+
+  function cartao(p) {
+    const foto = p.imagens[0]
+      ? `<img src="${esc(p.imagens[0])}" alt="" loading="lazy">`
+      : '<span class="sem-foto">Foto em breve</span>';
+    return `
+      <a class="produto" href="/produto/${encodeURIComponent(p.codigo)}">
+        ${p.lancamento ? '<span class="selo">Lançamento</span>' : ''}
+        <div class="produto-foto">${foto}</div>
+        <div class="produto-corpo">
+          <span class="produto-codigo">Cód. ${esc(p.codigo)}</span>
+          <span class="produto-nome">${esc(p.nome)}</span>
+          <div class="produto-specs">${ESPECS(p).map((s) => `<span class="spec">${esc(s)}</span>`).join('')}</div>
+          <div class="produto-rodape">
+            <span class="disp disp-${p.disponibilidade.faixa}">${esc(p.disponibilidade.rotulo)}${p.disponibilidade.quantidade != null ? ` (${p.disponibilidade.quantidade})` : ''}</span>
+            <span class="preco-fechado">Preço para CNPJ</span>
+          </div>
+        </div>
+      </a>`;
+  }
+
+  async function iniciar(atual) {
+    await carregarSite();
+    montarTopo(atual);
+    montarRodape();
+    return site;
+  }
+
+  window.MCS = { esc, api, iniciar, cartao, linkZap, get site() { return site; } };
+})();

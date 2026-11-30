@@ -1,0 +1,108 @@
+import type { EstoqueTiny } from '../tiny/produtos';
+
+/** Produto como veio do Tiny (copia local, atualizada pela sincronizacao). */
+export interface ProdutoSync {
+  id: string;
+  codigo: string;
+  descricao: string;
+  situacao: string;
+  tipo: string;
+  gtin: string | null;
+  unidade: string | null;
+  ncm: string | null;
+  marca: string | null;
+  categoria: string | null;
+  pesoBruto: number | null;
+  altura: number | null;
+  largura: number | null;
+  comprimento: number | null;
+  descricaoComplementar: string | null;
+  dataAlteracao: string | null;
+  /** URLs de imagem no Tiny (podem expirar). */
+  imagensTiny: string[];
+  /** Arquivos baixados em data/media (o que o site serve). */
+  imagens: string[];
+  estoque: EstoqueTiny | null;
+  estoqueEm: string | null;
+  detalheEm: string | null;
+  /** Primeira vez que o produto apareceu no portal (para "lancamentos"). */
+  criadoEm: string;
+}
+
+export interface ItemFicha {
+  rotulo: string;
+  valor: string;
+}
+
+/**
+ * O que a equipe preenche no painel e o Tiny nao guarda bem: aplicacoes, dados tecnicos,
+ * nome comercial, destaque. Chaveado pelo codigo (SKU) do Tiny.
+ */
+export interface ConteudoProduto {
+  visivel?: boolean;
+  destaque?: boolean;
+  lancamento?: boolean;
+  nome?: string;
+  resumo?: string;
+  linha?: string;
+  aplicacoes?: string[];
+  tensao?: string;
+  tecnologia?: string;
+  cor?: string;
+  lado?: string;
+  codigosOriginais?: string[];
+  ficha?: ItemFicha[];
+  multiploVenda?: number;
+  relacionados?: string[];
+  /** Imagens enviadas pelo painel (arquivos em data/media), usadas antes das do Tiny. */
+  imagens?: string[];
+}
+
+export type FaixaEstoque = 'disponivel' | 'ultimas' | 'consulta';
+
+/** O que vai para o navegador. Nunca inclui custo, fornecedor, id interno do Tiny ou preco. */
+export interface ProdutoPublico {
+  codigo: string;
+  nome: string;
+  linha: string;
+  linhaSlug: string;
+  resumo: string;
+  imagens: string[];
+  aplicacoes: string[];
+  tensao: string | null;
+  tecnologia: string | null;
+  cor: string | null;
+  lado: string | null;
+  codigosOriginais: string[];
+  ficha: ItemFicha[];
+  disponibilidade: {
+    faixa: FaixaEstoque;
+    rotulo: string;
+    quantidade: number | null;
+    desatualizado: boolean;
+  };
+  destaque: boolean;
+  lancamento: boolean;
+  multiploVenda: number;
+}
+
+export interface Cadastro {
+  id: string;
+  criadoEm: string;
+  situacao: 'pendente' | 'aprovado' | 'recusado';
+  cnpj: string;
+  razaoSocial: string;
+  nomeFantasia: string | null;
+  situacaoReceita: string | null;
+  cnae: string | null;
+  endereco: string | null;
+  cidade: string | null;
+  uf: string | null;
+  contatoNome: string;
+  email: string;
+  telefone: string;
+  tipoCliente: string;
+  mensagem: string | null;
+  decididoEm?: string;
+  observacaoInterna?: string;
+}

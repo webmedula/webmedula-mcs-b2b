@@ -1,0 +1,191 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { config } from '../config';
+import { logger } from '../logger';
+import { loadToken } from '../oauth/tokenStore';
+import { lerDetalhe, lerEstoque, listarProdutos, type ProdutoTinyDetalhe } from '../tiny/produtos';
+import { estaVisivel, slugify } from './catalogo';
+import { conteudoDe, lerEstado, salvarEstado, salvarProdutos, todosProdutos } from './store';
+import type { ProdutoSync } from './tipos';
+
+/**
+ * Sincronizacao Tiny -> portal. SO LEITURA no Tiny: nada aqui escreve no ERP.
+ *  - catalogo: lista os produtos, le o detalhe so dos novos ou alterados, baixa as fotos;
+ *  - estoque: le o saldo dos produtos que aparecem no site.
+ */
+
+const MAX_IMAGENS = 6;
+const MAX_BYTES_IMAGEM = 6 * 1024 * 1024;
+
+function agoraIso(): string {
+  return new Date().toISOString();
+}
+
+function extensao(contentType: string | null, url: string): string {
+  if (contentType?.includes('png')) return 'png';
+  if (contentType?.includes('webp')) return 'webp';
+  if (contentType?.includes('gif')) return 'gif';
+  const m = url.split('?')[0].match(/\.(jpe?g|png|webp|gif)$/i);
+  return m ? m[1].toLowerCase().replace('jpeg', 'jpg') : 'jpg';
+}
+
+async function baixarImagens(codigo: string, urls: string[]): Promise<string[]> {
+  fs.mkdirSync(config.mediaDir, { recursive: true });
+  const nomes: string[] = [];
+  for (const [i, url] of urls.slice(0, MAX_IMAGENS).entries()) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const tipo = res.headers.get('content-type');
+      if (tipo && !tipo.startsWith('image/')) throw new Error(`nao e imagem (${tipo})`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > MAX_BYTES_IMAGEM) throw new Error('imagem grande demais');
+      const nome = `${slugify(codigo) || 'produto'}-${i + 1}.${extensao(tipo, url)}`;
+      fs.writeFileSync(path.join(config.mediaDir, nome), buf);
+      nomes.push(nome);
+    } catch (err) {
+      logger.warn(`[SYNC] Foto ${i + 1} de ${codigo} nao baixou: ${(err as Error).message}`);
+    }
+  }
+  return nomes;
+}
+
+function mesclar(antigo: ProdutoSync | undefined, d: ProdutoTinyDetalhe): ProdutoSync {
+  return {
+    id: d.id,
+    codigo: d.codigo,
+    descricao: d.descricao,
+    situacao: d.situacao,
+    tipo: d.tipo,
+    gtin: d.gtin,
+    unidade: d.unidade,
+    ncm: d.ncm,
+    marca: d.marca,
+    categoria: d.categoria,
+    pesoBruto: d.pesoBruto,
+    altura: d.altura,
+    largura: d.largura,
+    comprimento: d.comprimento,
+    descricaoComplementar: d.descricaoComplementar,
+    dataAlteracao: d.dataAlteracao,
+    imagensTiny: d.imagens,
+    imagens: antigo?.imagens ?? [],
+    estoque: antigo?.estoque ?? null,
+    estoqueEm: antigo?.estoqueEm ?? null,
+    detalheEm: agoraIso(),
+    criadoEm: antigo?.criadoEm ?? agoraIso(),
+  };
+}
+
+function iguais(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
+export function tinyConectado(): boolean {
+  return !!loadToken();
+}
+
+export async function sincronizarCatalogo(): Promise<void> {
+  const est = lerEstado();
+  if (est.rodando) throw new Error(`Ja existe uma sincronizacao rodando (${est.rodando}).`);
+  if (!tinyConectado()) throw new Error('Tiny nao conectado. Entre no painel e clique em Conectar Tiny.');
+
+  salvarEstado({ rodando: 'catalogo', ultimoErro: null });
+  try {
+    const lista = await listarProdutos(config.syncLimiteProdutos);
+    const atuais = new Map(todosProdutos().map((p) => [p.id, p]));
+    const vistos = new Set<string>();
+    let detalhes = 0;
+    let fotos = 0;
+
+    for (const r of lista) {
+      if (!r.id) continue;
+      vistos.add(r.id);
+      const antigo = atuais.get(r.id);
+      const mudou = !antigo || !antigo.detalheEm || (r.dataAlteracao && r.dataAlteracao !== antigo.dataAlteracao);
+      if (r.situacao !== 'A' && !antigo) continue; // inativo que nunca entrou: ignora
+      if (!mudou && antigo) {
+        if (antigo.situacao !== r.situacao) atuais.set(r.id, { ...antigo, situacao: r.situacao });
+        continue;
+      }
+      const d = await lerDetalhe(r.id);
+      detalhes++;
+      const novo = mesclar(antigo, d);
+      if (d.imagens.length && (!antigo || !iguais(antigo.imagensTiny, d.imagens) || !antigo.imagens.length)) {
+        novo.imagens = await baixarImagens(novo.codigo, d.imagens);
+        fotos += novo.imagens.length;
+      }
+      atuais.set(r.id, novo);
+      if (detalhes % 25 === 0) {
+        salvarProdutos([...atuais.values()]);
+        salvarEstado({ detalhesLidos: detalhes, imagensBaixadas: fotos });
+      }
+    }
+
+    // Sumiu da lista do Tiny: marca como excluido (sai do site, mas guarda o conteudo do painel).
+    if (lista.length < config.syncLimiteProdutos) {
+      for (const [id, p] of atuais) if (!vistos.has(id) && p.situacao === 'A') atuais.set(id, { ...p, situacao: 'E' });
+    }
+
+    salvarProdutos([...atuais.values()]);
+    salvarEstado({
+      ultimoCatalogo: agoraIso(),
+      lidosNoTiny: lista.length,
+      detalhesLidos: detalhes,
+      imagensBaixadas: fotos,
+    });
+    logger.info(`[SYNC] Catalogo: ${lista.length} no Tiny, ${detalhes} detalhe(s) lidos, ${fotos} foto(s).`);
+  } catch (err) {
+    salvarEstado({ ultimoErro: `catalogo: ${(err as Error).message}` });
+    throw err;
+  } finally {
+    salvarEstado({ rodando: null });
+  }
+}
+
+export async function sincronizarEstoque(): Promise<number> {
+  const est = lerEstado();
+  if (est.rodando) return 0;
+  if (!tinyConectado()) return 0;
+  salvarEstado({ rodando: 'estoque' });
+  let lidos = 0;
+  try {
+    const mapa = new Map(todosProdutos().map((p) => [p.id, p]));
+    const alvo = [...mapa.values()].filter((p) => estaVisivel(p, conteudoDe(p.codigo)));
+    for (const p of alvo) {
+      try {
+        const e = await lerEstoque(p.id);
+        mapa.set(p.id, { ...p, estoque: e, estoqueEm: agoraIso() });
+        lidos++;
+        if (lidos % 50 === 0) salvarProdutos([...mapa.values()]);
+      } catch (err) {
+        logger.warn(`[SYNC] Estoque de ${p.codigo} falhou: ${(err as Error).message}`);
+      }
+    }
+    salvarProdutos([...mapa.values()]);
+    salvarEstado({ ultimoEstoque: agoraIso() });
+    logger.info(`[SYNC] Estoque atualizado em ${lidos} produto(s).`);
+    return lidos;
+  } catch (err) {
+    salvarEstado({ ultimoErro: `estoque: ${(err as Error).message}` });
+    throw err;
+  } finally {
+    salvarEstado({ rodando: null });
+  }
+}
+
+/** Liga os relogios. Na subida, destrava um "rodando" que ficou de um processo que caiu. */
+export function iniciarAgendador(): void {
+  if (lerEstado().rodando) salvarEstado({ rodando: null });
+  const rodarCatalogo = () =>
+    sincronizarCatalogo()
+      .then(() => sincronizarEstoque())
+      .catch((e) => logger.warn('[SYNC] catalogo:', (e as Error).message));
+  const rodarEstoque = () => sincronizarEstoque().catch((e) => logger.warn('[SYNC] estoque:', (e as Error).message));
+
+  setTimeout(() => {
+    if (tinyConectado()) rodarCatalogo();
+  }, 20_000).unref();
+  setInterval(rodarCatalogo, config.syncProdutosHoras * 60 * 60 * 1000).unref();
+  setInterval(rodarEstoque, config.syncEstoqueMinutos * 60 * 1000).unref();
+}

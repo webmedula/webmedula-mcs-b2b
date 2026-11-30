@@ -1,0 +1,75 @@
+import { config } from '../config';
+import { estaVisivel, filtrarCatalogo, paraPublico, slugify, type FiltrosCatalogo } from './catalogo';
+import { produtosDemo } from './demo';
+import { todoConteudo, todosProdutos } from './store';
+import type { ConteudoProduto, ProdutoPublico, ProdutoSync } from './tipos';
+
+/** Junta o que veio do Tiny com o que a equipe preencheu no painel. */
+export function fonte(): { produtos: ProdutoSync[]; conteudo: Record<string, ConteudoProduto>; demo: boolean } {
+  const produtos = todosProdutos();
+  const conteudo = todoConteudo();
+  if (produtos.length === 0 && config.demo) {
+    const d = produtosDemo();
+    const mesclado: Record<string, ConteudoProduto> = { ...d.conteudo };
+    for (const [k, v] of Object.entries(conteudo)) mesclado[k] = { ...mesclado[k], ...v };
+    return { produtos: d.produtos, conteudo: mesclado, demo: true };
+  }
+  return { produtos, conteudo, demo: false };
+}
+
+export function vitrine(): Array<{ pub: ProdutoPublico; criadoEm: string }> {
+  const { produtos, conteudo } = fonte();
+  const agora = Date.now();
+  return produtos
+    .filter((p) => estaVisivel(p, conteudo[p.codigo.toUpperCase()]))
+    .map((p) => ({ pub: paraPublico(p, conteudo[p.codigo.toUpperCase()], agora), criadoEm: p.criadoEm }));
+}
+
+export function buscarCatalogo(f: FiltrosCatalogo) {
+  return filtrarCatalogo(vitrine(), f);
+}
+
+export function produtoPublico(codigo: string): { produto: ProdutoPublico; relacionados: ProdutoPublico[] } | null {
+  const todos = vitrine();
+  const alvo = todos.find((x) => x.pub.codigo.toUpperCase() === codigo.trim().toUpperCase());
+  if (!alvo) return null;
+  const { conteudo } = fonte();
+  const manuais = (conteudo[alvo.pub.codigo.toUpperCase()]?.relacionados ?? []).map((c) => c.toUpperCase());
+  const porCodigo = new Map(todos.map((x) => [x.pub.codigo.toUpperCase(), x.pub]));
+  const relacionados: ProdutoPublico[] = manuais.map((c) => porCodigo.get(c)).filter((p): p is ProdutoPublico => !!p);
+  for (const x of todos) {
+    if (relacionados.length >= 8) break;
+    if (x.pub.codigo === alvo.pub.codigo || relacionados.includes(x.pub)) continue;
+    if (x.pub.linhaSlug === alvo.pub.linhaSlug) relacionados.push(x.pub);
+  }
+  return { produto: alvo.pub, relacionados };
+}
+
+/** Dados da pagina inicial. */
+export function resumoInicio() {
+  const todos = vitrine();
+  const linhas = new Map<string, { nome: string; slug: string; total: number; imagem: string | null }>();
+  const aplicacoes = new Map<string, number>();
+  for (const { pub } of todos) {
+    const l = linhas.get(pub.linhaSlug) ?? { nome: pub.linha, slug: pub.linhaSlug, total: 0, imagem: null };
+    l.total++;
+    if (!l.imagem && pub.imagens[0]) l.imagem = pub.imagens[0];
+    linhas.set(pub.linhaSlug, l);
+    for (const a of pub.aplicacoes) if (a !== 'Universal') aplicacoes.set(a, (aplicacoes.get(a) || 0) + 1);
+  }
+  const destaques = todos.filter((x) => x.pub.destaque).map((x) => x.pub);
+  const lancamentos = [...todos]
+    .filter((x) => x.pub.lancamento)
+    .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))
+    .map((x) => x.pub);
+  return {
+    totalProdutos: todos.length,
+    linhas: [...linhas.values()].sort((a, b) => b.total - a.total),
+    aplicacoes: [...aplicacoes.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 24)
+      .map(([nome, total]) => ({ nome, slug: slugify(nome), total })),
+    destaques: (destaques.length ? destaques : todos.map((x) => x.pub)).slice(0, 8),
+    lancamentos: lancamentos.slice(0, 8),
+  };
+}

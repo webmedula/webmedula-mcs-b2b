@@ -1,0 +1,207 @@
+import { config } from '../config';
+import type { ConteudoProduto, FaixaEstoque, ItemFicha, ProdutoPublico, ProdutoSync } from './tipos';
+
+export function slugify(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function semAcento(s: string): string {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+/** Ultimo nivel da categoria do Tiny ("Lanternas > Traseiras" -> "Traseiras"). */
+export function linhaDaCategoria(categoria: string | null): string {
+  if (!categoria) return 'Outros';
+  const partes = categoria.split(/>|\//).map((s) => s.trim()).filter(Boolean);
+  return partes[partes.length - 1] || 'Outros';
+}
+
+export function estaVisivel(p: ProdutoSync, c: ConteudoProduto | undefined): boolean {
+  if (p.situacao !== 'A') return false;
+  if (!p.codigo) return false;
+  if (c?.visivel === false) return false;
+  if (config.categoriasPermitidas.length) {
+    const cat = semAcento(p.categoria || '');
+    if (!config.categoriasPermitidas.some((n) => cat.includes(semAcento(n)))) return false;
+  }
+  if (config.visibilidade === 'manual') return c?.visivel === true;
+  return true;
+}
+
+export function faixaEstoque(disponivel: number | null): FaixaEstoque {
+  if (disponivel == null || disponivel <= 0) return 'consulta';
+  if (disponivel <= config.estoqueUltimas) return 'ultimas';
+  return 'disponivel';
+}
+
+const ROTULO_FAIXA: Record<FaixaEstoque, string> = {
+  disponivel: 'Em estoque',
+  ultimas: 'Últimas unidades',
+  consulta: 'Sob consulta',
+};
+
+function fmtNum(n: number, casas = 2): string {
+  return n.toLocaleString('pt-BR', { maximumFractionDigits: casas });
+}
+
+export function montarFicha(p: ProdutoSync, c: ConteudoProduto | undefined): ItemFicha[] {
+  const f: ItemFicha[] = [{ rotulo: 'Código MCS', valor: p.codigo }];
+  if (c?.codigosOriginais?.length) f.push({ rotulo: 'Referência original', valor: c.codigosOriginais.join(', ') });
+  if (c?.tensao) f.push({ rotulo: 'Tensão', valor: c.tensao });
+  if (c?.tecnologia) f.push({ rotulo: 'Tecnologia', valor: c.tecnologia });
+  if (c?.cor) f.push({ rotulo: 'Cor da lente', valor: c.cor });
+  if (c?.lado) f.push({ rotulo: 'Lado', valor: c.lado });
+  for (const item of c?.ficha ?? []) {
+    if (item.rotulo?.trim() && item.valor?.trim()) f.push({ rotulo: item.rotulo.trim(), valor: item.valor.trim() });
+  }
+  if (p.altura || p.largura || p.comprimento) {
+    const d = [p.comprimento, p.largura, p.altura].map((x) => (x ? fmtNum(x, 1) : '–')).join(' × ');
+    f.push({ rotulo: 'Dimensões (C × L × A, cm)', valor: d });
+  }
+  if (p.pesoBruto) f.push({ rotulo: 'Peso bruto', valor: `${fmtNum(p.pesoBruto, 3)} kg` });
+  if (p.gtin) f.push({ rotulo: 'EAN', valor: p.gtin });
+  if (p.ncm) f.push({ rotulo: 'NCM', valor: p.ncm });
+  if (p.unidade) f.push({ rotulo: 'Unidade', valor: p.unidade });
+  const mult = c?.multiploVenda ?? 1;
+  if (mult > 1) f.push({ rotulo: 'Venda em múltiplos de', valor: `${mult} ${p.unidade || 'un'}` });
+  return f;
+}
+
+export function paraPublico(p: ProdutoSync, c: ConteudoProduto | undefined, agora = Date.now()): ProdutoPublico {
+  const linha = c?.linha?.trim() || linhaDaCategoria(p.categoria);
+  const disponivel = p.estoque?.disponivel ?? null;
+  const faixa = faixaEstoque(disponivel);
+  const velho =
+    !p.estoqueEm || agora - new Date(p.estoqueEm).getTime() > config.estoqueVelhoMinutos * 60 * 1000;
+  const imagens = (c?.imagens?.length ? c.imagens : p.imagens).map((f) => (f.startsWith('/') ? f : `/media/${f}`));
+  const trintaDias = 30 * 24 * 60 * 60 * 1000;
+  return {
+    codigo: p.codigo,
+    nome: c?.nome?.trim() || p.descricao,
+    linha,
+    linhaSlug: slugify(linha),
+    resumo: c?.resumo?.trim() || p.descricaoComplementar?.replace(/<[^>]+>/g, '').trim() || '',
+    imagens,
+    aplicacoes: c?.aplicacoes ?? [],
+    tensao: c?.tensao || null,
+    tecnologia: c?.tecnologia || null,
+    cor: c?.cor || null,
+    lado: c?.lado || null,
+    codigosOriginais: c?.codigosOriginais ?? [],
+    ficha: montarFicha(p, c),
+    disponibilidade: {
+      faixa,
+      rotulo: ROTULO_FAIXA[faixa],
+      quantidade: config.estoqueExibicao === 'numero' && disponivel != null ? Math.max(0, disponivel) : null,
+      desatualizado: velho,
+    },
+    destaque: !!c?.destaque,
+    lancamento: c?.lancamento ?? agora - new Date(p.criadoEm).getTime() < trintaDias,
+    multiploVenda: Math.max(1, c?.multiploVenda ?? 1),
+  };
+}
+
+export interface FiltrosCatalogo {
+  q?: string;
+  linha?: string;
+  aplicacao?: string;
+  tensao?: string;
+  tecnologia?: string;
+  cor?: string;
+  lado?: string;
+  estoque?: boolean;
+  ordenar?: 'relevancia' | 'nome' | 'codigo' | 'novidades';
+  pagina?: number;
+  porPagina?: number;
+}
+
+export interface Faceta {
+  valor: string;
+  slug: string;
+  total: number;
+}
+
+function textoBusca(p: ProdutoPublico): string {
+  return semAcento(
+    [p.codigo, p.nome, p.linha, p.resumo, ...p.aplicacoes, ...p.codigosOriginais, p.cor, p.tensao, p.tecnologia]
+      .filter(Boolean)
+      .join(' '),
+  );
+}
+
+/** Pontua a busca: codigo exato > codigo que comeca > todas as palavras presentes. */
+export function pontuar(p: ProdutoPublico, q: string): number {
+  const termo = semAcento(q.trim());
+  if (!termo) return 1;
+  const cod = semAcento(p.codigo);
+  if (cod === termo) return 100;
+  if (p.codigosOriginais.some((c) => semAcento(c) === termo)) return 90;
+  if (cod.startsWith(termo)) return 60;
+  const alvo = textoBusca(p);
+  const palavras = termo.split(/\s+/).filter(Boolean);
+  if (!palavras.every((w) => alvo.includes(w))) return 0;
+  return semAcento(p.nome).includes(termo) ? 30 : 10;
+}
+
+function contar(lista: ProdutoPublico[], pegar: (p: ProdutoPublico) => string[]): Faceta[] {
+  const m = new Map<string, number>();
+  for (const p of lista) for (const v of new Set(pegar(p))) if (v) m.set(v, (m.get(v) || 0) + 1);
+  return [...m.entries()]
+    .map(([valor, total]) => ({ valor, slug: slugify(valor), total }))
+    .sort((a, b) => a.valor.localeCompare(b.valor, 'pt-BR'));
+}
+
+const igual = (a: string | null | undefined, b: string | undefined) =>
+  !b || (!!a && slugify(a) === slugify(b));
+
+export function filtrarCatalogo(todos: Array<{ pub: ProdutoPublico; criadoEm: string }>, f: FiltrosCatalogo) {
+  const q = f.q?.trim() || '';
+  const comNota = todos
+    .map((x) => ({ ...x, nota: pontuar(x.pub, q) }))
+    .filter((x) => x.nota > 0);
+
+  const aplica = (x: { pub: ProdutoPublico }, ignorar?: keyof FiltrosCatalogo) => {
+    const p = x.pub;
+    if (ignorar !== 'linha' && !igual(p.linha, f.linha)) return false;
+    if (ignorar !== 'aplicacao' && f.aplicacao && !p.aplicacoes.some((a) => slugify(a) === slugify(f.aplicacao!))) return false;
+    if (ignorar !== 'tensao' && !igual(p.tensao, f.tensao)) return false;
+    if (ignorar !== 'tecnologia' && !igual(p.tecnologia, f.tecnologia)) return false;
+    if (ignorar !== 'cor' && !igual(p.cor, f.cor)) return false;
+    if (ignorar !== 'lado' && !igual(p.lado, f.lado)) return false;
+    if (ignorar !== 'estoque' && f.estoque && p.disponibilidade.faixa === 'consulta') return false;
+    return true;
+  };
+
+  const filtrados = comNota.filter((x) => aplica(x));
+  const ord = f.ordenar || (q ? 'relevancia' : 'nome');
+  filtrados.sort((a, b) => {
+    if (ord === 'relevancia' && b.nota !== a.nota) return b.nota - a.nota;
+    if (ord === 'codigo') return a.pub.codigo.localeCompare(b.pub.codigo, 'pt-BR', { numeric: true });
+    if (ord === 'novidades') return b.criadoEm.localeCompare(a.criadoEm);
+    return a.pub.nome.localeCompare(b.pub.nome, 'pt-BR');
+  });
+
+  const porPagina = Math.min(Math.max(f.porPagina || 24, 1), 96);
+  const total = filtrados.length;
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
+  const pagina = Math.min(Math.max(f.pagina || 1, 1), paginas);
+  const itens = filtrados.slice((pagina - 1) * porPagina, pagina * porPagina).map((x) => x.pub);
+
+  // Facetas contam ignorando o proprio filtro, para o cliente poder trocar de opcao.
+  const base = (campo: keyof FiltrosCatalogo) => comNota.filter((x) => aplica(x, campo)).map((x) => x.pub);
+  const facetas = {
+    linhas: contar(base('linha'), (p) => [p.linha]),
+    aplicacoes: contar(base('aplicacao'), (p) => p.aplicacoes),
+    tensoes: contar(base('tensao'), (p) => (p.tensao ? [p.tensao] : [])),
+    tecnologias: contar(base('tecnologia'), (p) => (p.tecnologia ? [p.tecnologia] : [])),
+    cores: contar(base('cor'), (p) => (p.cor ? [p.cor] : [])),
+    lados: contar(base('lado'), (p) => (p.lado ? [p.lado] : [])),
+  };
+
+  return { total, pagina, paginas, porPagina, itens, facetas };
+}

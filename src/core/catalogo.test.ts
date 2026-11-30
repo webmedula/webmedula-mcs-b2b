@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { estaVisivel, faixaEstoque, filtrarCatalogo, linhaDaCategoria, paraPublico, pontuar, slugify } from './catalogo';
+import { produtosDemo } from './demo';
+import type { ProdutoSync } from './tipos';
+
+const base: ProdutoSync = {
+  id: '1', codigo: 'LT-10', descricao: 'LANTERNA', situacao: 'A', tipo: 'S', gtin: null, unidade: 'UN', ncm: null,
+  marca: null, categoria: 'Sinalização > Lanternas traseiras', pesoBruto: null, altura: null, largura: null, comprimento: null,
+  descricaoComplementar: null, dataAlteracao: null, imagensTiny: [], imagens: ['lt-10-1.jpg'],
+  estoque: { saldo: 5, reservado: 0, disponivel: 5 }, estoqueEm: new Date().toISOString(), detalheEm: null, criadoEm: '2020-01-01T00:00:00Z',
+};
+
+describe('catalogo', () => {
+  it('slug e linha', () => {
+    expect(slugify('Lanternas Laterais Âmbar')).toBe('lanternas-laterais-ambar');
+    expect(linhaDaCategoria('Sinalização > Delimitadoras')).toBe('Delimitadoras');
+    expect(linhaDaCategoria(null)).toBe('Outros');
+  });
+
+  it('visibilidade: inativo e ocultado no painel saem do site', () => {
+    expect(estaVisivel(base, undefined)).toBe(true);
+    expect(estaVisivel({ ...base, situacao: 'I' }, undefined)).toBe(false);
+    expect(estaVisivel(base, { visivel: false })).toBe(false);
+  });
+
+  it('faixas de estoque', () => {
+    expect(faixaEstoque(null)).toBe('consulta');
+    expect(faixaEstoque(0)).toBe('consulta');
+    expect(faixaEstoque(3)).toBe('ultimas');
+    expect(faixaEstoque(500)).toBe('disponivel');
+  });
+
+  it('projecao publica nao expoe id, custo nem estoque exato por padrao', () => {
+    const pub = paraPublico(base, { aplicacoes: ['Volvo FH'] });
+    expect(pub).not.toHaveProperty('id');
+    expect(JSON.stringify(pub)).not.toMatch(/preco|custo|fornecedor/i);
+    expect(pub.disponibilidade).toMatchObject({ faixa: 'ultimas', quantidade: null, desatualizado: false });
+    expect(pub.imagens).toEqual(['/media/lt-10-1.jpg']);
+    expect(pub.linha).toBe('Lanternas traseiras');
+  });
+
+  it('estoque velho vira aviso', () => {
+    const pub = paraPublico({ ...base, estoqueEm: '2020-01-01T00:00:00Z' }, undefined);
+    expect(pub.disponibilidade.desatualizado).toBe(true);
+  });
+
+  it('busca prioriza codigo exato e referencia original', () => {
+    const pub = paraPublico(base, { codigosOriginais: ['A0001234'] });
+    expect(pontuar(pub, 'lt-10')).toBe(100);
+    expect(pontuar(pub, 'a0001234')).toBe(90);
+    expect(pontuar(pub, 'xyz')).toBe(0);
+  });
+
+  it('filtra, conta facetas e pagina', () => {
+    const d = produtosDemo();
+    const todos = d.produtos.map((p) => ({ pub: paraPublico(p, d.conteudo[p.codigo]), criadoEm: p.criadoEm }));
+    const r = filtrarCatalogo(todos, { linha: 'lanternas-laterais', porPagina: 2 });
+    expect(r.total).toBe(4);
+    expect(r.itens).toHaveLength(2);
+    expect(r.paginas).toBe(2);
+    // a faceta de linha ignora o proprio filtro, para poder trocar
+    expect(r.facetas.linhas.length).toBeGreaterThan(1);
+    const comEstoque = filtrarCatalogo(todos, { estoque: true });
+    expect(comEstoque.itens.every((p) => p.disponibilidade.faixa !== 'consulta')).toBe(true);
+    const ap = filtrarCatalogo(todos, { aplicacao: 'volvo-fh' });
+    expect(ap.itens.every((p) => p.aplicacoes.includes('Volvo FH'))).toBe(true);
+  });
+});

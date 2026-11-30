@@ -1,3 +1,45 @@
 # Portal B2B da MCS
 
-Catálogo de atacado da MCS ligado ao Tiny. O código chega pelo primeiro PR.
+Catálogo de atacado da MCS (lanternas e sinalização para caminhões, carretas e implementos), ligado ao Tiny.
+
+- **Catálogo aberto**: qualquer pessoa vê produtos, fotos, ficha técnica e aplicações.
+- **Preço fechado**: o preço de atacado só aparece para CNPJ aprovado (entrega 2).
+- **Tiny é a fonte**: produtos, fotos e estoque vêm do Tiny pela API v3. O portal **só lê** o Tiny.
+- **Painel** (`/painel`): conectar o Tiny, sincronizar, escolher o que aparece no site, preencher aplicações e dados técnicos (um a um ou por planilha CSV) e aprovar cadastros.
+
+## Como funciona a ligação com o Tiny
+
+| O quê | De onde | Quando |
+| --- | --- | --- |
+| Produtos (código, nome, EAN, NCM, categoria, medidas, fotos) | `GET /produtos` e `GET /produtos/{id}` | A cada `SYNC_PRODUTOS_HORAS` (padrão 6 h). Só relê o detalhe de produto novo ou alterado. |
+| Fotos | anexos do produto no Tiny | Baixadas para `data/media` quando mudam (as URLs do Tiny podem expirar). |
+| Estoque disponível | `GET /estoque/{id}` | A cada `SYNC_ESTOQUE_MINUTOS` (padrão 30 min), só dos produtos que aparecem no site. |
+
+Todas as chamadas passam por uma fila com intervalo mínimo (`RATE_LIMIT_DELAY_MS`), igual aos outros sistemas da MCS.
+
+O que o Tiny não guarda bem (aplicações, tensão, LED/lâmpada, cor, lado, referências originais, nome comercial, destaque)
+fica no próprio portal, em `data/conteudo.json`, ligado ao código (SKU) do produto.
+
+Para conferir nomes de campo de verdade: `GET /api/painel/tiny/amostra?id=<id do produto>` (com o header `x-admin-key`).
+
+## Rodar
+
+```bash
+npm install
+cp env.example .env   # preencha ADMIN_PASSWORD; DEMO=true para ver o visual sem o Tiny
+npm run dev           # http://localhost:3010
+npm test
+```
+
+## Deploy (Easypanel)
+
+1. App a partir deste repositório, com o `Dockerfile`.
+2. **Volume em `/app/data`** (sem ele o deploy apaga o login do Tiny, as fotos e o conteúdo do painel).
+3. Variáveis do `env.example`. Domínio sugerido: `b2b.mcs.ind.br`.
+4. Criar um app no Tiny para o portal com o endereço de retorno `https://<domínio>/oauth/callback`.
+5. Entrar em `/painel`, clicar em **Conectar Tiny**. A primeira sincronização começa sozinha.
+
+## Próximas entregas
+
+- **Entrega 2**: login do cliente aprovado, preço pela lista de preço do Tiny, carrinho, pedido rápido por planilha, fila de conferência e envio do pedido aprovado para o Tiny.
+- **Entrega 3**: área do cliente (histórico, nota, rastreio, repetir pedido, vários usuários por empresa).

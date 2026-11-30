@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálogo · MCS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <div id="topo"></div>
+  <main>
+    <div class="pagina-topo">
+      <div class="wrap">
+        <div class="trilha"><a href="/">Início</a> / Catálogo</div>
+        <h1 id="titulo" style="font-size:clamp(1.6rem,3vw,2.4rem)">Catálogo</h1>
+        <p id="subtitulo">Filtre por linha, aplicação e característica técnica.</p>
+      </div>
+    </div>
+    <div class="wrap catalogo">
+      <aside class="filtros" id="filtros" aria-label="Filtros"></aside>
+      <section>
+        <div class="barra">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <button class="btn btn-escuro btn-pequeno abre-filtros" id="abre-filtros" aria-expanded="false" aria-controls="filtros">Filtros</button>
+            <span id="contagem" class="muted" aria-live="polite"></span>
+          </div>
+          <label>Ordenar por
+            <select id="ordenar">
+              <option value="">Mais relevantes</option>
+              <option value="nome">Nome</option>
+              <option value="codigo">Código</option>
+              <option value="novidades">Lançamentos primeiro</option>
+            </select>
+          </label>
+        </div>
+        <div class="ativos" id="ativos"></div>
+        <div class="grade" id="grade"></div>
+        <nav class="paginacao" id="paginacao" aria-label="Páginas"></nav>
+      </section>
+    </div>
+  </main>
+  <div id="rodape"></div>
+  <script src="/js/comum.js"></script>
+  <script src="/js/catalogo.js"></script>
+</body>
+</html>
