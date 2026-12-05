@@ -91,12 +91,16 @@ export async function sincronizarCatalogo(): Promise<void> {
   if (!tinyConectado()) throw new Error('Tiny nao conectado. Entre no painel e clique em Conectar Tiny.');
 
   salvarEstado({ rodando: 'catalogo', ultimoErro: null });
+  let parcial: (() => ProdutoSync[]) | null = null;
   try {
-    const lista = await listarProdutos(config.syncLimiteProdutos);
+    const lista = await listarProdutos(config.syncLimiteProdutos, (n) => salvarEstado({ lidosNoTiny: n }));
     const atuais = new Map(todosProdutos().map((p) => [p.id, p]));
+    parcial = () => [...atuais.values()];
     const vistos = new Set<string>();
     let detalhes = 0;
     let fotos = 0;
+    let falhas = 0;
+    let falhasSeguidas = 0;
 
     for (const r of lista) {
       if (!r.id) continue;
@@ -108,7 +112,18 @@ export async function sincronizarCatalogo(): Promise<void> {
         if (antigo.situacao !== r.situacao) atuais.set(r.id, { ...antigo, situacao: r.situacao });
         continue;
       }
-      const d = await lerDetalhe(r.id);
+      let d: ProdutoTinyDetalhe;
+      try {
+        d = await lerDetalhe(r.id);
+        falhasSeguidas = 0;
+      } catch (err) {
+        // Um produto que nao respondeu nao derruba a sincronizacao: fica para a proxima rodada.
+        falhas++;
+        falhasSeguidas++;
+        logger.warn(`[SYNC] Detalhe de ${r.codigo || r.id} falhou: ${(err as Error).message}`);
+        if (falhasSeguidas >= 8) throw err;
+        continue;
+      }
       detalhes++;
       const novo = mesclar(antigo, d);
       if (d.imagens.length && (!antigo || !iguais(antigo.imagensTiny, d.imagens) || !antigo.imagens.length)) {
@@ -134,8 +149,10 @@ export async function sincronizarCatalogo(): Promise<void> {
       detalhesLidos: detalhes,
       imagensBaixadas: fotos,
     });
-    logger.info(`[SYNC] Catalogo: ${lista.length} no Tiny, ${detalhes} detalhe(s) lidos, ${fotos} foto(s).`);
+    if (falhas) salvarEstado({ ultimoErro: `catalogo: ${falhas} produto(s) nao responderam e ficam para a proxima sincronizacao` });
+    logger.info(`[SYNC] Catalogo: ${lista.length} no Tiny, ${detalhes} detalhe(s) lidos, ${fotos} foto(s), ${falhas} falha(s).`);
   } catch (err) {
+    if (parcial) salvarProdutos(parcial());
     salvarEstado({ ultimoErro: `catalogo: ${(err as Error).message}` });
     throw err;
   } finally {

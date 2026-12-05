@@ -18,7 +18,9 @@ function sleep(ms: number): Promise<void> {
 }
 
 /** Nunca deixa uma chamada de rede pendurada pra sempre. */
-const REQUEST_TIMEOUT_MS = 25000;
+const REQUEST_TIMEOUT_MS = Number(process.env.TINY_TIMEOUT_MS || 60000);
+/** Quantas vezes repete uma chamada que estourou o tempo ou caiu por erro de rede. */
+const MAX_REDE_RETRIES = 3;
 /** Teto pra qualquer espera de rate limit (preventiva ou apos 429) - nunca trava uma chamada por mais que isso de uma vez. */
 const MAX_WAIT_MS = 15000;
 const MAX_429_RETRIES = 3;
@@ -83,20 +85,34 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
 async function doRequest<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', pathName: string, options: RequestOptions): Promise<T> {
   let retried401 = false;
   let rateLimitRetries = 0;
+  let redeRetries = 0;
 
   for (;;) {
     const token = await ensureValidToken();
     const url = buildUrl(pathName, options.query);
 
-    const res = await fetchWithTimeout(url, {
-      method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    });
+    let res: Response;
+    try {
+      res = await fetchWithTimeout(url, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      });
+    } catch (err) {
+      // Tempo esgotado ou queda de rede: so repete leitura (GET), que nao tem efeito no Tiny.
+      if (method === 'GET' && redeRetries < MAX_REDE_RETRIES) {
+        redeRetries++;
+        const waitMs = 2000 * redeRetries;
+        logger.warn(`[TINY] ${pathName}: ${(err as Error).message}. Tentando de novo em ${waitMs}ms (${redeRetries}/${MAX_REDE_RETRIES})...`);
+        await sleep(waitMs);
+        continue;
+      }
+      throw err;
+    }
 
     // Respeita rate limit informado pela API (preventivo, com teto pra nao travar demais)
     const remaining = res.headers.get('x-ratelimit-remaining');
@@ -122,12 +138,27 @@ async function doRequest<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', pathName:
       continue;
     }
 
+    // Tiny fora do ar por um instante (502/503/504): repete a leitura.
+    if (method === 'GET' && res.status >= 502 && res.status <= 504 && redeRetries < MAX_REDE_RETRIES) {
+      redeRetries++;
+      const waitMs = 2000 * redeRetries;
+      logger.warn(`[TINY] ${pathName}: HTTP ${res.status}. Tentando de novo em ${waitMs}ms (${redeRetries}/${MAX_REDE_RETRIES})...`);
+      await sleep(waitMs);
+      continue;
+    }
+
     if (res.status === 204) {
       return undefined as T;
     }
 
     const text = await res.text();
-    const data = text ? JSON.parse(text) : undefined;
+    let data: any;
+    try {
+      data = text ? JSON.parse(text) : undefined;
+    } catch {
+      data = { mensagem: `Resposta do Tiny fora do formato esperado (HTTP ${res.status})` };
+      if (res.ok) throw new TinyApiError(502, data.mensagem);
+    }
 
     if (!res.ok) {
       const mensagem = data?.mensagem || `Erro HTTP ${res.status}`;
