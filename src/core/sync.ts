@@ -21,12 +21,14 @@ function agoraIso(): string {
   return new Date().toISOString();
 }
 
-function extensao(contentType: string | null, url: string): string {
-  if (contentType?.includes('png')) return 'png';
-  if (contentType?.includes('webp')) return 'webp';
-  if (contentType?.includes('gif')) return 'gif';
-  const m = url.split('?')[0].match(/\.(jpe?g|png|webp|gif)$/i);
-  return m ? m[1].toLowerCase().replace('jpeg', 'jpg') : 'jpg';
+/** Descobre o formato pelos primeiros bytes. O Tiny as vezes entrega a foto sem dizer que e imagem. */
+export function formatoImagem(buf: Buffer): string | null {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf[0] === 0x89 && buf.toString('latin1', 1, 4) === 'PNG') return 'png';
+  if (buf.toString('latin1', 0, 3) === 'GIF') return 'gif';
+  if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'webp';
+  return null;
 }
 
 async function baixarImagens(codigo: string, urls: string[]): Promise<string[]> {
@@ -36,11 +38,11 @@ async function baixarImagens(codigo: string, urls: string[]): Promise<string[]> 
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const tipo = res.headers.get('content-type');
-      if (tipo && !tipo.startsWith('image/')) throw new Error(`nao e imagem (${tipo})`);
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length > MAX_BYTES_IMAGEM) throw new Error('imagem grande demais');
-      const nome = `${slugify(codigo) || 'produto'}-${i + 1}.${extensao(tipo, url)}`;
+      const formato = formatoImagem(buf);
+      if (!formato) throw new Error(`nao e imagem (${res.headers.get('content-type') ?? 'sem tipo'})`);
+      const nome = `${slugify(codigo) || 'produto'}-${i + 1}.${formato}`;
       fs.writeFileSync(path.join(config.mediaDir, nome), buf);
       nomes.push(nome);
     } catch (err) {
@@ -91,12 +93,16 @@ export async function sincronizarCatalogo(): Promise<void> {
   if (!tinyConectado()) throw new Error('Tiny nao conectado. Entre no painel e clique em Conectar Tiny.');
 
   salvarEstado({ rodando: 'catalogo', ultimoErro: null });
+  let parcial: (() => ProdutoSync[]) | null = null;
   try {
-    const lista = await listarProdutos(config.syncLimiteProdutos);
+    const lista = await listarProdutos(config.syncLimiteProdutos, (n) => salvarEstado({ lidosNoTiny: n }));
     const atuais = new Map(todosProdutos().map((p) => [p.id, p]));
+    parcial = () => [...atuais.values()];
     const vistos = new Set<string>();
     let detalhes = 0;
     let fotos = 0;
+    let falhas = 0;
+    let falhasSeguidas = 0;
 
     for (const r of lista) {
       if (!r.id) continue;
@@ -105,10 +111,30 @@ export async function sincronizarCatalogo(): Promise<void> {
       const mudou = !antigo || !antigo.detalheEm || (r.dataAlteracao && r.dataAlteracao !== antigo.dataAlteracao);
       if (r.situacao !== 'A' && !antigo) continue; // inativo que nunca entrou: ignora
       if (!mudou && antigo) {
-        if (antigo.situacao !== r.situacao) atuais.set(r.id, { ...antigo, situacao: r.situacao });
+        let atual = antigo.situacao !== r.situacao ? { ...antigo, situacao: r.situacao } : antigo;
+        // Fotos que nao baixaram numa rodada anterior: tenta de novo.
+        if (atual.situacao === 'A' && atual.imagensTiny.length && !atual.imagens.length) {
+          const baixadas = await baixarImagens(atual.codigo, atual.imagensTiny);
+          if (baixadas.length) {
+            atual = { ...atual, imagens: baixadas };
+            fotos += baixadas.length;
+          }
+        }
+        if (atual !== antigo) atuais.set(r.id, atual);
         continue;
       }
-      const d = await lerDetalhe(r.id);
+      let d: ProdutoTinyDetalhe;
+      try {
+        d = await lerDetalhe(r.id);
+        falhasSeguidas = 0;
+      } catch (err) {
+        // Um produto que nao respondeu nao derruba a sincronizacao: fica para a proxima rodada.
+        falhas++;
+        falhasSeguidas++;
+        logger.warn(`[SYNC] Detalhe de ${r.codigo || r.id} falhou: ${(err as Error).message}`);
+        if (falhasSeguidas >= 8) throw err;
+        continue;
+      }
       detalhes++;
       const novo = mesclar(antigo, d);
       if (d.imagens.length && (!antigo || !iguais(antigo.imagensTiny, d.imagens) || !antigo.imagens.length)) {
@@ -134,8 +160,10 @@ export async function sincronizarCatalogo(): Promise<void> {
       detalhesLidos: detalhes,
       imagensBaixadas: fotos,
     });
-    logger.info(`[SYNC] Catalogo: ${lista.length} no Tiny, ${detalhes} detalhe(s) lidos, ${fotos} foto(s).`);
+    if (falhas) salvarEstado({ ultimoErro: `catalogo: ${falhas} produto(s) nao responderam e ficam para a proxima sincronizacao` });
+    logger.info(`[SYNC] Catalogo: ${lista.length} no Tiny, ${detalhes} detalhe(s) lidos, ${fotos} foto(s), ${falhas} falha(s).`);
   } catch (err) {
+    if (parcial) salvarProdutos(parcial());
     salvarEstado({ ultimoErro: `catalogo: ${(err as Error).message}` });
     throw err;
   } finally {

@@ -122,16 +122,27 @@ export function normalizarEstoque(bruto: any): EstoqueTiny | null {
 }
 
 /** Lista resumida de produtos, paginando ate `limite`. So leitura. */
-export async function listarProdutos(limite: number): Promise<ProdutoTinyResumo[]> {
+export async function listarProdutos(limite: number, aoAvancar?: (lidos: number) => void): Promise<ProdutoTinyResumo[]> {
   const out: ProdutoTinyResumo[] = [];
-  const pagina = 100;
+  let pagina = 100;
   let offset = 0;
   for (;;) {
-    const r = await tinyRequest<any>('GET', '/produtos', { query: { limit: pagina, offset } });
+    let r: any;
+    try {
+      r = await tinyRequest<any>('GET', '/produtos', { query: { limit: pagina, offset } });
+    } catch (err) {
+      // Pagina grande demorou demais mesmo repetindo: tenta paginas menores antes de desistir.
+      if (pagina > 25 && (err as any)?.status === 504) {
+        pagina = pagina === 100 ? 50 : 25;
+        continue;
+      }
+      throw err;
+    }
     const itens = extrairItens(r);
     if (itens.length === 0) break;
     for (const it of itens) out.push(normalizarResumo(it));
-    offset += pagina;
+    aoAvancar?.(out.length);
+    offset += itens.length;
     if (out.length >= limite || itens.length < pagina) break;
   }
   return out.slice(0, limite);

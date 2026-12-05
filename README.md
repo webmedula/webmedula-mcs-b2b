@@ -15,7 +15,7 @@ Catálogo de atacado da MCS (multicategoria: sinalização automotiva, iluminaç
 | Fotos | anexos do produto no Tiny | Baixadas para `data/media` quando mudam (as URLs do Tiny podem expirar). |
 | Estoque disponível | `GET /estoque/{id}` | A cada `SYNC_ESTOQUE_MINUTOS` (padrão 30 min), só dos produtos que aparecem no site. |
 
-Todas as chamadas passam por uma fila com intervalo mínimo (`RATE_LIMIT_DELAY_MS`), igual aos outros sistemas da MCS.
+Todas as chamadas passam por uma fila com intervalo mínimo (`RATE_LIMIT_DELAY_MS`), igual aos outros sistemas da MCS. Cada leitura espera até `TINY_TIMEOUT_MS` (padrão 60000) e é repetida até 3 vezes se o Tiny não responder.
 
 O que o Tiny não guarda bem (aplicações, tensão, LED/lâmpada, cor, lado, referências originais, nome comercial, destaque)
 fica no próprio portal, em `data/conteudo.json`, ligado ao código (SKU) do produto.
