@@ -224,7 +224,7 @@ export async function buildServer() {
 
     painel.get('/api/painel/raiox', async () => ({
       ...raioX(todosProdutos()),
-      regras: { tiposOcultos: config.tiposOcultos, nomesOcultos: config.nomesOcultos, categorias: config.categoriasPermitidas },
+      regras: { tiposOcultos: config.tiposOcultos, nomesOcultos: config.nomesOcultos, codigosPermitidos: config.codigosPermitidos, categorias: config.categoriasPermitidas },
     }));
 
     painel.get('/api/painel/status', async () => {
@@ -249,6 +249,7 @@ export async function buildServer() {
           estoqueExibicao: config.estoqueExibicao,
           tiposOcultos: config.tiposOcultos,
           nomesOcultos: config.nomesOcultos,
+          codigosPermitidos: config.codigosPermitidos,
           syncProdutosHoras: config.syncProdutosHoras,
           syncEstoqueMinutos: config.syncEstoqueMinutos,
         },
@@ -287,7 +288,15 @@ export async function buildServer() {
             conteudo: c ?? {},
           };
         })
-        .filter((x) => !termo || `${x.codigo} ${x.descricao} ${x.conteudo.nome ?? ''}`.toLowerCase().includes(termo))
+        .filter((x) => {
+          if (!termo) return true;
+          // "^texto" procura so no comeco do nome ou do codigo.
+          if (termo.startsWith('^')) {
+            const t = termo.slice(1).trim();
+            return x.descricao.toLowerCase().startsWith(t) || x.codigo.toLowerCase().startsWith(t);
+          }
+          return `${x.codigo} ${x.descricao} ${x.conteudo.nome ?? ''}`.toLowerCase().includes(termo);
+        })
         .filter((x) => {
           if (filtro === 'visiveis') return x.visivel;
           if (filtro === 'ocultos') return !x.visivel;

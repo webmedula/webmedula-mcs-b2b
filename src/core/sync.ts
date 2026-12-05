@@ -123,7 +123,7 @@ export async function sincronizarCatalogo(): Promise<void> {
     let falhasSeguidas = 0;
 
     let ignorados = 0;
-    const regra = JSON.stringify([config.tiposOcultos, config.nomesOcultos]);
+    const regra = JSON.stringify([config.tiposOcultos, config.nomesOcultos, config.codigosPermitidos]);
     const foraAntes = est.foraRegra === regra ? est.foraIds ?? {} : {};
     const foraIds: Record<string, string> = {};
     const apagarFotos = (p: ProdutoSync | undefined) => {
@@ -135,7 +135,7 @@ export async function sincronizarCatalogo(): Promise<void> {
       if (!r.id) continue;
       // Fora das regras do portal (tipo ou comeco do nome): nao le detalhe, nao baixa foto, nao guarda.
       const jaConferido = foraAntes[r.id] !== undefined && foraAntes[r.id] === (r.dataAlteracao ?? '');
-      if (jaConferido || foraDoPortal(r.tipo, r.descricao)) {
+      if (jaConferido || foraDoPortal(r.tipo, r.descricao, r.codigo)) {
         foraIds[r.id] = r.dataAlteracao ?? '';
         if (r.situacao === 'A') ignorados++;
         apagarFotos(atuais.get(r.id));
@@ -176,7 +176,7 @@ export async function sincronizarCatalogo(): Promise<void> {
       }
       detalhes++;
       // A lista nem sempre traz o tipo: confere de novo com o detalhe antes de baixar fotos.
-      if (foraDoPortal(d.tipo, d.descricao)) {
+      if (foraDoPortal(d.tipo, d.descricao, d.codigo)) {
         foraIds[r.id] = r.dataAlteracao ?? '';
         if (d.situacao === 'A') ignorados++;
         apagarFotos(antigo);
