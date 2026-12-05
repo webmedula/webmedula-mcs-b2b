@@ -3,13 +3,13 @@
   await window.MCS.iniciar('catalogo');
 
   const CHAVES = ['q', 'linha', 'aplicacao', 'tensao', 'tecnologia', 'cor', 'lado', 'estoque', 'ordenar', 'pagina'];
-  const NOMES = { linha: 'Linha', aplicacao: 'Aplicação', tensao: 'Tensão', tecnologia: 'Tecnologia', cor: 'Cor', lado: 'Lado' };
+  const NOMES = { linha: 'Categoria', aplicacao: 'Aplicação', tensao: 'Tensão', tecnologia: 'Tecnologia', cor: 'Cor', lado: 'Lado' };
   const FACETAS = [
-    ['linha', 'linhas', 'Linha de produto'],
+    ['linha', 'linhas', 'Categoria'],
     ['aplicacao', 'aplicacoes', 'Aplicação'],
     ['tensao', 'tensoes', 'Tensão'],
     ['tecnologia', 'tecnologias', 'Tecnologia'],
-    ['cor', 'cores', 'Cor da lente'],
+    ['cor', 'cores', 'Cor'],
     ['lado', 'lados', 'Lado'],
   ];
 
@@ -87,9 +87,9 @@
       ativos();
       el('grade').innerHTML = r.itens.length
         ? r.itens.map(cartao).join('')
-        : `<div class="vazio" style="grid-column:1/-1"><h3 style="margin-bottom:8px">Nenhuma peça com esses filtros</h3>
-           <p class="muted">Tente tirar um filtro ou buscar pelo código original da montadora.</p>
-           ${window.MCS.linkZap() ? `<a class="btn btn-escuro" href="${window.MCS.linkZap(`Olá! Procuro uma peça que não achei no portal: ${estado.q || ''}`)}" target="_blank" rel="noopener">Perguntar no WhatsApp</a>` : ''}</div>`;
+        : `<div class="vazio" style="grid-column:1/-1"><h3 style="margin-bottom:8px">Nenhum produto com esses filtros</h3>
+           <p class="muted">Tente tirar um filtro ou buscar pelo código do produto.</p>
+           ${window.MCS.linkZap() ? `<a class="btn btn-escuro" href="${window.MCS.linkZap(`Olá! Procuro um produto que não achei no portal: ${estado.q || ''}`)}" target="_blank" rel="noopener">Perguntar no WhatsApp</a>` : ''}</div>`;
       paginacao(r);
       if (rolar) window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (e) {

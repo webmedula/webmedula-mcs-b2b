@@ -17,7 +17,7 @@
 
   let site = null;
   async function carregarSite() {
-    if (!site) site = await api('/api/site').catch(() => ({ empresa: 'MCS', whatsapp: '', tiposCliente: [] }));
+    if (!site) site = await api('/api/site').catch(() => ({ empresa: 'MCS', whatsapp: '', tiposCliente: [], categorias: [] }));
     return site;
   }
 
@@ -30,16 +30,17 @@
     const el = document.getElementById('topo');
     if (!el) return;
     const q = new URLSearchParams(location.search).get('q') || '';
+    const linhaAtual = new URLSearchParams(location.search).get('linha') || '';
     const item = (href, nome, chave) =>
       `<li><a href="${href}"${atual === chave ? ' aria-current="page"' : ''}>${nome}</a></li>`;
     el.outerHTML = `
       ${site?.demo ? '<div class="aviso-demo">Modo demonstração: os produtos abaixo são exemplos, não o catálogo real.</div>' : ''}
       <header class="topo">
         <div class="wrap topo-linha">
-          <a class="marca" href="/" aria-label="Início, ${esc(site?.empresa || 'MCS')}">${logo(site?.empresa)}<span class="marca-sub">Sinalização para veículos pesados</span></a>
+          <a class="marca" href="/" aria-label="Início, ${esc(site?.empresa || 'MCS')}">${logo(site?.empresa)}<span class="marca-sub">Portal de atacado para empresas</span></a>
           <form class="busca" role="search" action="/catalogo">
-            <label class="sr" for="busca-topo">Buscar peça</label>
-            <input id="busca-topo" name="q" value="${esc(q)}" placeholder="Código MCS, referência original ou nome da peça" autocomplete="off">
+            <label class="sr" for="busca-topo">Buscar produto</label>
+            <input id="busca-topo" name="q" value="${esc(q)}" placeholder="Busque por nome, código ou referência" autocomplete="off">
             <button type="submit">Buscar</button>
           </form>
           <div class="topo-acoes">
@@ -47,10 +48,8 @@
           </div>
         </div>
         <nav class="menu" aria-label="Principal"><div class="wrap"><ul>
-          ${item('/catalogo', 'Catálogo completo', 'catalogo')}
-          ${item('/catalogo?linha=lanternas-traseiras', 'Lanternas traseiras', 'x1')}
-          ${item('/catalogo?linha=lanternas-laterais', 'Laterais', 'x2')}
-          ${item('/catalogo?linha=delimitadoras', 'Delimitadoras', 'x3')}
+          ${item('/catalogo', 'Todos os produtos', linhaAtual ? 'todos' : 'catalogo')}
+          ${(site?.categorias || []).map((c) => item(`/catalogo?linha=${encodeURIComponent(c.slug)}`, esc(c.nome), linhaAtual === c.slug && atual === 'catalogo' ? 'catalogo' : `linha:${c.slug}`)).join('')}
           ${item('/catalogo?ordenar=novidades', 'Lançamentos', 'novidades')}
           ${item('/como-comprar', 'Como comprar', 'como')}
         </ul></div></nav>
@@ -67,7 +66,7 @@
           <div class="rodape-grade">
             <div>
               <a class="marca" href="/">${logo(site?.empresa)}</a>
-              <p style="margin-top:14px">Venda no atacado para empresas com CNPJ: revendas, distribuidores, oficinas e frotistas.</p>
+              <p style="margin-top:14px">Venda no atacado para empresas com CNPJ: lojas, revendas e distribuidores.</p>
             </div>
             <div><h3>Catálogo</h3><ul>
               <li><a href="/catalogo">Todos os produtos</a></li>

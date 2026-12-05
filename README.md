@@ -1,6 +1,6 @@
 # Portal B2B da MCS
 
-Catálogo de atacado da MCS (lanternas e sinalização para caminhões, carretas e implementos), ligado ao Tiny.
+Catálogo de atacado da MCS (multicategoria: sinalização automotiva, iluminação, pet e o que mais estiver no Tiny), ligado ao Tiny.
 
 - **Catálogo aberto**: qualquer pessoa vê produtos, fotos, ficha técnica e aplicações.
 - **Preço fechado**: o preço de atacado só aparece para CNPJ aprovado (entrega 2).

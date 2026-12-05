@@ -5,7 +5,7 @@ import { cnpjValido, consultarReceita, formatarCnpj } from './cnpj';
 import { listarCadastros, salvarCadastros } from './store';
 import type { Cadastro } from './tipos';
 
-export const TIPOS_CLIENTE = ['Revenda de autopeças', 'Distribuidor', 'Oficina / reparação', 'Frotista / transportadora', 'Fabricante de implementos', 'Outro'];
+export const TIPOS_CLIENTE = ['Loja / revenda', 'Distribuidor / atacadista', 'Autopeças / oficina', 'Pet shop / agropecuária', 'Transportadora / frotista', 'Indústria', 'Outro'];
 
 export class ErroCadastro extends Error {
   status: number;

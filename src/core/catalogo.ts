@@ -54,7 +54,7 @@ export function montarFicha(p: ProdutoSync, c: ConteudoProduto | undefined): Ite
   if (c?.codigosOriginais?.length) f.push({ rotulo: 'Referência original', valor: c.codigosOriginais.join(', ') });
   if (c?.tensao) f.push({ rotulo: 'Tensão', valor: c.tensao });
   if (c?.tecnologia) f.push({ rotulo: 'Tecnologia', valor: c.tecnologia });
-  if (c?.cor) f.push({ rotulo: 'Cor da lente', valor: c.cor });
+  if (c?.cor) f.push({ rotulo: 'Cor', valor: c.cor });
   if (c?.lado) f.push({ rotulo: 'Lado', valor: c.lado });
   for (const item of c?.ficha ?? []) {
     if (item.rotulo?.trim() && item.valor?.trim()) f.push({ rotulo: item.rotulo.trim(), valor: item.valor.trim() });

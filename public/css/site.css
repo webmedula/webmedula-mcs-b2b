@@ -1,8 +1,8 @@
 /* Portal B2B MCS, visual próprio.
-   Ideia: a estrada à noite e a sinalização viária. Grafite azulado de asfalto como base e um único
-   destaque: o laranja do logo da MCS (o mesmo dos sistemas internos). Vermelho e âmbar aparecem só
-   como luz de lanterna nas ilustrações. Tipografia Archivo (hospedada no próprio site): larga nos
-   títulos, como letreiro de carroceria; normal no texto. */
+   Portal de atacado multicategoria: o visual não depende de nenhum tipo de produto. Grafite como base
+   e um único destaque, o laranja do logo da MCS (o mesmo dos sistemas internos). Quem dá cor às páginas
+   são as fotos dos produtos. Tipografia Archivo (hospedada no próprio site): larga nos títulos,
+   normal no texto. */
 
 @font-face {
   font-family: 'Archivo';
@@ -122,40 +122,53 @@ p { margin: 0 0 1em; }
   .busca { order: 3; flex-basis: 100%; max-width: none; }
 }
 
-/* ---------- Herói: traseira de carreta à noite ---------- */
+/* ---------- Herói: texto à esquerda e vitrine de produtos reais à direita ---------- */
 .heroi {
   position: relative; overflow: hidden; color: #fff;
   background:
-    radial-gradient(60% 70% at 72% 100%, rgba(255, 90, 31, .16) 0%, rgba(255, 90, 31, 0) 60%),
-    radial-gradient(120% 90% at 50% 100%, #26303d 0%, var(--asfalto) 55%, #0f1318 100%);
-  min-height: min(calc(100dvh - 120px), 720px);
-  display: flex; align-items: center;
+    radial-gradient(55% 80% at 82% 40%, rgba(255, 90, 31, .20) 0%, rgba(255, 90, 31, 0) 62%),
+    radial-gradient(120% 100% at 0% 100%, #232c38 0%, var(--asfalto) 55%, #0f1318 100%);
 }
-.heroi-texto { position: relative; z-index: 2; max-width: 620px; padding: 64px 0 112px; }
-.heroi-texto h1 { margin-bottom: .5em; text-wrap: balance; font-size: clamp(2rem, 3.6vw, 3.1rem); }
+.heroi::before { /* malha fina, some nas bordas */
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+  background-size: 56px 56px; mask-image: radial-gradient(70% 80% at 75% 45%, #000 0%, transparent 75%); -webkit-mask-image: radial-gradient(70% 80% at 75% 45%, #000 0%, transparent 75%);
+}
+.heroi-grade { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; align-items: center; min-height: min(calc(100dvh - 120px), 680px); padding-top: 56px; padding-bottom: 64px; }
+.heroi-grade.sem-vitrine { grid-template-columns: 1fr; }
+.heroi-texto { max-width: 600px; }
+.heroi-texto h1 { margin-bottom: .5em; text-wrap: balance; font-size: clamp(2rem, 3.7vw, 3.2rem); }
 .heroi-texto h1 em { font-style: normal; color: var(--faixa); }
 .heroi-texto p { font-size: 1.15rem; color: #c3ccd8; max-width: 30em; }
 .heroi-acoes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-.heroi-cena { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.heroi-cena svg { position: absolute; right: -2%; bottom: 0; height: 100%; width: auto; max-width: none; }
-.estrada-faixa { stroke-dasharray: 28 36; animation: faixa 1.1s linear infinite; }
-@keyframes faixa { to { stroke-dashoffset: -64; } }
-.luz { transition: opacity .3s; }
-.luz-freio { animation: freio 7s ease-in-out infinite; }
-@keyframes freio { 0%, 62%, 100% { opacity: .55; } 66%, 86% { opacity: 1; } }
-.luz-seta { animation: seta 7s steps(1) infinite; }
-@keyframes seta { 0%, 8%, 16%, 24%, 100% { opacity: .08; } 4%, 12%, 20% { opacity: 1; } }
-.halo { mix-blend-mode: screen; }
-/* entrada do herói: título, texto e botões sobem em sequência */
 .entra { opacity: 0; transform: translateY(18px); animation: entra .9s var(--mola) forwards; animation-delay: calc(var(--i, 0) * 110ms + 80ms); }
 @keyframes entra { to { opacity: 1; transform: none; } }
-.heroi-cena { animation: cena 1.4s var(--mola) both; }
-@keyframes cena { from { opacity: 0; transform: translateY(24px) scale(.98); } }
-@media (max-width: 860px) {
-  .heroi { min-height: auto; }
-  .heroi-cena { opacity: .4; }
-  .heroi-cena svg { right: -30%; }
-  .heroi-texto { padding: 44px 0 92px; }
+
+/* Vitrine: mosaico de 2 a 4 produtos. O primeiro é o maior. */
+.vitrine { display: grid; grid-template-columns: 1.25fr 1fr; grid-template-rows: repeat(6, 1fr); gap: 14px; height: min(520px, 62dvh); }
+.vitrine-item {
+  position: relative; overflow: hidden; border-radius: var(--raio-g); background: #fff; text-decoration: none; color: var(--tinta);
+  display: grid; place-items: center; box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .55);
+  opacity: 0; transform: translateY(28px) scale(.97); animation: entra 1s var(--mola) forwards; animation-delay: calc(var(--i, 0) * 120ms + 250ms);
+}
+.vitrine-item img { width: 82%; height: 72%; object-fit: contain; transition: transform .6s var(--mola); margin-bottom: 8%; }
+.vitrine-item:hover img { transform: scale(1.07); }
+.vitrine-rotulo { position: absolute; left: 14px; right: 14px; bottom: 12px; font-size: .82rem; line-height: 1.25; color: var(--tinta-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vitrine-rotulo b { display: block; font-size: .72rem; font-weight: 700; color: var(--faixa-escura); letter-spacing: .01em; }
+.vitrine-item:nth-child(1) { grid-row: 1 / 5; }
+.vitrine-item:nth-child(2) { grid-column: 2; grid-row: 1 / 4; }
+.vitrine-item:nth-child(3) { grid-column: 2; grid-row: 4 / 7; }
+.vitrine-item:nth-child(4) { grid-column: 1; grid-row: 5 / 7; }
+.vitrine-item:nth-child(4) img { height: 52%; margin-bottom: 44px; }
+.vitrine[data-n='3'] .vitrine-item:nth-child(1) { grid-row: 1 / 7; }
+.vitrine[data-n='2'] .vitrine-item { grid-row: 1 / 7; }
+.vitrine-item.esqueleto { background: rgba(255, 255, 255, .06); box-shadow: none; }
+@media (max-width: 960px) {
+  .heroi-grade { grid-template-columns: 1fr; gap: 32px; min-height: 0; padding-top: 40px; padding-bottom: 44px; }
+  .vitrine { height: auto; grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-auto-rows: 150px; gap: 10px; }
+  .vitrine .vitrine-item { grid-column: auto !important; grid-row: auto !important; }
+  .vitrine[data-n='3'] .vitrine-item:nth-child(1) { grid-column: 1 / -1 !important; }
+  .vitrine-item img, .vitrine-item:nth-child(4) img { height: 62%; margin-bottom: 14%; }
 }
 
 /* Busca por aplicação, sobreposta à borda do herói */
@@ -260,32 +273,30 @@ p { margin: 0 0 1em; }
 .trilho-h > * { scroll-snap-align: start; }
 @media (max-width: 560px) { .trilho-h { grid-auto-columns: 72%; gap: 12px; } }
 
-/* ---------- Lanterna que acende com a rolagem ---------- */
-.acende { background: var(--asfalto); color: #fff; position: relative; }
-.acende::before { content: ''; position: absolute; inset: 0; background: radial-gradient(50% 50% at 28% 50%, rgba(255, 90, 31, .10), transparent 70%); pointer-events: none; }
-.acende-trilho { height: 190vh; position: relative; }
-.acende-palco { position: sticky; top: 112px; height: calc(100vh - 112px); display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: center; }
-.acende-lanterna { justify-self: center; width: min(100%, 540px); filter: drop-shadow(0 30px 60px rgba(0, 0, 0, .5)); }
-.acende-titulo { font-size: clamp(1.6rem, 2.6vw, 2.2rem); margin-bottom: 28px; }
-.acende-passos { list-style: none; margin: 0; padding: 0; display: grid; gap: 26px; }
-.acende-passos li { opacity: .3; transition: opacity .5s var(--mola), transform .5s var(--mola); border-left: 3px solid var(--asfalto-3); padding-left: 22px; transform: translateX(-6px); }
-.acende-passos li.ativo { opacity: 1; border-left-color: var(--faixa); transform: none; }
-.acende-passos h3 { font-size: 1.3rem; margin-bottom: 8px; }
-.acende-passos p { color: #c3ccd8; margin: 0; max-width: 30em; }
-.led { transition: fill .25s, filter .25s; }
-@media (max-width: 860px) {
-  .acende-trilho { height: auto; }
-  .acende-palco { position: static; height: auto; grid-template-columns: 1fr; padding: 64px 20px; gap: 36px; }
-  .acende-passos li { opacity: 1; transform: none; }
-}
-
-/* Números: faixa escura logo abaixo da lanterna, continuando o mesmo fundo */
-.numeros-faixa { background: var(--asfalto); color: #fff; padding: 0 0 72px; }
-.numeros { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--asfalto-3); }
-.numero { padding: 26px 20px 0 0; }
-.numero strong { display: block; font-stretch: 125%; font-variation-settings: 'wdth' 125; font-weight: 800; font-size: clamp(2.2rem, 4.4vw, 3.4rem); line-height: 1; font-variant-numeric: tabular-nums; color: var(--faixa); }
+/* ---------- Por que comprar: faixa escura com os números ---------- */
+.porque { background: var(--asfalto); color: #fff; padding: 96px 0 80px; position: relative; overflow: hidden; }
+.porque::before { content: ''; position: absolute; inset: 0; background: radial-gradient(45% 60% at 8% 0%, rgba(255, 90, 31, .13), transparent 70%); pointer-events: none; }
+.porque-grade { position: relative; display: grid; grid-template-columns: 1fr 1.15fr; gap: 72px; align-items: start; }
+.porque-titulo { position: sticky; top: 150px; }
+.porque-titulo h2 { font-size: clamp(1.9rem, 3.4vw, 2.9rem); max-width: 11em; text-wrap: balance; }
+.porque-titulo p { color: #c3ccd8; margin: 18px 0 0; max-width: 28em; font-size: 1.08rem; }
+.porque-lista { list-style: none; margin: 0; padding: 0; }
+.porque-lista li { padding: 26px 0 26px 26px; border-left: 3px solid var(--asfalto-3); position: relative; transition: border-color .4s; }
+.porque-lista li.visivel, html:not(.js-revela) .porque-lista li { border-left-color: var(--faixa); }
+.porque-lista h3 { font-size: 1.3rem; margin-bottom: 8px; }
+.porque-lista p { color: #c3ccd8; margin: 0; max-width: 32em; }
+.numeros { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--asfalto-3); margin-top: 72px; }
+.numero { padding: 28px 20px 0 0; }
+.numero strong { display: block; font-stretch: 125%; font-variation-settings: 'wdth' 125; font-weight: 800; font-size: clamp(2.2rem, 4.6vw, 3.6rem); line-height: 1; font-variant-numeric: tabular-nums; color: var(--faixa); }
 .numero span { color: #aeb8c6; display: block; margin-top: 8px; }
-@media (max-width: 760px) { .numeros { grid-template-columns: 1fr 1fr; gap: 0 12px; } .numeros-faixa { padding-bottom: 56px; } }
+@media (max-width: 860px) {
+  .porque { padding: 64px 0 56px; }
+  .porque-grade { grid-template-columns: 1fr; gap: 28px; }
+  .porque-titulo { position: static; }
+  .numeros { margin-top: 44px; }
+  .numero strong { font-size: 2rem; }
+  .numero span { font-size: .88rem; }
+}
 
 /* Como comprar: sequência de verdade, então tem números e uma linha que liga as etapas */
 .passos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; counter-reset: passo; }
