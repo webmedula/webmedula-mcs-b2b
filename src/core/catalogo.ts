@@ -21,15 +21,24 @@ export function linhaDaCategoria(categoria: string | null): string {
   return partes[partes.length - 1] || 'Outros';
 }
 
+/**
+ * Regras de B2B_OCULTAR_TIPOS e B2B_OCULTAR_NOMES. Produto que cai aqui nem e sincronizado:
+ * o portal nao le o detalhe, nao baixa foto e nao guarda o cadastro.
+ */
+export function foraDoPortal(tipo: string | null | undefined, descricao: string | null | undefined): boolean {
+  if (config.tiposOcultos.includes((tipo || '').toUpperCase())) return true;
+  if (config.nomesOcultos.length) {
+    const nome = semAcento(descricao || '').trim();
+    if (config.nomesOcultos.some((n) => nome.startsWith(semAcento(n).trim()))) return true;
+  }
+  return false;
+}
+
 export function estaVisivel(p: ProdutoSync, c: ConteudoProduto | undefined): boolean {
   if (p.situacao !== 'A') return false;
   if (!p.codigo) return false;
   if (c?.visivel === false) return false;
-  if (config.tiposOcultos.includes((p.tipo || '').toUpperCase())) return false;
-  if (config.nomesOcultos.length) {
-    const nome = semAcento(p.descricao || '').trim();
-    if (config.nomesOcultos.some((n) => nome.startsWith(semAcento(n).trim()))) return false;
-  }
+  if (foraDoPortal(p.tipo, p.descricao)) return false;
   if (config.categoriasPermitidas.length) {
     const cat = semAcento(p.categoria || '');
     if (!config.categoriasPermitidas.some((n) => cat.includes(semAcento(n)))) return false;

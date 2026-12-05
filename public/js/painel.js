@@ -83,6 +83,7 @@
           <button class="btn btn-escuro btn-pequeno" id="conectar">${t ? 'Reconectar Tiny' : 'Conectar Tiny'}</button>
         </div>
         <div>Catálogo sincronizado em <strong>${quando(sy.ultimoCatalogo)}</strong> (a cada ${s.regras.syncProdutosHoras} h). Estoque em <strong>${quando(sy.ultimoEstoque)}</strong> (a cada ${s.regras.syncEstoqueMinutos} min).</div>
+        ${s.regras.tiposOcultos?.length || s.regras.nomesOcultos?.length ? `<div>Fora do portal: <strong>${sy.ignorados ?? 0}</strong> produto(s) ativos do Tiny não são sincronizados${s.regras.tiposOcultos.length ? ` (tipos ${esc(s.regras.tiposOcultos.join(', '))})` : ''}${s.regras.nomesOcultos.length ? ` (nomes que começam com ${esc(s.regras.nomesOcultos.join(', '))})` : ''}. O número atualiza a cada sincronização.</div>` : ''}
         <div>Fotos: <strong>${s.totais.comFotoNoTiny ?? 0}</strong> de ${s.totais.visiveis} produtos do site têm foto no Tiny, <strong>${s.totais.visiveis - s.totais.semFoto}</strong> já estão com foto no site.</div>
         ${sy.rodando ? `<div class="msg msg-info" style="margin:0">Sincronizando ${esc(sy.rodando)}… ${sy.lidosNoTiny ? `${sy.lidosNoTiny} na lista do Tiny. ` : ''}${sy.detalhesLidos ? `${sy.detalhesLidos} detalhe(s) lidos até agora.` : ''}</div>` : ''}
         ${sy.ultimoErro ? `<div class="msg msg-erro" style="margin:0">Último erro: ${esc(sy.ultimoErro)}</div>` : ''}

@@ -4,7 +4,7 @@ import { config } from '../config';
 import { logger } from '../logger';
 import { loadToken } from '../oauth/tokenStore';
 import { lerDetalhe, lerEstoque, listarProdutos, type ProdutoTinyDetalhe } from '../tiny/produtos';
-import { estaVisivel, slugify } from './catalogo';
+import { estaVisivel, foraDoPortal, slugify } from './catalogo';
 import { conteudoDe, lerEstado, salvarEstado, salvarProdutos, todosProdutos } from './store';
 import type { ProdutoSync } from './tipos';
 
@@ -107,8 +107,25 @@ export async function sincronizarCatalogo(): Promise<void> {
     let falhas = 0;
     let falhasSeguidas = 0;
 
+    let ignorados = 0;
+    const regra = JSON.stringify([config.tiposOcultos, config.nomesOcultos]);
+    const foraAntes = est.foraRegra === regra ? est.foraIds ?? {} : {};
+    const foraIds: Record<string, string> = {};
+    const apagarFotos = (p: ProdutoSync | undefined) => {
+      for (const nome of p?.imagens ?? []) fs.rmSync(path.join(config.mediaDir, nome), { force: true });
+    };
+
     for (const r of lista) {
       if (!r.id) continue;
+      // Fora das regras do portal (tipo ou comeco do nome): nao le detalhe, nao baixa foto, nao guarda.
+      const jaConferido = foraAntes[r.id] !== undefined && foraAntes[r.id] === (r.dataAlteracao ?? '');
+      if (jaConferido || foraDoPortal(r.tipo, r.descricao)) {
+        foraIds[r.id] = r.dataAlteracao ?? '';
+        if (r.situacao === 'A') ignorados++;
+        apagarFotos(atuais.get(r.id));
+        atuais.delete(r.id);
+        continue;
+      }
       vistos.add(r.id);
       const antigo = atuais.get(r.id);
       const mudou = !antigo || !antigo.detalheEm || antigo.detalheVersao !== DETALHE_VERSAO || (r.dataAlteracao && r.dataAlteracao !== antigo.dataAlteracao);
@@ -139,6 +156,15 @@ export async function sincronizarCatalogo(): Promise<void> {
         continue;
       }
       detalhes++;
+      // A lista nem sempre traz o tipo: confere de novo com o detalhe antes de baixar fotos.
+      if (foraDoPortal(d.tipo, d.descricao)) {
+        foraIds[r.id] = r.dataAlteracao ?? '';
+        if (d.situacao === 'A') ignorados++;
+        apagarFotos(antigo);
+        atuais.delete(r.id);
+        vistos.delete(r.id);
+        continue;
+      }
       const novo = mesclar(antigo, d);
       if (d.imagens.length && (!antigo || !iguais(antigo.imagensTiny, d.imagens) || !antigo.imagens.length)) {
         novo.imagens = await baixarImagens(novo.codigo, d.imagens);
@@ -162,6 +188,9 @@ export async function sincronizarCatalogo(): Promise<void> {
       lidosNoTiny: lista.length,
       detalhesLidos: detalhes,
       imagensBaixadas: fotos,
+      ignorados,
+      foraRegra: regra,
+      foraIds,
     });
     if (falhas) salvarEstado({ ultimoErro: `catalogo: ${falhas} produto(s) nao responderam e ficam para a proxima sincronizacao` });
     logger.info(`[SYNC] Catalogo: ${lista.length} no Tiny, ${detalhes} detalhe(s) lidos, ${fotos} foto(s), ${falhas} falha(s).`);

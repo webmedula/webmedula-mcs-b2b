@@ -93,3 +93,24 @@ describe('raioX', () => {
     expect(r.tipos.reduce((a, t) => a + t.total, 0)).toBe(r.ativos);
   });
 });
+
+import { config } from '../config';
+import { foraDoPortal } from './catalogo';
+
+describe('foraDoPortal', () => {
+  it('aplica as regras de tipo e de começo do nome', () => {
+    const antes = { tipos: config.tiposOcultos, nomes: config.nomesOcultos };
+    config.tiposOcultos = ['K'];
+    config.nomesOcultos = ['SH -', 'SHOPEE'];
+    try {
+      expect(foraDoPortal('K', 'Kit qualquer')).toBe(true);
+      expect(foraDoPortal('S', 'sh - Escova sanitária')).toBe(true);
+      expect(foraDoPortal('S', 'SHOPEE - KIT TAPETE')).toBe(true);
+      expect(foraDoPortal('S', 'Lanterna traseira')).toBe(false);
+      expect(foraDoPortal('V', 'SHLANTERNA')).toBe(false);
+    } finally {
+      config.tiposOcultos = antes.tipos;
+      config.nomesOcultos = antes.nomes;
+    }
+  });
+});

@@ -16,6 +16,12 @@ export interface EstadoSync {
   lidosNoTiny: number;
   detalhesLidos: number;
   imagensBaixadas: number;
+  /** Ativos do Tiny deixados de fora pelas regras de tipo e nome na ultima sincronizacao. */
+  ignorados: number;
+  /** Regras em vigor quando `foraIds` foi montado; se mudarem, a memoria e descartada. */
+  foraRegra: string;
+  /** Produtos ja conferidos como fora das regras (id -> data de alteracao), para nao reler o detalhe a cada rodada. */
+  foraIds: Record<string, string>;
 }
 
 const estadoPadrao: EstadoSync = {
@@ -26,6 +32,9 @@ const estadoPadrao: EstadoSync = {
   lidosNoTiny: 0,
   detalhesLidos: 0,
   imagensBaixadas: 0,
+  ignorados: 0,
+  foraRegra: '',
+  foraIds: {},
 };
 
 let produtos: Record<string, ProdutoSync> | null = null; // chave: id do Tiny

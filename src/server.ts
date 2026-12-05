@@ -232,7 +232,7 @@ export async function buildServer() {
       return {
         versao: config.appVersion,
         tiny: getAuthStatus(),
-        sync: lerEstado(),
+        sync: { ...lerEstado(), foraIds: undefined },
         demo,
         totais: {
           noPortal: produtos.length,
@@ -246,6 +246,8 @@ export async function buildServer() {
           visibilidade: config.visibilidade,
           categorias: config.categoriasPermitidas,
           estoqueExibicao: config.estoqueExibicao,
+          tiposOcultos: config.tiposOcultos,
+          nomesOcultos: config.nomesOcultos,
           syncProdutosHoras: config.syncProdutosHoras,
           syncEstoqueMinutos: config.syncEstoqueMinutos,
         },
