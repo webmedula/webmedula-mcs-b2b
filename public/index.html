@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MCS | Atacado direto da fábrica para empresas</title>
   <meta name="description" content="Portal de atacado da MCS: sinalização automotiva, iluminação, pet e mais. Catálogo aberto com estoque atualizado e preço para empresas com CNPJ aprovado.">
-  <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="/favicon.png" type="image/png">
   <meta name="theme-color" content="#161b22">
   <link rel="stylesheet" href="/css/site.css">
@@ -14,51 +14,62 @@
   <div id="topo"></div>
 
   <main>
-    <section class="heroi">
-      <div class="wrap heroi-grade">
-        <div class="heroi-texto">
-          <h1 class="entra" style="--i:0">Atacado direto da fábrica, <em>para a sua empresa</em></h1>
-          <p class="entra" style="--i:1">Um catálogo que cresce toda semana, com estoque atualizado. Preço de atacado liberado para CNPJ aprovado.</p>
-          <div class="heroi-acoes entra" style="--i:2">
-            <a class="btn btn-faixa" href="/catalogo">Ver catálogo <span class="seta-btn" aria-hidden="true">→</span></a>
-            <a class="btn btn-linha" href="/cadastro">Cadastrar CNPJ</a>
-          </div>
-        </div>
-        <div class="vitrine" id="vitrine" aria-label="Produtos em destaque">
-          <span class="vitrine-item esqueleto" style="--i:0"></span>
-          <span class="vitrine-item esqueleto" style="--i:1"></span>
-          <span class="vitrine-item esqueleto" style="--i:2"></span>
-          <span class="vitrine-item esqueleto" style="--i:3"></span>
+    <section class="vitrine-topo">
+      <div class="wrap vitrine-grade">
+        <div class="vitrine-lado" aria-hidden="true"></div>
+        <div class="banner" id="banner" aria-roledescription="carrossel" aria-label="Destaques">
+          <div class="banner-slide ativo esqueleto"></div>
         </div>
       </div>
     </section>
 
-    <section class="secao" id="categorias">
+    <section class="secao secao-curta">
       <div class="wrap">
-        <div class="secao-cabeca" data-revela>
-          <h2>Categorias</h2>
+        <div class="tiles" id="tiles"></div>
+        <div class="cat-faixa" id="cat-faixa"></div>
+      </div>
+    </section>
+
+    <section class="secao secao-curta">
+      <div class="wrap">
+        <div class="abas-cabeca">
+          <h2>Produtos</h2>
+          <div class="abas-loja" role="tablist" id="abas">
+            <button role="tab" aria-selected="true" data-aba="destaques">Mais procurados</button>
+            <button role="tab" aria-selected="false" data-aba="lancamentos">Lançamentos</button>
+            <button role="tab" aria-selected="false" data-aba="estoque">Com estoque</button>
+          </div>
           <a class="link-mais" href="/catalogo">Ver catálogo</a>
         </div>
-        <div class="linhas" id="linhas"></div>
+        <div class="grade grade-4" id="vitrine-produtos"></div>
       </div>
     </section>
 
-    <section class="porque">
-      <div class="wrap porque-grade">
-        <div class="porque-titulo" data-revela>
-          <h2>Comprar da MCS é simples</h2>
-          <p>Fabricamos e distribuímos. Você fala com quem conhece o produto e compra sem intermediário.</p>
-        </div>
-        <ul class="porque-lista">
-          <li data-revela style="--i:0"><h3>Direto da fábrica</h3><p>Sem atravessador entre a nossa linha de produção e o seu estoque.</p></li>
-          <li data-revela style="--i:1"><h3>Estoque ligado ao nosso sistema</h3><p>O portal lê o estoque do nosso ERP várias vezes ao dia. O que aparece disponível está na prateleira.</p></li>
-          <li data-revela style="--i:2"><h3>Pedido conferido antes de pagar</h3><p>O comercial confere itens, frete e prazo, e só então envia o boleto ou PIX.</p></li>
-        </ul>
-      </div>
+    <section class="secao secao-curta">
       <div class="wrap">
+        <div class="promo" data-revela>
+          <div class="promo-texto">
+            <h2>Compre direto da fábrica, com preço de atacado</h2>
+            <p>Cadastre o CNPJ da sua empresa e receba a sua tabela de preço depois da aprovação.</p>
+            <a class="btn btn-faixa" href="/cadastro">Cadastrar CNPJ <span class="seta-btn" aria-hidden="true">→</span></a>
+          </div>
+          <div class="promo-fotos" id="promo-fotos"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="secao secao-cinza">
+      <div class="wrap">
+        <h2 class="titulo-centro" data-revela>Por que comprar da MCS</h2>
+        <ul class="vantagens">
+          <li data-revela style="--i:0"><h3>Direto da fábrica</h3><p>Sem atravessador entre a nossa produção e o seu estoque.</p></li>
+          <li data-revela style="--i:1"><h3>Estoque em tempo real</h3><p>O portal lê o estoque do nosso sistema várias vezes ao dia.</p></li>
+          <li data-revela style="--i:2"><h3>Pedido conferido</h3><p>O comercial confere itens, frete e prazo antes de você pagar.</p></li>
+          <li data-revela style="--i:3"><h3>Catálogo em expansão</h3><p>Novas categorias e produtos entram no portal toda semana.</p></li>
+        </ul>
         <div class="numeros" id="numeros">
           <div class="numero"><strong id="n-produtos">0</strong><span>produtos no catálogo</span></div>
-          <div class="numero"><strong id="n-linhas">0</strong><span>categorias</span></div>
+          <div class="numero"><strong id="n-linhas">0</strong><span>departamentos</span></div>
           <div class="numero"><strong id="n-estoque">0</strong><span>produtos com estoque agora</span></div>
         </div>
       </div>
@@ -66,46 +77,13 @@
 
     <section class="secao">
       <div class="wrap">
-        <div class="secao-cabeca" data-revela>
-          <div>
-            <h2>Mais procurados</h2>
-            <p>O que as lojas e revendas mais pedem.</p>
-          </div>
-          <a class="link-mais" href="/catalogo">Ver catálogo</a>
-        </div>
-        <div class="grade" id="destaques"></div>
-      </div>
-    </section>
-
-    <section class="secao" id="lancamentos-secao" style="padding-top:0" hidden>
-      <div class="wrap">
-        <div class="secao-cabeca" data-revela>
-          <div><h2>Lançamentos</h2><p>Chegaram ao catálogo nos últimos 30 dias.</p></div>
-          <a class="link-mais" href="/catalogo?ordenar=novidades">Ver lançamentos</a>
-        </div>
-        <div class="trilho-h" id="lancamentos"></div>
-      </div>
-    </section>
-
-    <section class="secao" style="background:var(--papel)">
-      <div class="wrap">
-        <div class="secao-cabeca" data-revela><div><h2>Como comprar</h2><p>Do cadastro à entrega, em quatro etapas.</p></div></div>
+        <h2 class="titulo-centro" data-revela>Como comprar</h2>
         <ol class="passos">
           <li data-revela style="--i:0"><h3>Cadastre o CNPJ</h3><p>Loja, revenda ou distribuidor. Não vendemos para pessoa física.</p></li>
           <li data-revela style="--i:1"><h3>Aprovação</h3><p>O comercial confere os dados e libera a sua tabela de preço.</p></li>
           <li data-revela style="--i:2"><h3>Monte o pedido</h3><p>Pelo catálogo, colando códigos da sua planilha ou pelo WhatsApp.</p></li>
           <li data-revela style="--i:3"><h3>Conferência e pagamento</h3><p>Confirmamos itens, frete e prazo. Depois enviamos o boleto ou PIX.</p></li>
         </ol>
-      </div>
-    </section>
-
-    <section class="chamada">
-      <div class="wrap" data-revela>
-        <div>
-          <h2>Ainda não compra da MCS?</h2>
-          <p>Cadastre o CNPJ da sua empresa. A análise é feita em horário comercial.</p>
-        </div>
-        <a class="btn btn-escuro" href="/cadastro">Cadastrar CNPJ</a>
       </div>
     </section>
   </main>
