@@ -15,6 +15,8 @@ import type { ProdutoSync } from './tipos';
  */
 
 const MAX_IMAGENS = 6;
+/** Aumente quando mudar a leitura do detalhe: os produtos gravados por versao antiga sao lidos de novo. */
+export const DETALHE_VERSAO = 2;
 const MAX_BYTES_IMAGEM = 6 * 1024 * 1024;
 
 function agoraIso(): string {
@@ -75,6 +77,7 @@ function mesclar(antigo: ProdutoSync | undefined, d: ProdutoTinyDetalhe): Produt
     estoque: antigo?.estoque ?? null,
     estoqueEm: antigo?.estoqueEm ?? null,
     detalheEm: agoraIso(),
+    detalheVersao: DETALHE_VERSAO,
     criadoEm: antigo?.criadoEm ?? agoraIso(),
   };
 }
@@ -108,7 +111,7 @@ export async function sincronizarCatalogo(): Promise<void> {
       if (!r.id) continue;
       vistos.add(r.id);
       const antigo = atuais.get(r.id);
-      const mudou = !antigo || !antigo.detalheEm || (r.dataAlteracao && r.dataAlteracao !== antigo.dataAlteracao);
+      const mudou = !antigo || !antigo.detalheEm || antigo.detalheVersao !== DETALHE_VERSAO || (r.dataAlteracao && r.dataAlteracao !== antigo.dataAlteracao);
       if (r.situacao !== 'A' && !antigo) continue; // inativo que nunca entrou: ignora
       if (!mudou && antigo) {
         let atual = antigo.situacao !== r.situacao ? { ...antigo, situacao: r.situacao } : antigo;

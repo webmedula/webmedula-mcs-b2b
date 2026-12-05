@@ -25,6 +25,8 @@ export interface ProdutoSync {
   estoque: EstoqueTiny | null;
   estoqueEm: string | null;
   detalheEm: string | null;
+  /** Versao do leitor de detalhe que gravou este produto; quando o leitor muda, o detalhe e lido de novo. */
+  detalheVersao?: number;
   /** Primeira vez que o produto apareceu no portal (para "lancamentos"). */
   criadoEm: string;
 }

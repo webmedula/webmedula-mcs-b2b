@@ -69,16 +69,29 @@ export function normalizarResumo(bruto: any): ProdutoTinyResumo {
   };
 }
 
-/** Pega URLs de imagem do detalhe (anexos/imagens/fotos), sem repetir. */
+/**
+ * Pega URLs de imagem do detalhe, sem repetir. Procura em qualquer campo cujo nome fale de
+ * anexo, imagem ou foto (em qualquer nivel), porque o Tiny varia o nome e o formato desses campos.
+ */
 export function extrairImagens(p: any): string[] {
-  const fontes = [p.anexos, p.imagens, p.imagensExternas, p.fotos].filter(Array.isArray) as any[][];
   const urls: string[] = [];
-  for (const lista of fontes) {
-    for (const it of lista) {
-      const u = typeof it === 'string' ? it : it?.url ?? it?.link ?? it?.anexo;
-      if (typeof u === 'string' && /^https?:\/\//.test(u) && !urls.includes(u)) urls.push(u);
+  const guardar = (u: unknown) => {
+    if (typeof u === 'string' && /^https?:\/\//.test(u.trim()) && !urls.includes(u.trim())) urls.push(u.trim());
+  };
+  const colher = (v: any, fundo: number) => {
+    if (v == null || fundo > 4) return;
+    if (typeof v === 'string') return guardar(v);
+    if (Array.isArray(v)) return v.forEach((x) => colher(x, fundo + 1));
+    if (typeof v === 'object') for (const x of Object.values(v)) colher(x, fundo + 1);
+  };
+  const varrer = (obj: any, fundo: number) => {
+    if (!obj || typeof obj !== 'object' || fundo > 3) return;
+    for (const [chave, valor] of Object.entries(obj)) {
+      if (/anexo|imagem|imagens|foto/i.test(chave)) colher(valor, 0);
+      else if (valor && typeof valor === 'object' && !Array.isArray(valor)) varrer(valor, fundo + 1);
     }
-  }
+  };
+  varrer(p, 0);
   return urls;
 }
 
