@@ -85,11 +85,12 @@
         <div>Catálogo sincronizado em <strong>${quando(sy.ultimoCatalogo)}</strong> (a cada ${s.regras.syncProdutosHoras} h). Estoque em <strong>${quando(sy.ultimoEstoque)}</strong> (a cada ${s.regras.syncEstoqueMinutos} min).</div>
         ${s.regras.tiposOcultos?.length || s.regras.nomesOcultos?.length ? `<div>Fora do portal: <strong>${sy.ignorados ?? 0}</strong> produto(s) ativos do Tiny não são sincronizados${s.regras.tiposOcultos.length ? ` (tipos ${esc(s.regras.tiposOcultos.join(', '))})` : ''}${s.regras.nomesOcultos.length ? ` (nomes que começam com ${esc(s.regras.nomesOcultos.join(', '))})` : ''}. O número atualiza a cada sincronização.</div>` : ''}
         <div>Fotos: <strong>${s.totais.comFotoNoTiny ?? 0}</strong> de ${s.totais.visiveis} produtos do site têm foto no Tiny, <strong>${s.totais.visiveis - s.totais.semFoto}</strong> já estão com foto no site.</div>
-        ${sy.rodando ? `<div class="msg msg-info" style="margin:0">Sincronizando ${esc(sy.rodando)}… ${sy.lidosNoTiny ? `${sy.lidosNoTiny} na lista do Tiny. ` : ''}${sy.detalhesLidos ? `${sy.detalhesLidos} detalhe(s) lidos até agora.` : ''}</div>` : ''}
+        ${sy.rodando ? `<div class="msg msg-info" style="margin:0">Sincronizando ${esc(sy.rodando)}… ${sy.lidosNoTiny ? `${sy.lidosNoTiny} na lista do Tiny. ` : ''}${sy.detalhesLidos ? `${sy.detalhesLidos} detalhe(s) lidos até agora.` : ''}${sy.ignorados ? ` ${sy.ignorados} deixados de fora.` : ''}</div>` : ''}
         ${sy.ultimoErro ? `<div class="msg msg-erro" style="margin:0">Último erro: ${esc(sy.ultimoErro)}</div>` : ''}
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-faixa btn-pequeno" data-sync="catalogo" ${!t || sy.rodando ? 'disabled' : ''}>Sincronizar tudo agora</button>
           <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-sync="estoque" ${!t || sy.rodando ? 'disabled' : ''}>Só o estoque</button>
+          ${sy.rodando ? '<button class="btn btn-escuro btn-pequeno" id="parar">Parar sincronização</button>' : ''}
           <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" id="raiox">Raio-x do catálogo</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -102,6 +103,10 @@
       </div>`;
     $('conectar').onclick = async () => {
       try { const r = await api('/api/painel/tiny/login-url', { method: 'POST' }); location.href = r.url; } catch (e) { aviso('erro', esc(e.message)); }
+    };
+    if ($('parar')) $('parar').onclick = async () => {
+      $('parar').disabled = true;
+      try { await api('/api/painel/sync/parar', { method: 'POST' }); aviso('ok', 'Parando. O que já foi lido fica salvo e a próxima sincronização continua de onde parou.'); setTimeout(geral, 2500); } catch (e) { aviso('erro', esc(e.message)); }
     };
     $('raiox').onclick = async () => {
       const saida = $('raiox-saida');

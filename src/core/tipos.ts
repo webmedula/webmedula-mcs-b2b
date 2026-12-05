@@ -25,6 +25,8 @@ export interface ProdutoSync {
   estoque: EstoqueTiny | null;
   estoqueEm: string | null;
   detalheEm: string | null;
+  /** Data de alteracao como veio na LISTA do Tiny (o formato pode diferir do detalhe). */
+  listaAlteracao?: string | null;
   /** Versao do leitor de detalhe que gravou este produto; quando o leitor muda, o detalhe e lido de novo. */
   detalheVersao?: number;
   /** Primeira vez que o produto apareceu no portal (para "lancamentos"). */

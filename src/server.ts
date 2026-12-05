@@ -11,7 +11,7 @@ import { criarCadastro, decidirCadastro, ErroCadastro, TIPOS_CLIENTE } from './c
 import { estaVisivel } from './core/catalogo';
 import { conteudoParaCsv, linhasParaConteudo } from './core/planilha';
 import { conteudoDe, lerEstado, listarCadastros, salvarConteudo, todosProdutos } from './core/store';
-import { sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
+import { pedirParada, sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
 import { raioX } from './core/catalogo';
 import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
@@ -129,6 +129,7 @@ export async function buildServer() {
     whatsapp: config.whatsapp,
     email: config.emailComercial,
     estoqueExibicao: config.estoqueExibicao,
+    versao: config.appVersion,
     tiposCliente: TIPOS_CLIENTE,
     demo: fonte().demo,
     categorias: categoriasMenu(12),
@@ -256,6 +257,7 @@ export async function buildServer() {
 
     painel.post('/api/painel/sync/:tipo', async (req, reply) => {
       const { tipo } = req.params as { tipo: string };
+      if (tipo === 'parar') return { ok: true, parando: pedirParada() };
       if (lerEstado().rodando) return reply.code(409).send({ erro: `Já está sincronizando (${lerEstado().rodando}).` });
       if (!tinyConectado()) return reply.code(400).send({ erro: 'Conecte o Tiny primeiro.' });
       const job = tipo === 'estoque' ? sincronizarEstoque() : sincronizarCatalogo().then(() => sincronizarEstoque());
