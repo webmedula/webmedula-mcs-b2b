@@ -12,7 +12,7 @@ import { estaVisivel } from './core/catalogo';
 import { conteudoParaCsv, linhasParaConteudo } from './core/planilha';
 import { conteudoDe, lerEstado, listarCadastros, salvarConteudo, todosProdutos } from './core/store';
 import { pedirParada, sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
-import { raioX } from './core/catalogo';
+import { fotosDoProduto, raioX } from './core/catalogo';
 import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
 import type { ConteudoProduto } from './core/tipos';
@@ -249,7 +249,9 @@ export async function buildServer() {
         totais: {
           noPortal: produtos.length,
           visiveis: visiveis.length,
-          semFoto: visiveis.filter((p) => !p.imagens.length && !conteudo[p.codigo.toUpperCase()]?.imagens?.length).length,
+          semFoto: visiveis.filter((p) => !fotosDoProduto(p).length && !conteudo[p.codigo.toUpperCase()]?.imagens?.length).length,
+          comAnuncio: visiveis.filter((p) => !!p.ml).length,
+          anunciosLigados: !!config.mlAnalyticsUrl,
           comFotoNoTiny: visiveis.filter((p) => p.imagensTiny.length > 0).length,
           semAplicacao: visiveis.filter((p) => !conteudo[p.codigo.toUpperCase()]?.aplicacoes?.length).length,
           cadastrosPendentes: listarCadastros().filter((c) => c.situacao === 'pendente').length,
@@ -289,11 +291,11 @@ export async function buildServer() {
           return {
             codigo: p.codigo,
             descricao: p.descricao,
-            categoria: p.categoria,
+            categoria: p.categoria || p.ml?.categoria || null,
             situacao: p.situacao,
             visivel: estaVisivel(p, c),
-            fotos: c?.imagens?.length || p.imagens.length,
-            foto: c?.imagens?.[0] ?? (p.imagens[0] ? `/media/${p.imagens[0]}` : null),
+            fotos: c?.imagens?.length || fotosDoProduto(p).length,
+            foto: c?.imagens?.[0] ?? (fotosDoProduto(p)[0] ? `/media/${fotosDoProduto(p)[0]}` : null),
             estoque: p.estoque?.disponivel ?? null,
             estoqueEm: p.estoqueEm,
             conteudo: c ?? {},

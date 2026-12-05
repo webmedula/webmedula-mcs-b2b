@@ -1,5 +1,5 @@
 import { config } from '../config';
-import { estaVisivel, filtrarCatalogo, paraPublico, slugify, type FiltrosCatalogo } from './catalogo';
+import { estaVisivel, filtrarCatalogo, paraPublico, slugify, type FiltrosCatalogo, descricaoDoAnuncio } from './catalogo';
 import { produtosDemo } from './demo';
 import { todoConteudo, todosProdutos } from './store';
 import type { ConteudoProduto, ProdutoPublico, ProdutoSync } from './tipos';
@@ -42,7 +42,9 @@ export function produtoPublico(codigo: string): { produto: ProdutoPublico; relac
     if (x.pub.codigo === alvo.pub.codigo || relacionados.includes(x.pub)) continue;
     if (x.pub.linhaSlug === alvo.pub.linhaSlug) relacionados.push(x.pub);
   }
-  return { produto: alvo.pub, relacionados };
+  const bruto = fonte().produtos.find((p) => p.codigo.toUpperCase() === alvo.pub.codigo.toUpperCase());
+  const descricao = bruto ? descricaoDoAnuncio(bruto) : '';
+  return { produto: descricao ? { ...alvo.pub, descricao } : alvo.pub, relacionados };
 }
 
 /** Dados da pagina inicial. */

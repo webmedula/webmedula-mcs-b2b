@@ -22,6 +22,10 @@ export interface EstadoSync {
   foraRegra: string;
   /** Produtos ja conferidos como fora das regras (id -> data de alteracao), para nao reler o detalhe a cada rodada. */
   foraIds: Record<string, string>;
+  /** Etapa atual da sincronizacao do catalogo ('anuncios' enquanto le o Mercado Livre). */
+  fase?: string | null;
+  anunciosCasados?: number;
+  anunciosErro?: string | null;
 }
 
 const estadoPadrao: EstadoSync = {

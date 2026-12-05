@@ -429,3 +429,6 @@ dialog::backdrop { background: rgba(20, 27, 36, .6); }
 .passos.passos-coluna li { padding: 0 0 28px 64px; min-height: 44px; }
 .passos.passos-coluna li::after { top: 44px; bottom: 0; left: 21px; right: auto; width: 2px; height: auto; }
 .passos.passos-coluna li:last-child { padding-bottom: 0; }
+
+/* Descricao longa do produto (texto do anuncio) */
+.descricao-longa { white-space: pre-line; color: var(--tinta-2); line-height: 1.6; overflow-wrap: anywhere; }

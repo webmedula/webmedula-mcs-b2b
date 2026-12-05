@@ -114,3 +114,39 @@ describe('foraDoPortal', () => {
     }
   });
 });
+
+import { aplicarAnuncios } from './sync';
+import { fotosDoProduto } from './catalogo';
+
+describe('categoria e anuncios do Mercado Livre', () => {
+  it('departamento: arvore curta usa o ultimo nivel, arvore longa usa o primeiro (ou o segundo nas abertas)', () => {
+    expect(linhaDaCategoria('Sinalização > Delimitadoras')).toBe('Delimitadoras');
+    expect(linhaDaCategoria('Eletrodomésticos -> Ar e Ventilação -> Climatizador Portátil')).toBe('Eletrodomésticos');
+    expect(linhaDaCategoria('Acessórios para Veículos > Peças de Linha Pesada > Iluminação > Faróis Dianteiros')).toBe('Peças de Linha Pesada');
+    expect(linhaDaCategoria('Acessórios para Veículos > Tuning')).toBe('Tuning');
+    expect(linhaDaCategoria('Peças de Carros e Caminhonetes')).toBe('Peças de Carros e Caminhonetes');
+  });
+
+  it('casa pelo SKU sem diferenciar maiusculas e usa a categoria do anuncio quando o Tiny nao tem', async () => {
+    const antes = config.mlDescricao;
+    config.mlDescricao = false;
+    try {
+      const p: ProdutoSync = { ...base, id: '9', codigo: 'ar24v', categoria: null };
+      const outro: ProdutoSync = { ...base, id: '10', codigo: 'SEM-ANUNCIO', ml: { itemId: 'MLB0', titulo: '', categoria: null, fotosUrl: [], variacao: null } };
+      const atuais = new Map([[p.id, p], [outro.id, outro]]);
+      const anuncios = new Map([['AR24V', { sku: 'AR24V', itemId: 'MLB1', titulo: 'Ar 24V', categoria: 'Acessórios para Veículos > Peças de Carros e Caminhonetes > Climatização', fotos: ['https://x/a.jpg'], variacao: null }]]);
+      const r = await aplicarAnuncios(atuais, ['9', '10'], () => undefined, async () => anuncios);
+      expect(r.casados).toBe(1);
+      const novo = atuais.get('9')!;
+      expect(novo.ml?.itemId).toBe('MLB1');
+      // o produto ja tem foto do Tiny (base.imagens), entao nada e baixado do anuncio
+      expect(novo.imagensMl).toBeUndefined();
+      expect(fotosDoProduto(novo)).toEqual(['lt-10-1.jpg']);
+      expect(paraPublico(novo, undefined).linha).toBe('Peças de Carros e Caminhonetes');
+      // produto que perdeu o anuncio deixa de apontar para ele
+      expect(atuais.get('10')!.ml).toBeNull();
+    } finally {
+      config.mlDescricao = antes;
+    }
+  });
+});

@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v12 (2026-12-05)',
+  appVersion: 'v13 (2026-12-05)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -47,6 +47,19 @@ export const config = {
   nomesOcultos: lista(process.env.B2B_OCULTAR_NOMES),
   /** Se preenchido, SO entram produtos cujo codigo (SKU) comeca com um destes textos (ex.: "MCS"). */
   codigosPermitidos: lista(process.env.B2B_SO_CODIGOS),
+
+  /** So entram no site produtos que tenham pelo menos uma foto (do painel, do Tiny ou do anuncio). */
+  soComFoto: (process.env.B2B_SO_COM_FOTO || '').toLowerCase() === 'true',
+  /**
+   * Anuncios do Mercado Livre (fotos, categoria e descricao), lidos pelo analytics.
+   * ML_ANALYTICS_URL = endereco do analytics; ML_ANALYTICS_KEY = a SERVICE_API_KEY dele.
+   */
+  mlAnalyticsUrl: (process.env.ML_ANALYTICS_URL || '').replace(/\/+$/, ''),
+  mlAnalyticsKey: process.env.ML_ANALYTICS_KEY || '',
+  /** Usar a descricao do anuncio quando o produto nao tem texto proprio. */
+  mlDescricao: (process.env.B2B_ML_DESCRICAO || 'true').toLowerCase() !== 'false',
+  /** Categorias de primeiro nivel grandes demais, que o menu abre no segundo nivel. */
+  categoriasAbrir: lista(process.env.B2B_CATEGORIAS_ABRIR || 'Acessórios para Veículos'),
 
   /** Sincronizacao: catalogo completo (horas) e estoque (minutos). */
   syncProdutosHoras: Number(process.env.SYNC_PRODUTOS_HORAS || 6),
