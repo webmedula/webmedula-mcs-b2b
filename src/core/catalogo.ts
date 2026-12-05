@@ -25,7 +25,15 @@ export function linhaDaCategoria(categoria: string | null): string {
  * Regras de B2B_OCULTAR_TIPOS e B2B_OCULTAR_NOMES. Produto que cai aqui nem e sincronizado:
  * o portal nao le o detalhe, nao baixa foto e nao guarda o cadastro.
  */
-export function foraDoPortal(tipo: string | null | undefined, descricao: string | null | undefined): boolean {
+export function foraDoPortal(
+  tipo: string | null | undefined,
+  descricao: string | null | undefined,
+  codigo?: string | null,
+): boolean {
+  if (config.codigosPermitidos.length) {
+    const c = (codigo || '').trim().toUpperCase();
+    if (!config.codigosPermitidos.some((n) => c.startsWith(n.trim().toUpperCase()))) return true;
+  }
   if (config.tiposOcultos.includes((tipo || '').toUpperCase())) return true;
   if (config.nomesOcultos.length) {
     const nome = semAcento(descricao || '').trim();
@@ -38,7 +46,7 @@ export function estaVisivel(p: ProdutoSync, c: ConteudoProduto | undefined): boo
   if (p.situacao !== 'A') return false;
   if (!p.codigo) return false;
   if (c?.visivel === false) return false;
-  if (foraDoPortal(p.tipo, p.descricao)) return false;
+  if (foraDoPortal(p.tipo, p.descricao, p.codigo)) return false;
   if (config.categoriasPermitidas.length) {
     const cat = semAcento(p.categoria || '');
     if (!config.categoriasPermitidas.some((n) => cat.includes(semAcento(n)))) return false;
@@ -238,6 +246,31 @@ function contarNomes(valores: string[], limite: number): { nome: string; total: 
     .slice(0, limite);
 }
 
+/** Conta por grupo e guarda alguns exemplos (codigo e nome) de cada um. */
+function contarComExemplos(ativos: ProdutoSync[], grupo: (p: ProdutoSync) => string, limite: number) {
+  const m = new Map<string, { total: number; exemplos: string[] }>();
+  for (const p of ativos) {
+    const g = grupo(p);
+    const e = m.get(g) ?? { total: 0, exemplos: [] };
+    e.total++;
+    if (e.exemplos.length < 4) e.exemplos.push(`${p.codigo || '(sem código)'}: ${p.descricao}`);
+    m.set(g, e);
+  }
+  return [...m.entries()]
+    .map(([nome, e]) => ({ nome, total: e.total, exemplos: e.exemplos }))
+    .sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .slice(0, limite);
+}
+
+/** Como o codigo comeca: as letras antes do primeiro numero ou traco ("MCS-ABR2.5" -> "MCS"). */
+export function inicioDoCodigo(codigo: string): string {
+  const c = codigo.trim().toUpperCase();
+  if (!c) return '(sem código)';
+  if (/^\d+(_\d+)?$/.test(c)) return '(só números)';
+  const m = c.match(/^[A-Z]+/);
+  return m ? m[0] : c.slice(0, 3);
+}
+
 /** Como o nome comeca: o trecho antes do primeiro " - " quando e curto, senao a primeira palavra. */
 export function inicioDoNome(descricao: string): string {
   const nome = descricao.trim().toUpperCase();
@@ -257,6 +290,7 @@ export function raioX(produtos: ProdutoSync[]) {
     comTracoNoNome: ativos.filter((p) => p.descricao.includes(' - ')).length,
     tipos: contarNomes(ativos.map((p) => `${ROTULO_TIPO[p.tipo] ?? 'Outro'} (${p.tipo || '?'})`), 10),
     categorias: contarNomes(ativos.map((p) => p.categoria || '(sem categoria)'), 25),
-    inicios: contarNomes(ativos.map((p) => inicioDoNome(p.descricao)), 25),
+    inicios: contarComExemplos(ativos, (p) => inicioDoNome(p.descricao), 25),
+    codigos: contarComExemplos(ativos, (p) => inicioDoCodigo(p.codigo), 25),
   };
 }
