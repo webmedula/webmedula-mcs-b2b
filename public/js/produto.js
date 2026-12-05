@@ -21,7 +21,7 @@
   const zap = linkZap(`Olá! Tenho interesse no produto ${p.codigo} (${p.nome}).`);
 
   alvo.innerHTML = `
-    <div>
+    <div class="galeria">
       <div class="galeria-principal">${imgs[0] ? `<img id="foto" src="${esc(imgs[0])}" alt="${esc(p.nome)}">` : '<span class="muted">Foto em breve</span>'}</div>
       ${imgs.length > 1 ? `<div class="miniaturas">${imgs.map((src, i) => `<button type="button" data-src="${esc(src)}" aria-pressed="${i === 0}" aria-label="Foto ${i + 1}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>` : ''}
     </div>
@@ -40,7 +40,7 @@
           <span>Preço de atacado liberado para CNPJ aprovado.</span>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <a class="btn btn-faixa" href="/cadastro">Cadastrar meu CNPJ</a>
+          <a class="btn btn-faixa" href="/cadastro">Cadastrar CNPJ</a>
           ${zap ? `<a class="btn btn-escuro" href="${zap}" target="_blank" rel="noopener">Pedir cotação no WhatsApp</a>` : ''}
         </div>
       </div>

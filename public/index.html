@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MCS · Lanternas e sinalização para caminhões e implementos</title>
+  <title>MCS | Lanternas e sinalização para caminhões e implementos</title>
   <meta name="description" content="Catálogo de atacado da MCS: lanternas traseiras, laterais, delimitadoras e iluminação para caminhões, carretas e implementos. Preço para lojistas com CNPJ aprovado.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <meta name="theme-color" content="#161b22">
   <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
@@ -75,11 +75,11 @@
       </div>
       <div class="wrap">
         <div class="heroi-texto">
-          <h1>Lanternas e sinalização para caminhões, carretas e implementos</h1>
-          <p>Peças de fabricação própria para a sua loja ou oficina. O catálogo é aberto. O preço de atacado e o estoque aparecem depois que o seu CNPJ é aprovado.</p>
-          <div class="heroi-acoes">
-            <a class="btn btn-faixa" href="/catalogo">Ver o catálogo</a>
-            <a class="btn btn-linha" href="/cadastro">Cadastrar meu CNPJ</a>
+          <h1 class="entra" style="--i:0">Sinalização para veículos pesados, <em>direto da fábrica</em></h1>
+          <p class="entra" style="--i:1">Lanternas, laterais e delimitadoras de fabricação própria. Preço de atacado e estoque liberados para CNPJ aprovado.</p>
+          <div class="heroi-acoes entra" style="--i:2">
+            <a class="btn btn-faixa" href="/catalogo">Ver catálogo <span class="seta-btn" aria-hidden="true">→</span></a>
+            <a class="btn btn-linha" href="/cadastro">Cadastrar CNPJ</a>
           </div>
         </div>
       </div>
@@ -99,12 +99,9 @@
 
     <section class="secao">
       <div class="wrap">
-        <div class="secao-cabeca">
-          <div>
-            <h2>Linhas de produto</h2>
-            <p>Escolha a família de peça. Cada linha mostra quantos itens estão no catálogo hoje.</p>
-          </div>
-          <a class="link-mais" href="/catalogo">Ver tudo</a>
+        <div class="secao-cabeca" data-revela>
+          <h2>Linhas de produto</h2>
+          <a class="link-mais" href="/catalogo">Ver catálogo</a>
         </div>
         <div class="linhas" id="linhas"></div>
       </div>
@@ -115,70 +112,69 @@
         <div class="wrap acende-palco">
           <svg class="acende-lanterna" id="lanterna-led" viewBox="0 0 520 300" role="img" aria-label="Lanterna traseira de LED acendendo"></svg>
           <div>
-            <h2 id="acende-titulo" class="sr">Por que comprar da MCS</h2>
+            <h2 id="acende-titulo" class="acende-titulo">Por que comprar da MCS</h2>
             <ol class="acende-passos" id="acende-passos">
               <li><h3>Feita por nós</h3><p>Somos fabricantes. Você compra sem intermediário e fala com quem conhece a peça.</p></li>
-              <li><h3>Estoque ligado ao nosso sistema</h3><p>O portal lê o estoque direto do nosso ERP várias vezes ao dia. O que aparece disponível, está na prateleira.</p></li>
+              <li><h3>Estoque ligado ao nosso sistema</h3><p>O portal lê o estoque do nosso ERP várias vezes ao dia. O que aparece disponível está na prateleira.</p></li>
               <li><h3>Pedido conferido antes de pagar</h3><p>Você monta o pedido, o comercial confere itens, frete e prazo, e só então envia o boleto ou PIX.</p></li>
             </ol>
           </div>
         </div>
       </div>
     </section>
+    <div class="numeros-faixa">
+      <div class="wrap">
+        <div class="numeros" id="numeros">
+          <div class="numero"><strong id="n-produtos">0</strong><span>produtos no catálogo</span></div>
+          <div class="numero"><strong id="n-linhas">0</strong><span>linhas de produto</span></div>
+          <div class="numero"><strong id="n-aplicacoes">0</strong><span>aplicações cadastradas</span></div>
+          <div class="numero"><strong>12/24V</strong><span>versões para leve e pesado</span></div>
+        </div>
+      </div>
+    </div>
 
     <section class="secao">
       <div class="wrap">
-        <div class="secao-cabeca">
+        <div class="secao-cabeca" data-revela>
           <div>
             <h2>Mais procurados</h2>
             <p>Itens que as revendas mais pedem.</p>
           </div>
-          <a class="link-mais" href="/catalogo">Abrir o catálogo</a>
+          <a class="link-mais" href="/catalogo">Ver catálogo</a>
         </div>
         <div class="grade" id="destaques"></div>
       </div>
     </section>
 
-    <section class="secao" style="padding-top:0">
-      <div class="wrap">
-        <div class="numeros" id="numeros">
-          <div class="numero"><strong data-alvo="0" id="n-produtos">0</strong><span>produtos no catálogo</span></div>
-          <div class="numero"><strong data-alvo="0" id="n-linhas">0</strong><span>linhas de produto</span></div>
-          <div class="numero"><strong data-alvo="0" id="n-aplicacoes">0</strong><span>aplicações cadastradas</span></div>
-          <div class="numero"><strong>12/24V</strong><span>versões para leve e pesado</span></div>
-        </div>
-      </div>
-    </section>
-
     <section class="secao" id="lancamentos-secao" hidden>
       <div class="wrap">
-        <div class="secao-cabeca">
+        <div class="secao-cabeca" data-revela>
           <div><h2>Lançamentos</h2><p>Chegaram ao catálogo nos últimos 30 dias.</p></div>
           <a class="link-mais" href="/catalogo?ordenar=novidades">Ver lançamentos</a>
         </div>
-        <div class="grade" id="lancamentos"></div>
+        <div class="trilho-h" id="lancamentos"></div>
       </div>
     </section>
 
     <section class="secao" style="background:var(--papel)">
       <div class="wrap">
-        <div class="secao-cabeca"><div><h2>Como comprar</h2><p>Do cadastro à entrega, em quatro etapas.</p></div></div>
+        <div class="secao-cabeca" data-revela><div><h2>Como comprar</h2><p>Do cadastro à entrega, em quatro etapas.</p></div></div>
         <ol class="passos">
-          <li><h3>Cadastre o CNPJ</h3><p>Revenda, distribuidor, oficina ou frotista. Não vendemos para pessoa física.</p></li>
-          <li><h3>Aprovação</h3><p>O comercial confere os dados e libera a sua tabela de preço.</p></li>
-          <li><h3>Monte o pedido</h3><p>Pelo catálogo, colando códigos da sua planilha ou pelo WhatsApp.</p></li>
-          <li><h3>Conferência e pagamento</h3><p>Confirmamos itens, frete e prazo. Depois enviamos o boleto ou PIX.</p></li>
+          <li data-revela style="--i:0"><h3>Cadastre o CNPJ</h3><p>Revenda, distribuidor, oficina ou frotista. Não vendemos para pessoa física.</p></li>
+          <li data-revela style="--i:1"><h3>Aprovação</h3><p>O comercial confere os dados e libera a sua tabela de preço.</p></li>
+          <li data-revela style="--i:2"><h3>Monte o pedido</h3><p>Pelo catálogo, colando códigos da sua planilha ou pelo WhatsApp.</p></li>
+          <li data-revela style="--i:3"><h3>Conferência e pagamento</h3><p>Confirmamos itens, frete e prazo. Depois enviamos o boleto ou PIX.</p></li>
         </ol>
       </div>
     </section>
 
     <section class="chamada">
-      <div class="wrap">
+      <div class="wrap" data-revela>
         <div>
           <h2>Ainda não compra da MCS?</h2>
           <p>Cadastre o CNPJ da sua empresa. A análise é feita em horário comercial.</p>
         </div>
-        <a class="btn btn-escuro" href="/cadastro">Cadastrar meu CNPJ</a>
+        <a class="btn btn-escuro" href="/cadastro">Cadastrar CNPJ</a>
       </div>
     </section>
   </main>

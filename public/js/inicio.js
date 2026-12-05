@@ -78,19 +78,39 @@
     ? dados.aplicacoes.slice(0, 14).map((a) => `<a class="chip" href="/catalogo?aplicacao=${encodeURIComponent(a.slug)}">${esc(a.nome)}<b>${a.total}</b></a>`).join('')
     : '<span class="muted">As aplicações aparecem aqui assim que forem preenchidas no painel.</span>';
 
-  document.getElementById('linhas').innerHTML = dados.linhas
-    .map(
-      (l) => `<a class="linha-item" href="/catalogo?linha=${encodeURIComponent(l.slug)}">
-        ${l.imagem ? `<img src="${esc(l.imagem)}" alt="" loading="lazy">` : '<span></span>'}
-        <div><strong>${esc(l.nome)}</strong><span>${l.total} ${l.total === 1 ? 'item' : 'itens'}</span></div></a>`,
-    )
+  // Mosaico de linhas numa grade de 12 colunas, sem buracos para qualquer quantidade:
+  // com 5 ou mais linhas, a maior ocupa 6x2 e as 4 seguintes preenchem o lado; o resto vai em fileiras de até 4.
+  const linhas = [...dados.linhas].sort((a, b) => b.total - a.total);
+  // Se sobraria uma linha sozinha na última fileira, as duas primeiras ficam grandes (6x2 cada) e o resto fecha fileiras de 4.
+  const duasGrandes = (n) => n >= 6 && (n - 5) % 4 === 1;
+  const tam = (i, n) => {
+    if (n < 5) return { c: 12 / [1, 1, 2, 3, 4][n] | 0, r: n === 1 ? 2 : 1 };
+    if (duasGrandes(n)) return i < 2 ? { c: 6, r: 2 } : { c: 3, r: 1 };
+    if (i === 0) return { c: 6, r: 2 };
+    if (i <= 4) return { c: 3, r: 1 };
+    const resto = n - 5, pos = i - 5, cheias = Math.floor(resto / 4) * 4;
+    return { c: pos < cheias ? 3 : 12 / (resto - cheias), r: 1 };
+  };
+  document.getElementById('linhas').innerHTML = linhas
+    .map((l, i) => {
+      const t = tam(i, linhas.length);
+      const grande = linhas.length >= 5 && i === 0;
+      const dupla = duasGrandes(linhas.length) && i === 1;
+      return `<a class="linha-item${grande ? ' grande' : ''}${dupla ? ' dupla' : ''}" href="/catalogo?linha=${encodeURIComponent(l.slug)}" style="--c:${t.c};--r:${t.r};--i:${i}" data-revela>
+        <div><strong>${esc(l.nome)}</strong></div>
+        <span>${l.total} ${l.total === 1 ? 'item' : 'itens'}</span>
+        ${l.imagem ? `<img src="${esc(l.imagem)}" alt="" loading="lazy">` : ''}
+        <span class="ir" aria-hidden="true">→</span></a>`;
+    })
     .join('') || '<p class="vazio">O catálogo ainda está sendo sincronizado.</p>';
 
-  document.getElementById('destaques').innerHTML = dados.destaques.map(cartao).join('');
+  const comRevela = (html, i) => html.replace('<a class="produto"', `<a class="produto" data-revela style="--i:${i % 5}"`);
+  document.getElementById('destaques').innerHTML = dados.destaques.map((p, i) => comRevela(cartao(p), i)).join('');
   if (dados.lancamentos.length) {
     document.getElementById('lancamentos-secao').hidden = false;
-    document.getElementById('lancamentos').innerHTML = dados.lancamentos.slice(0, 4).map(cartao).join('');
+    document.getElementById('lancamentos').innerHTML = dados.lancamentos.slice(0, 12).map(cartao).join('');
   }
+  window.MCS.revelar();
 
   // Números contam uma vez quando aparecem
   const alvos = { 'n-produtos': dados.totalProdutos, 'n-linhas': dados.linhas.length, 'n-aplicacoes': dados.aplicacoes.length };
