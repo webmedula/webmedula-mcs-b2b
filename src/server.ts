@@ -232,6 +232,7 @@ export async function buildServer() {
           noPortal: produtos.length,
           visiveis: visiveis.length,
           semFoto: visiveis.filter((p) => !p.imagens.length && !conteudo[p.codigo.toUpperCase()]?.imagens?.length).length,
+          comFotoNoTiny: visiveis.filter((p) => p.imagensTiny.length > 0).length,
           semAplicacao: visiveis.filter((p) => !conteudo[p.codigo.toUpperCase()]?.aplicacoes?.length).length,
           cadastrosPendentes: listarCadastros().filter((c) => c.situacao === 'pendente').length,
         },

@@ -79,16 +79,25 @@
           <button class="btn btn-escuro btn-pequeno" id="conectar">${t ? 'Reconectar Tiny' : 'Conectar Tiny'}</button>
         </div>
         <div>Catálogo sincronizado em <strong>${quando(sy.ultimoCatalogo)}</strong> (a cada ${s.regras.syncProdutosHoras} h). Estoque em <strong>${quando(sy.ultimoEstoque)}</strong> (a cada ${s.regras.syncEstoqueMinutos} min).</div>
-        ${sy.rodando ? `<div class="msg msg-info" style="margin:0">Sincronizando ${esc(sy.rodando)}… ${sy.detalhesLidos ? `${sy.detalhesLidos} detalhe(s) lidos até agora.` : ''}</div>` : ''}
+        <div>Fotos: <strong>${s.totais.comFotoNoTiny ?? 0}</strong> de ${s.totais.visiveis} produtos do site têm foto no Tiny, <strong>${s.totais.visiveis - s.totais.semFoto}</strong> já estão com foto no site.</div>
+        ${sy.rodando ? `<div class="msg msg-info" style="margin:0">Sincronizando ${esc(sy.rodando)}… ${sy.lidosNoTiny ? `${sy.lidosNoTiny} na lista do Tiny. ` : ''}${sy.detalhesLidos ? `${sy.detalhesLidos} detalhe(s) lidos até agora.` : ''}</div>` : ''}
         ${sy.ultimoErro ? `<div class="msg msg-erro" style="margin:0">Último erro: ${esc(sy.ultimoErro)}</div>` : ''}
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-faixa btn-pequeno" data-sync="catalogo" ${!t || sy.rodando ? 'disabled' : ''}>Sincronizar tudo agora</button>
           <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-sync="estoque" ${!t || sy.rodando ? 'disabled' : ''}>Só o estoque</button>
+          <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" id="amostra" ${!t ? 'disabled' : ''}>Ver amostra do Tiny</button>
         </div>
+        <pre id="amostra-saida" hidden style="margin:0;max-height:360px;overflow:auto;background:#f6f7f7;border:1px solid #e3e5e8;border-radius:8px;padding:12px;font-size:.8rem;white-space:pre-wrap;word-break:break-all"></pre>
         <p class="muted" style="margin:0;font-size:.88rem">O portal só lê o Tiny. Regras: ${s.regras.visibilidade === 'manual' ? 'só aparecem produtos ligados aqui' : 'todo produto ativo aparece, salvo os que você desligar'}${s.regras.categorias.length ? `; categorias: ${esc(s.regras.categorias.join(', '))}` : ''}; estoque mostrado em ${s.regras.estoqueExibicao === 'numero' ? 'número' : 'faixas'}. Versão ${esc(s.versao)}.</p>
       </div>`;
     $('conectar').onclick = async () => {
       try { const r = await api('/api/painel/tiny/login-url', { method: 'POST' }); location.href = r.url; } catch (e) { aviso('erro', esc(e.message)); }
+    };
+    $('amostra').onclick = async () => {
+      const saida = $('amostra-saida');
+      saida.hidden = false;
+      saida.textContent = 'Lendo um produto do Tiny…';
+      try { const r = await api('/api/painel/tiny/amostra'); saida.textContent = JSON.stringify(r.bruto, null, 2); } catch (e) { saida.textContent = `Não consegui ler: ${e.message}`; }
     };
     document.querySelectorAll('[data-sync]').forEach((b) => (b.onclick = async () => {
       try { await api(`/api/painel/sync/${b.dataset.sync}`, { method: 'POST' }); aviso('ok', 'Sincronização iniciada.'); setTimeout(geral, 1500); } catch (e) { aviso('erro', esc(e.message)); }

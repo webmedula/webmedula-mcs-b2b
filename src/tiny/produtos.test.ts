@@ -19,3 +19,17 @@ describe('normalizadores do Tiny', () => {
     expect(normalizarEstoque({})).toBeNull();
   });
 });
+
+import { extrairImagens } from './produtos';
+
+describe('extrairImagens', () => {
+  it('acha fotos em formatos diferentes de campo', () => {
+    expect(extrairImagens({ anexos: [{ url: 'https://a/1.jpg', externo: false }] })).toEqual(['https://a/1.jpg']);
+    expect(extrairImagens({ imagensExternas: ['https://a/2.png'], seo: { imagemPrincipal: 'https://a/3.jpg' } })).toEqual([
+      'https://a/2.png',
+      'https://a/3.jpg',
+    ]);
+    expect(extrairImagens({ anexos: [{ anexo: { url: 'https://a/4.jpg' } }], descricao: 'https://nao-e-foto' })).toEqual(['https://a/4.jpg']);
+    expect(extrairImagens({ anexos: [] })).toEqual([]);
+  });
+});
