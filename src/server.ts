@@ -263,6 +263,8 @@ export async function buildServer() {
           tiposOcultos: config.tiposOcultos,
           nomesOcultos: config.nomesOcultos,
           codigosPermitidos: config.codigosPermitidos,
+          soComAnuncio: config.soComAnuncio,
+          soComFoto: config.soComFoto,
           syncProdutosHoras: config.syncProdutosHoras,
           syncEstoqueMinutos: config.syncEstoqueMinutos,
         },

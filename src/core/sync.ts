@@ -188,6 +188,16 @@ export async function sincronizarCatalogo(): Promise<void> {
 
     let ignorados = 0;
     const regra = JSON.stringify([config.tiposOcultos, config.nomesOcultos, config.codigosPermitidos]);
+    // Com B2B_SO_COM_ANUNCIO, os anuncios sao lidos ANTES: produto sem anuncio nem tem o detalhe lido.
+    // Se o analytics falhar aqui, a sincronizacao para sem mexer em nada (melhor do que esvaziar o site).
+    let anuncios: Map<string, AnuncioDoSku> | null = null;
+    if (config.soComAnuncio && anunciosLigados()) {
+      salvarEstado({ fase: 'anuncios' });
+      anuncios = await lerAnuncios();
+      if (anuncios.size === 0) throw new Error('O analytics nao devolveu nenhum anuncio; nada foi alterado.');
+      salvarEstado({ fase: null });
+    }
+    let semAnuncio = 0;
     const foraAntes = est.foraRegra === regra ? est.foraIds ?? {} : {};
     const foraIds: Record<string, string> = {};
     const apagarFotos = (p: ProdutoSync | undefined) => {
@@ -202,6 +212,12 @@ export async function sincronizarCatalogo(): Promise<void> {
       if (jaConferido || foraDoPortal(r.tipo, r.descricao, r.codigo)) {
         foraIds[r.id] = r.dataAlteracao ?? '';
         if (r.situacao === 'A') ignorados++;
+        apagarFotos(atuais.get(r.id));
+        atuais.delete(r.id);
+        continue;
+      }
+      if (anuncios && !anuncios.has((r.codigo || '').trim().toUpperCase())) {
+        if (r.situacao === 'A') semAnuncio++;
         apagarFotos(atuais.get(r.id));
         atuais.delete(r.id);
         continue;
@@ -266,11 +282,12 @@ export async function sincronizarCatalogo(): Promise<void> {
       salvarProdutos([...atuais.values()]);
       salvarEstado({ detalhesLidos: detalhes, imagensBaixadas: fotos, ignorados, fase: 'anuncios' });
       try {
+        const jaLidos = anuncios;
         const r = await aplicarAnuncios(atuais, vistos, (n) => {
           fotos += n;
           salvarProdutos([...atuais.values()]);
           salvarEstado({ imagensBaixadas: fotos });
-        });
+        }, jaLidos ? async () => jaLidos : lerAnuncios);
         salvarEstado({ anunciosCasados: r.casados, anunciosErro: null });
       } catch (err) {
         if (err instanceof SyncInterrompida) throw err;
@@ -294,6 +311,7 @@ export async function sincronizarCatalogo(): Promise<void> {
       ignorados,
       foraRegra: regra,
       foraIds,
+      semAnuncio,
       fase: null,
     });
     if (falhas) salvarEstado({ ultimoErro: `catalogo: ${falhas} produto(s) nao responderam e ficam para a proxima sincronizacao` });

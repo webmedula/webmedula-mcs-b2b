@@ -25,6 +25,8 @@ export interface EstadoSync {
   /** Etapa atual da sincronizacao do catalogo ('anuncios' enquanto le o Mercado Livre). */
   fase?: string | null;
   anunciosCasados?: number;
+  /** Ativos do Tiny deixados de fora por nao terem anuncio (B2B_SO_COM_ANUNCIO). */
+  semAnuncio?: number;
   anunciosErro?: string | null;
 }
 
