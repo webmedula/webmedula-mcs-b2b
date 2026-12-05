@@ -3,6 +3,7 @@ import path from 'node:path';
 import { config } from '../config';
 import { logger } from '../logger';
 import { loadToken } from '../oauth/tokenStore';
+import { anunciosLigados, lerAnuncios, lerDescricao, type AnuncioDoSku } from '../ml/anuncios';
 import { lerDetalhe, lerEstoque, listarProdutos, type ProdutoTinyDetalhe } from '../tiny/produtos';
 import { estaVisivel, foraDoPortal, slugify } from './catalogo';
 import { conteudoDe, lerEstado, salvarEstado, salvarProdutos, todosProdutos } from './store';
@@ -33,7 +34,7 @@ export function formatoImagem(buf: Buffer): string | null {
   return null;
 }
 
-async function baixarImagens(codigo: string, urls: string[]): Promise<string[]> {
+async function baixarImagens(codigo: string, urls: string[], prefixo = ''): Promise<string[]> {
   fs.mkdirSync(config.mediaDir, { recursive: true });
   const nomes: string[] = [];
   for (const [i, url] of urls.slice(0, MAX_IMAGENS).entries()) {
@@ -44,7 +45,7 @@ async function baixarImagens(codigo: string, urls: string[]): Promise<string[]> 
       if (buf.length > MAX_BYTES_IMAGEM) throw new Error('imagem grande demais');
       const formato = formatoImagem(buf);
       if (!formato) throw new Error(`nao e imagem (${res.headers.get('content-type') ?? 'sem tipo'})`);
-      const nome = `${slugify(codigo) || 'produto'}-${i + 1}.${formato}`;
+      const nome = `${prefixo}${slugify(codigo) || 'produto'}-${i + 1}.${formato}`;
       fs.writeFileSync(path.join(config.mediaDir, nome), buf);
       nomes.push(nome);
     } catch (err) {
@@ -74,6 +75,8 @@ function mesclar(antigo: ProdutoSync | undefined, d: ProdutoTinyDetalhe): Produt
     dataAlteracao: d.dataAlteracao,
     imagensTiny: d.imagens,
     imagens: antigo?.imagens ?? [],
+    ml: antigo?.ml,
+    imagensMl: antigo?.imagensMl,
     estoque: antigo?.estoque ?? null,
     estoqueEm: antigo?.estoqueEm ?? null,
     detalheEm: agoraIso(),
@@ -98,6 +101,67 @@ export function pedirParada(): boolean {
   if (!lerEstado().rodando) return false;
   pararPedido = true;
   return true;
+}
+
+/**
+ * Casa cada produto com o anuncio de mesmo SKU e traz o que falta: fotos (quando o Tiny nao tem),
+ * categoria e descricao. `aoBaixar` e chamado a cada produto que ganhou fotos, para salvar o progresso.
+ */
+export async function aplicarAnuncios(
+  atuais: Map<string, ProdutoSync>,
+  ids: Iterable<string>,
+  aoBaixar: (fotos: number) => void,
+  ler: () => Promise<Map<string, AnuncioDoSku>> = lerAnuncios,
+): Promise<{ casados: number }> {
+  const anuncios = await ler();
+  let casados = 0;
+  let falhasDescricao = 0;
+  for (const id of ids) {
+    if (pararPedido) throw new SyncInterrompida();
+    const p = atuais.get(id);
+    if (!p || p.situacao !== 'A' || !p.codigo) continue;
+    const a = anuncios.get(p.codigo.trim().toUpperCase());
+    if (!a) {
+      if (p.ml) atuais.set(id, { ...p, ml: null });
+      continue;
+    }
+    casados++;
+    const mesmoAnuncio = p.ml?.itemId === a.itemId;
+    let novo: ProdutoSync = {
+      ...p,
+      ml: {
+        itemId: a.itemId,
+        titulo: a.titulo,
+        categoria: a.categoria,
+        fotosUrl: a.fotos,
+        variacao: a.variacao,
+        descricao: mesmoAnuncio ? p.ml?.descricao : undefined,
+      },
+    };
+    // Descricao: uma leitura por anuncio, so na primeira vez (ou quando o anuncio troca).
+    if (config.mlDescricao && novo.ml!.descricao === undefined && falhasDescricao < 5) {
+      try {
+        novo.ml!.descricao = await lerDescricao(a.itemId);
+      } catch (err) {
+        falhasDescricao++;
+        logger.warn(`[SYNC] Descricao do anuncio ${a.itemId} falhou: ${(err as Error).message}`);
+      }
+    }
+    // Fotos do anuncio so quando o cadastro do Tiny nao tem nenhuma.
+    const precisaFoto = !novo.imagens.length && a.fotos.length > 0;
+    const fotosMudaram = !iguais(p.ml?.fotosUrl ?? [], a.fotos);
+    let baixou = 0;
+    if (precisaFoto && (fotosMudaram || !(novo.imagensMl ?? []).length)) {
+      const nomes = await baixarImagens(novo.codigo, a.fotos, 'ml-');
+      if (nomes.length) {
+        novo = { ...novo, imagensMl: nomes };
+        baixou = nomes.length;
+      }
+    }
+    atuais.set(id, novo);
+    if (baixou) aoBaixar(baixou);
+  }
+  return { casados };
 }
 
 export function tinyConectado(): boolean {
@@ -127,7 +191,7 @@ export async function sincronizarCatalogo(): Promise<void> {
     const foraAntes = est.foraRegra === regra ? est.foraIds ?? {} : {};
     const foraIds: Record<string, string> = {};
     const apagarFotos = (p: ProdutoSync | undefined) => {
-      for (const nome of p?.imagens ?? []) fs.rmSync(path.join(config.mediaDir, nome), { force: true });
+      for (const nome of [...(p?.imagens ?? []), ...(p?.imagensMl ?? [])]) fs.rmSync(path.join(config.mediaDir, nome), { force: true });
     };
 
     for (const r of lista) {
@@ -197,6 +261,25 @@ export async function sincronizarCatalogo(): Promise<void> {
       }
     }
 
+    // Fotos, categoria e descricao que ficam no anuncio do Mercado Livre.
+    if (anunciosLigados()) {
+      salvarProdutos([...atuais.values()]);
+      salvarEstado({ detalhesLidos: detalhes, imagensBaixadas: fotos, ignorados, fase: 'anuncios' });
+      try {
+        const r = await aplicarAnuncios(atuais, vistos, (n) => {
+          fotos += n;
+          salvarProdutos([...atuais.values()]);
+          salvarEstado({ imagensBaixadas: fotos });
+        });
+        salvarEstado({ anunciosCasados: r.casados, anunciosErro: null });
+      } catch (err) {
+        if (err instanceof SyncInterrompida) throw err;
+        // Analytics fora do ar nao derruba a sincronizacao do Tiny.
+        logger.warn(`[SYNC] Anuncios: ${(err as Error).message}`);
+        salvarEstado({ anunciosErro: (err as Error).message });
+      }
+    }
+
     // Sumiu da lista do Tiny: marca como excluido (sai do site, mas guarda o conteudo do painel).
     if (lista.length < config.syncLimiteProdutos) {
       for (const [id, p] of atuais) if (!vistos.has(id) && p.situacao === 'A') atuais.set(id, { ...p, situacao: 'E' });
@@ -211,6 +294,7 @@ export async function sincronizarCatalogo(): Promise<void> {
       ignorados,
       foraRegra: regra,
       foraIds,
+      fase: null,
     });
     if (falhas) salvarEstado({ ultimoErro: `catalogo: ${falhas} produto(s) nao responderam e ficam para a proxima sincronizacao` });
     logger.info(`[SYNC] Catalogo: ${lista.length} no Tiny, ${detalhes} detalhe(s) lidos, ${fotos} foto(s), ${falhas} falha(s).`);
@@ -221,7 +305,7 @@ export async function sincronizarCatalogo(): Promise<void> {
     throw err;
   } finally {
     pararPedido = false;
-    salvarEstado({ rodando: null });
+    salvarEstado({ rodando: null, fase: null });
   }
 }
 

@@ -14,11 +14,39 @@ function semAcento(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
-/** Ultimo nivel da categoria do Tiny ("Lanternas > Traseiras" -> "Traseiras"). */
-export function linhaDaCategoria(categoria: string | null): string {
+/**
+ * Departamento do produto a partir da arvore de categoria.
+ *  - arvore curta (ate 2 niveis, como "Sinalizacao > Delimitadoras"): o ultimo nivel;
+ *  - arvore longa (como as do Mercado Livre): o primeiro nivel, ou o segundo quando o primeiro e
+ *    uma das categorias de B2B_CATEGORIAS_ABRIR (ex.: "Acessorios para Veiculos > Tuning > ..." -> "Tuning").
+ */
+export function linhaDaCategoria(categoria: string | null | undefined): string {
   if (!categoria) return 'Outros';
-  const partes = categoria.split(/>|\//).map((s) => s.trim()).filter(Boolean);
-  return partes[partes.length - 1] || 'Outros';
+  const partes = categoria.split(/\s*-?>+\s*/).map((s) => s.trim()).filter(Boolean);
+  if (!partes.length) return 'Outros';
+  if (partes.length <= 2) return partes[partes.length - 1];
+  const abrir = config.categoriasAbrir.map(semAcento);
+  return abrir.includes(semAcento(partes[0])) ? partes[1] : partes[0];
+}
+
+/** Arquivos de foto do produto: os do Tiny e, na falta deles, os do anuncio. */
+export function fotosDoProduto(p: ProdutoSync): string[] {
+  return p.imagens.length ? p.imagens : p.imagensMl ?? [];
+}
+
+/** Categoria do produto: a do Tiny e, na falta dela, a do anuncio. */
+export function categoriaDoProduto(p: ProdutoSync): string | null {
+  return p.categoria || p.ml?.categoria || null;
+}
+
+/** Descricao do anuncio, quando o uso esta ligado. */
+export function descricaoDoAnuncio(p: ProdutoSync): string {
+  return config.mlDescricao ? (p.ml?.descricao ?? '').trim() : '';
+}
+
+function primeiroParagrafo(texto: string, max = 220): string {
+  const linha = texto.split(/\n+/).map((l) => l.trim()).find((l) => l.length > 30) ?? texto.split(/\n+/)[0]?.trim() ?? '';
+  return linha.length > max ? `${linha.slice(0, max).replace(/\s+\S*$/, '')}...` : linha;
 }
 
 /**
@@ -48,9 +76,10 @@ export function estaVisivel(p: ProdutoSync, c: ConteudoProduto | undefined): boo
   if (c?.visivel === false) return false;
   if (foraDoPortal(p.tipo, p.descricao, p.codigo)) return false;
   if (config.categoriasPermitidas.length) {
-    const cat = semAcento(p.categoria || '');
+    const cat = semAcento(categoriaDoProduto(p) || '');
     if (!config.categoriasPermitidas.some((n) => cat.includes(semAcento(n)))) return false;
   }
+  if (config.soComFoto && !c?.imagens?.length && !fotosDoProduto(p).length) return false;
   if (config.visibilidade === 'manual') return c?.visivel === true;
   return true;
 }
@@ -95,19 +124,19 @@ export function montarFicha(p: ProdutoSync, c: ConteudoProduto | undefined): Ite
 }
 
 export function paraPublico(p: ProdutoSync, c: ConteudoProduto | undefined, agora = Date.now()): ProdutoPublico {
-  const linha = c?.linha?.trim() || linhaDaCategoria(p.categoria);
+  const linha = c?.linha?.trim() || linhaDaCategoria(categoriaDoProduto(p));
   const disponivel = p.estoque?.disponivel ?? null;
   const faixa = faixaEstoque(disponivel);
   const velho =
     !p.estoqueEm || agora - new Date(p.estoqueEm).getTime() > config.estoqueVelhoMinutos * 60 * 1000;
-  const imagens = (c?.imagens?.length ? c.imagens : p.imagens).map((f) => (f.startsWith('/') ? f : `/media/${f}`));
+  const imagens = (c?.imagens?.length ? c.imagens : fotosDoProduto(p)).map((f) => (f.startsWith('/') ? f : `/media/${f}`));
   const trintaDias = 30 * 24 * 60 * 60 * 1000;
   return {
     codigo: p.codigo,
     nome: c?.nome?.trim() || p.descricao,
     linha,
     linhaSlug: slugify(linha),
-    resumo: c?.resumo?.trim() || p.descricaoComplementar?.replace(/<[^>]+>/g, '').trim() || '',
+    resumo: c?.resumo?.trim() || p.descricaoComplementar?.replace(/<[^>]+>/g, '').trim() || primeiroParagrafo(descricaoDoAnuncio(p)),
     imagens,
     aplicacoes: c?.aplicacoes ?? [],
     tensao: c?.tensao || null,
@@ -285,11 +314,14 @@ export function raioX(produtos: ProdutoSync[]) {
   return {
     ativos: ativos.length,
     semCodigo: ativos.filter((p) => !p.codigo).length,
-    semCategoria: ativos.filter((p) => !p.categoria).length,
+    semCategoria: ativos.filter((p) => !categoriaDoProduto(p)).length,
+    comAnuncio: ativos.filter((p) => !!p.ml).length,
+    comFoto: ativos.filter((p) => fotosDoProduto(p).length > 0).length,
     comFotoNoTiny: ativos.filter((p) => p.imagensTiny.length > 0).length,
     comTracoNoNome: ativos.filter((p) => p.descricao.includes(' - ')).length,
     tipos: contarNomes(ativos.map((p) => `${ROTULO_TIPO[p.tipo] ?? 'Outro'} (${p.tipo || '?'})`), 10),
-    categorias: contarNomes(ativos.map((p) => p.categoria || '(sem categoria)'), 25),
+    categorias: contarNomes(ativos.map((p) => categoriaDoProduto(p) || '(sem categoria)'), 25),
+    departamentos: contarNomes(ativos.map((p) => linhaDaCategoria(categoriaDoProduto(p))), 25),
     inicios: contarComExemplos(ativos, (p) => inicioDoNome(p.descricao), 25),
     codigos: contarComExemplos(ativos, (p) => inicioDoCodigo(p.codigo), 25),
   };

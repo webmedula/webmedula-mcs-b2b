@@ -29,8 +29,23 @@ export interface ProdutoSync {
   listaAlteracao?: string | null;
   /** Versao do leitor de detalhe que gravou este produto; quando o leitor muda, o detalhe e lido de novo. */
   detalheVersao?: number;
+  /** Dados do anuncio do Mercado Livre com o mesmo SKU (vem pelo analytics). */
+  ml?: AnuncioMl | null;
+  /** Fotos do anuncio baixadas em data/media. Usadas quando o cadastro do Tiny nao tem foto. */
+  imagensMl?: string[];
   /** Primeira vez que o produto apareceu no portal (para "lancamentos"). */
   criadoEm: string;
+}
+
+export interface AnuncioMl {
+  itemId: string;
+  titulo: string;
+  /** Arvore de categoria do ML ("A > B > C"). */
+  categoria: string | null;
+  fotosUrl: string[];
+  variacao: string | null;
+  /** undefined = ainda nao lida; null = o anuncio nao tem descricao. */
+  descricao?: string | null;
 }
 
 export interface ItemFicha {
@@ -88,6 +103,8 @@ export interface ProdutoPublico {
   destaque: boolean;
   lancamento: boolean;
   multiploVenda: number;
+  /** Texto completo (so na pagina do produto). */
+  descricao?: string;
 }
 
 export interface Cadastro {

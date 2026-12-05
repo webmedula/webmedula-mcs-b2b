@@ -48,6 +48,7 @@
         <div class="chips">${p.aplicacoes.map((a) => `<a class="chip" href="/catalogo?aplicacao=${encodeURIComponent(a.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))}">${esc(a)}</a>`).join('')}</div>` : ''}
       <h2 style="font-size:1.1rem;margin:22px 0 10px">Ficha técnica</h2>
       <table class="ficha"><tbody>${p.ficha.map((f) => `<tr><th scope="row">${esc(f.rotulo)}</th><td>${esc(f.valor)}</td></tr>`).join('')}</tbody></table>
+      ${p.descricao ? `<h2 style="font-size:1.1rem;margin:22px 0 10px">Descrição</h2><div class="descricao-longa">${esc(p.descricao)}</div>` : ''}
     </div>`;
 
   alvo.querySelector('.miniaturas')?.addEventListener('click', (e) => {
