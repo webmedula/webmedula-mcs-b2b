@@ -50,7 +50,9 @@ export function resumoInicio() {
   const todos = vitrine();
   const linhas = new Map<string, { nome: string; slug: string; total: number; imagem: string | null }>();
   const aplicacoes = new Map<string, number>();
+  let emEstoque = 0;
   for (const { pub } of todos) {
+    if (pub.disponibilidade.faixa !== 'consulta') emEstoque++;
     const l = linhas.get(pub.linhaSlug) ?? { nome: pub.linha, slug: pub.linhaSlug, total: 0, imagem: null };
     l.total++;
     if (!l.imagem && pub.imagens[0]) l.imagem = pub.imagens[0];
@@ -64,6 +66,7 @@ export function resumoInicio() {
     .map((x) => x.pub);
   return {
     totalProdutos: todos.length,
+    emEstoque,
     linhas: [...linhas.values()].sort((a, b) => b.total - a.total),
     aplicacoes: [...aplicacoes.entries()]
       .sort((a, b) => b[1] - a[1])
@@ -72,4 +75,11 @@ export function resumoInicio() {
     destaques: (destaques.length ? destaques : todos.map((x) => x.pub)).slice(0, 8),
     lancamentos: lancamentos.slice(0, 8),
   };
+}
+
+/** Categorias com mais produtos, para o menu do site (cresce sozinho conforme o Tiny). */
+export function categoriasMenu(limite = 6): { nome: string; slug: string }[] {
+  return resumoInicio()
+    .linhas.slice(0, limite)
+    .map(({ nome, slug }) => ({ nome, slug }));
 }

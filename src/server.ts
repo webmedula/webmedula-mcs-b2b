@@ -12,7 +12,7 @@ import { estaVisivel } from './core/catalogo';
 import { conteudoParaCsv, linhasParaConteudo } from './core/planilha';
 import { conteudoDe, lerEstado, listarCadastros, salvarConteudo, todosProdutos } from './core/store';
 import { sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
-import { buscarCatalogo, fonte, produtoPublico, resumoInicio } from './core/vitrine';
+import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
 import type { ConteudoProduto } from './core/tipos';
 
@@ -117,6 +117,7 @@ export async function buildServer() {
     versao: config.appVersion,
     tiny: tinyConectado(),
     demo: fonte().demo,
+    categorias: categoriasMenu(),
   }));
 
   // ---------------- Site publico ----------------
@@ -129,6 +130,7 @@ export async function buildServer() {
     estoqueExibicao: config.estoqueExibicao,
     tiposCliente: TIPOS_CLIENTE,
     demo: fonte().demo,
+    categorias: categoriasMenu(),
   }));
 
   app.get('/api/inicio', async () => resumoInicio());
