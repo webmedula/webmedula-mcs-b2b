@@ -53,6 +53,7 @@ No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam 
 | `ML_ANALYTICS_URL` | Endereço do analytics, ex.: `https://analytics.mcs.ind.br` |
 | `ML_ANALYTICS_KEY` | A `SERVICE_API_KEY` do analytics |
 | `B2B_ML_DESCRICAO` | `false` para não usar a descrição do anúncio (padrão: usa) |
+| `B2B_SO_COM_ANUNCIO` | `true` para sincronizar só produtos que têm anúncio ativo no ML com o mesmo SKU (os outros nem têm o detalhe lido) |
 | `B2B_SO_COM_FOTO` | `true` para o site mostrar só produtos com foto |
 | `B2B_CATEGORIAS_ABRIR` | Categorias de primeiro nível que o menu abre no segundo (padrão: `Acessórios para Veículos`) |
 
