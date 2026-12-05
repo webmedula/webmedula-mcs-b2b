@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v6 (2026-12-05)',
+  appVersion: 'v7 (2026-12-05)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -41,6 +41,10 @@ export const config = {
   visibilidade: (process.env.B2B_VISIBILIDADE || 'todos').toLowerCase() === 'manual' ? 'manual' : 'todos',
   /** Se preenchido, so entram produtos cuja categoria do Tiny contenha um destes nomes (separados por virgula). */
   categoriasPermitidas: lista(process.env.B2B_CATEGORIAS),
+  /** Tipos de produto do Tiny que NAO entram no site (S simples, K kit, V com variacoes, F fabricado, M materia-prima). */
+  tiposOcultos: lista(process.env.B2B_OCULTAR_TIPOS).map((t) => t.toUpperCase()),
+  /** Produtos cujo nome COMECA com um destes textos nao entram no site (ex.: "SH -,ML -,SHOPEE -"). */
+  nomesOcultos: lista(process.env.B2B_OCULTAR_NOMES),
 
   /** Sincronizacao: catalogo completo (horas) e estoque (minutos). */
   syncProdutosHoras: Number(process.env.SYNC_PRODUTOS_HORAS || 6),

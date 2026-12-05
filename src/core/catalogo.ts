@@ -25,6 +25,11 @@ export function estaVisivel(p: ProdutoSync, c: ConteudoProduto | undefined): boo
   if (p.situacao !== 'A') return false;
   if (!p.codigo) return false;
   if (c?.visivel === false) return false;
+  if (config.tiposOcultos.includes((p.tipo || '').toUpperCase())) return false;
+  if (config.nomesOcultos.length) {
+    const nome = semAcento(p.descricao || '').trim();
+    if (config.nomesOcultos.some((n) => nome.startsWith(semAcento(n).trim()))) return false;
+  }
   if (config.categoriasPermitidas.length) {
     const cat = semAcento(p.categoria || '');
     if (!config.categoriasPermitidas.some((n) => cat.includes(semAcento(n)))) return false;
@@ -204,4 +209,45 @@ export function filtrarCatalogo(todos: Array<{ pub: ProdutoPublico; criadoEm: st
   };
 
   return { total, pagina, paginas, porPagina, itens, facetas };
+}
+
+
+const ROTULO_TIPO: Record<string, string> = {
+  S: 'Simples',
+  K: 'Kit',
+  V: 'Com variações',
+  F: 'Fabricado',
+  M: 'Matéria-prima',
+};
+
+function contarNomes(valores: string[], limite: number): { nome: string; total: number }[] {
+  const m = new Map<string, number>();
+  for (const v of valores) m.set(v, (m.get(v) ?? 0) + 1);
+  return [...m.entries()]
+    .map(([nome, total]) => ({ nome, total }))
+    .sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .slice(0, limite);
+}
+
+/** Como o nome comeca: o trecho antes do primeiro " - " quando e curto, senao a primeira palavra. */
+export function inicioDoNome(descricao: string): string {
+  const nome = descricao.trim().toUpperCase();
+  const antes = nome.split(' - ')[0].trim();
+  if (antes !== nome && antes.length <= 8) return `${antes} -`;
+  return nome.split(/\s+/)[0] || '(vazio)';
+}
+
+/** Retrato do que veio do Tiny (so ativos), para decidir o filtro do site. */
+export function raioX(produtos: ProdutoSync[]) {
+  const ativos = produtos.filter((p) => p.situacao === 'A');
+  return {
+    ativos: ativos.length,
+    semCodigo: ativos.filter((p) => !p.codigo).length,
+    semCategoria: ativos.filter((p) => !p.categoria).length,
+    comFotoNoTiny: ativos.filter((p) => p.imagensTiny.length > 0).length,
+    comTracoNoNome: ativos.filter((p) => p.descricao.includes(' - ')).length,
+    tipos: contarNomes(ativos.map((p) => `${ROTULO_TIPO[p.tipo] ?? 'Outro'} (${p.tipo || '?'})`), 10),
+    categorias: contarNomes(ativos.map((p) => p.categoria || '(sem categoria)'), 25),
+    inicios: contarNomes(ativos.map((p) => inicioDoNome(p.descricao)), 25),
+  };
 }

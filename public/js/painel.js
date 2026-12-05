@@ -85,13 +85,25 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-faixa btn-pequeno" data-sync="catalogo" ${!t || sy.rodando ? 'disabled' : ''}>Sincronizar tudo agora</button>
           <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-sync="estoque" ${!t || sy.rodando ? 'disabled' : ''}>Só o estoque</button>
+          <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" id="raiox">Raio-x do catálogo</button>
           <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" id="amostra" ${!t ? 'disabled' : ''}>Ver amostra do Tiny</button>
         </div>
+        <div id="raiox-saida" hidden></div>
         <pre id="amostra-saida" hidden style="margin:0;max-height:360px;overflow:auto;background:#f6f7f7;border:1px solid #e3e5e8;border-radius:8px;padding:12px;font-size:.8rem;white-space:pre-wrap;word-break:break-all"></pre>
         <p class="muted" style="margin:0;font-size:.88rem">O portal só lê o Tiny. Regras: ${s.regras.visibilidade === 'manual' ? 'só aparecem produtos ligados aqui' : 'todo produto ativo aparece, salvo os que você desligar'}${s.regras.categorias.length ? `; categorias: ${esc(s.regras.categorias.join(', '))}` : ''}; estoque mostrado em ${s.regras.estoqueExibicao === 'numero' ? 'número' : 'faixas'}. Versão ${esc(s.versao)}.</p>
       </div>`;
     $('conectar').onclick = async () => {
       try { const r = await api('/api/painel/tiny/login-url', { method: 'POST' }); location.href = r.url; } catch (e) { aviso('erro', esc(e.message)); }
+    };
+    $('raiox').onclick = async () => {
+      const saida = $('raiox-saida');
+      saida.hidden = false;
+      try {
+        const r = await api('/api/painel/raiox');
+        const tabela = (titulo, linhas) => `<div><strong>${titulo}</strong><table style="width:100%;font-size:.88rem;margin-top:6px">${linhas.map((l) => `<tr><td>${esc(l.nome)}</td><td style="text-align:right">${l.total}</td></tr>`).join('')}</table></div>`;
+        saida.innerHTML = `<div class="msg msg-info" style="margin:0 0 12px">Ativos no Tiny: <strong>${r.ativos}</strong>. Sem código: <strong>${r.semCodigo}</strong>. Sem categoria: <strong>${r.semCategoria}</strong>. Com foto no Tiny: <strong>${r.comFotoNoTiny}</strong>. Com " - " no nome (provável variação): <strong>${r.comTracoNoNome}</strong>.</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px">${tabela('Por tipo', r.tipos)}${tabela('Por categoria (25 maiores)', r.categorias)}${tabela('Como o nome começa (25 maiores)', r.inicios)}</div>`;
+      } catch (e) { saida.textContent = `Não consegui montar: ${e.message}`; }
     };
     $('amostra').onclick = async () => {
       const saida = $('amostra-saida');
@@ -103,7 +115,13 @@
       try { await api(`/api/painel/sync/${b.dataset.sync}`, { method: 'POST' }); aviso('ok', 'Sincronização iniciada.'); setTimeout(geral, 1500); } catch (e) { aviso('erro', esc(e.message)); }
     }));
     clearTimeout(relogio);
-    if (sy.rodando) relogio = setTimeout(() => !document.querySelector('[data-painel="geral"]').hidden && geral(), 5000);
+    const aberto = (id) => $(id) && !$(id).hidden;
+    const tique = () => {
+      // Com o raio-x ou a amostra abertos, nao redesenha a tela (apagaria o que a pessoa esta lendo).
+      if (aberto('raiox-saida') || aberto('amostra-saida')) { relogio = setTimeout(tique, 5000); return; }
+      if (!document.querySelector('[data-painel="geral"]').hidden) geral();
+    };
+    if (sy.rodando) relogio = setTimeout(tique, 5000);
   }
 
   // ---------- Produtos ----------

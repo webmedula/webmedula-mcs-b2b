@@ -78,3 +78,18 @@ describe('formatoImagem', () => {
     expect(formatoImagem(Buffer.from('<html>erro de acesso</html>'))).toBeNull();
   });
 });
+
+import { inicioDoNome, raioX } from './catalogo';
+
+describe('raioX', () => {
+  it('agrupa pelo começo do nome', () => {
+    expect(inicioDoNome('SH - KIT CATRACA DIVERSOS - 1')).toBe('SH -');
+    expect(inicioDoNome('ml - LANTERNA DIAMOND')).toBe('ML -');
+    expect(inicioDoNome('KIT FAROL COLORIDO - AZUL')).toBe('KIT');
+  });
+  it('conta só os ativos', () => {
+    const r = raioX(produtosDemo().produtos);
+    expect(r.ativos).toBeGreaterThan(0);
+    expect(r.tipos.reduce((a, t) => a + t.total, 0)).toBe(r.ativos);
+  });
+});

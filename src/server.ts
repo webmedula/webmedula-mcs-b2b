@@ -12,6 +12,7 @@ import { estaVisivel } from './core/catalogo';
 import { conteudoParaCsv, linhasParaConteudo } from './core/planilha';
 import { conteudoDe, lerEstado, listarCadastros, salvarConteudo, todosProdutos } from './core/store';
 import { sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
+import { raioX } from './core/catalogo';
 import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
 import type { ConteudoProduto } from './core/tipos';
@@ -219,6 +220,11 @@ export async function buildServer() {
   // ---------------- Painel interno ----------------
   app.register(async (painel) => {
     painel.addHook('preHandler', exigirAdmin);
+
+    painel.get('/api/painel/raiox', async () => ({
+      ...raioX(todosProdutos()),
+      regras: { tiposOcultos: config.tiposOcultos, nomesOcultos: config.nomesOcultos, categorias: config.categoriasPermitidas },
+    }));
 
     painel.get('/api/painel/status', async () => {
       const { produtos, conteudo, demo } = fonte();
