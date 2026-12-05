@@ -117,7 +117,7 @@ export async function buildServer() {
     versao: config.appVersion,
     tiny: tinyConectado(),
     demo: fonte().demo,
-    categorias: categoriasMenu(),
+    categorias: categoriasMenu(12),
   }));
 
   // ---------------- Site publico ----------------
@@ -130,7 +130,7 @@ export async function buildServer() {
     estoqueExibicao: config.estoqueExibicao,
     tiposCliente: TIPOS_CLIENTE,
     demo: fonte().demo,
-    categorias: categoriasMenu(),
+    categorias: categoriasMenu(12),
   }));
 
   app.get('/api/inicio', async () => resumoInicio());

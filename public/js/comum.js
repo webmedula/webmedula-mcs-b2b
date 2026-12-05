@@ -33,27 +33,51 @@
     const linhaAtual = new URLSearchParams(location.search).get('linha') || '';
     const item = (href, nome, chave) =>
       `<li><a href="${href}"${atual === chave ? ' aria-current="page"' : ''}>${nome}</a></li>`;
+    const cats = site?.categorias || [];
+    const zap = linkZap();
     el.outerHTML = `
       ${site?.demo ? '<div class="aviso-demo">Modo demonstração: os produtos abaixo são exemplos, não o catálogo real.</div>' : ''}
+      <div class="faixa-topo"><div class="wrap">
+        <span>Venda no atacado, exclusiva para empresas com CNPJ</span>
+        <span class="faixa-links">
+          ${zap ? `<a href="${zap}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+          ${site?.email ? `<a href="mailto:${esc(site.email)}">${esc(site.email)}</a>` : ''}
+          <a href="/como-comprar">Como comprar</a>
+        </span>
+      </div></div>
       <header class="topo">
         <div class="wrap topo-linha">
-          <a class="marca" href="/" aria-label="Início, ${esc(site?.empresa || 'MCS')}">${logo(site?.empresa)}<span class="marca-sub">Portal de atacado para empresas</span></a>
+          <a class="marca" href="/" aria-label="Início, ${esc(site?.empresa || 'MCS')}">${logo(site?.empresa)}</a>
           <form class="busca" role="search" action="/catalogo">
             <label class="sr" for="busca-topo">Buscar produto</label>
-            <input id="busca-topo" name="q" value="${esc(q)}" placeholder="Busque por nome, código ou referência" autocomplete="off">
-            <button type="submit">Buscar</button>
+            <input id="busca-topo" name="q" value="${esc(q)}" placeholder="Pesquisar produtos por nome, código ou referência" autocomplete="off">
+            <button type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
           </form>
           <div class="topo-acoes">
-            <a class="btn btn-faixa btn-pequeno" href="/cadastro">Cadastrar CNPJ</a>
+            <a class="btn btn-faixa" href="/cadastro">Cadastrar CNPJ</a>
           </div>
         </div>
-        <nav class="menu" aria-label="Principal"><div class="wrap"><ul>
-          ${item('/catalogo', 'Todos os produtos', linhaAtual ? 'todos' : 'catalogo')}
-          ${(site?.categorias || []).map((c) => item(`/catalogo?linha=${encodeURIComponent(c.slug)}`, esc(c.nome), linhaAtual === c.slug && atual === 'catalogo' ? 'catalogo' : `linha:${c.slug}`)).join('')}
-          ${item('/catalogo?ordenar=novidades', 'Lançamentos', 'novidades')}
-          ${item('/como-comprar', 'Como comprar', 'como')}
-        </ul></div></nav>
+        <nav class="menu" aria-label="Principal"><div class="wrap menu-linha">
+          <details class="deptos"${atual === 'inicio' ? ' data-inicio' : ''}>
+            <summary><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Todos os departamentos</summary>
+            <ul>${cats.map((c) => `<li><a href="/catalogo?linha=${encodeURIComponent(c.slug)}"${linhaAtual === c.slug ? ' aria-current="page"' : ''}>${esc(c.nome)}</a></li>`).join('') || '<li><a href="/catalogo">Catálogo completo</a></li>'}</ul>
+          </details>
+          <ul class="menu-links">
+            ${item('/', 'Início', 'inicio')}
+            ${item('/catalogo', 'Catálogo', 'catalogo')}
+            ${item('/catalogo?ordenar=novidades', 'Lançamentos', 'novidades')}
+            ${item('/catalogo?estoque=1', 'Com estoque', 'estoque')}
+            ${item('/como-comprar', 'Como comprar', 'como')}
+          </ul>
+        </div></nav>
       </header>`;
+    // Na página inicial (tela grande) a lista de departamentos fica aberta ao lado do banner, como numa loja.
+    const dep = document.querySelector('.deptos');
+    const largo = matchMedia('(min-width: 1000px)');
+    const ajustar = () => { if (dep.hasAttribute('data-inicio')) dep.open = largo.matches; };
+    ajustar();
+    largo.addEventListener('change', ajustar);
+    document.addEventListener('click', (e) => { if (dep.open && !dep.contains(e.target) && !(dep.hasAttribute('data-inicio') && largo.matches)) dep.open = false; });
   }
 
   function montarRodape() {
@@ -89,22 +113,21 @@
       ${zap ? `<a class="zap" href="${zap}" target="_blank" rel="noopener">${zapSvg}<span>WhatsApp</span></a>` : ''}`;
   }
 
-  const ESPECS = (p) => [p.tensao, p.tecnologia, p.cor, p.lado].filter(Boolean);
-
   function cartao(p) {
     const foto = p.imagens[0]
       ? `<img src="${esc(p.imagens[0])}" alt="" loading="lazy">`
       : '<span class="sem-foto">Foto em breve</span>';
+    const d = p.disponibilidade;
     return `
       <a class="produto" href="/produto/${encodeURIComponent(p.codigo)}">
-        ${p.lancamento ? '<span class="selo">Lançamento</span>' : ''}
+        ${p.lancamento ? '<span class="selo">Novo</span>' : ''}
         <div class="produto-foto">${foto}</div>
         <div class="produto-corpo">
-          <span class="produto-codigo">Cód. ${esc(p.codigo)}</span>
           <span class="produto-nome">${esc(p.nome)}</span>
-          <div class="produto-specs">${ESPECS(p).map((s) => `<span class="spec">${esc(s)}</span>`).join('')}</div>
+          <span class="produto-linha">${esc(p.linha)}</span>
+          <span class="produto-codigo">Cód. ${esc(p.codigo)}</span>
           <div class="produto-rodape">
-            <span class="disp disp-${p.disponibilidade.faixa}">${esc(p.disponibilidade.rotulo)}${p.disponibilidade.quantidade != null ? ` (${p.disponibilidade.quantidade})` : ''}</span>
+            <span class="disp disp-${d.faixa}">${esc(d.rotulo)}${d.quantidade != null ? ` (${d.quantidade})` : ''}</span>
             <span class="preco-fechado">Preço para CNPJ</span>
           </div>
         </div>

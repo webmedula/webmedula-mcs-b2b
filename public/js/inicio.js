@@ -2,76 +2,120 @@
   const { esc, api, cartao } = window.MCS;
   await window.MCS.iniciar('inicio');
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const el = (id) => document.getElementById(id);
   window.MCS.revelar();
 
   let dados;
   try {
     dados = await api('/api/inicio');
   } catch {
-    document.getElementById('vitrine').hidden = true;
-    document.getElementById('linhas').innerHTML = '<p class="vazio">Não foi possível carregar o catálogo agora.</p>';
+    el('banner').innerHTML = '<p class="vazio">Não foi possível carregar o catálogo agora.</p>';
     return;
   }
 
-  // ---------- Vitrine do topo: até 4 produtos em destaque, um por categoria quando der ----------
+  // Um produto com foto por departamento, alternando começo e fim da lista de destaques.
   const comFoto = dados.destaques.filter((p) => p.imagens[0]);
-  const escolhidos = [];
-  // alterna começo e fim da lista de destaques para misturar categorias diferentes
   const mistura = comFoto.map((_, i) => (i % 2 ? comFoto[comFoto.length - 1 - (i >> 1)] : comFoto[i >> 1]));
-  for (const p of mistura) if (escolhidos.length < 4 && !escolhidos.some((e) => e.linhaSlug === p.linhaSlug)) escolhidos.push(p);
-  for (const p of comFoto) if (escolhidos.length < 4 && !escolhidos.includes(p)) escolhidos.push(p);
-  const vitrine = document.getElementById('vitrine');
-  if (escolhidos.length < 2) {
-    vitrine.hidden = true;
-    vitrine.closest('.heroi-grade').classList.add('sem-vitrine');
+  const umPorLinha = [];
+  for (const p of mistura) if (!umPorLinha.some((e) => e.linhaSlug === p.linhaSlug)) umPorLinha.push(p);
+
+  // ---------- Banner principal: carrossel com até 4 destaques ----------
+  const slides = umPorLinha.slice(0, 4);
+  const banner = el('banner');
+  if (!slides.length) {
+    banner.innerHTML = `<div class="banner-slide ativo tom-0"><div class="banner-texto">
+      <span class="banner-sobre">Portal de atacado</span><h1>Tudo para a sua empresa revender</h1>
+      <p>O catálogo está sendo sincronizado. Volte em alguns minutos.</p>
+      <a class="btn btn-faixa" href="/cadastro">Cadastrar CNPJ</a></div></div>`;
   } else {
-    vitrine.dataset.n = escolhidos.length;
-    vitrine.innerHTML = escolhidos
-      .map(
-        (p, i) => `<a class="vitrine-item" href="/produto/${encodeURIComponent(p.codigo)}" style="--i:${i}">
-          <img src="${esc(p.imagens[0])}" alt="${esc(p.nome)}"${i === 0 ? ' fetchpriority="high"' : ''}>
-          <span class="vitrine-rotulo"><b>${esc(p.linha)}</b>${esc(p.nome)}</span></a>`,
-      )
-      .join('');
+    const T = slides.length > 1 ? 'h2' : 'h1';
+    banner.innerHTML =
+      slides
+        .map(
+          (p, i) => `<div class="banner-slide tom-${i % 3}${i === 0 ? ' ativo' : ''}" role="group" aria-label="${i + 1} de ${slides.length}"${i ? ' inert' : ''}>
+          <div class="banner-texto">
+            <span class="banner-sobre">${esc(p.linha)}</span>
+            <${i === 0 ? 'h1' : T}>${esc(p.nome)}</${i === 0 ? 'h1' : T}>
+            ${p.resumo ? `<p>${esc(p.resumo)}</p>` : ''}
+            <a class="btn btn-faixa btn-pilula" href="/produto/${encodeURIComponent(p.codigo)}">Ver produto</a>
+          </div>
+          <div class="banner-foto"><img src="${esc(p.imagens[0])}" alt=""${i === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}></div>
+        </div>`,
+        )
+        .join('') +
+      (slides.length > 1
+        ? `<button class="banner-seta ant" aria-label="Destaque anterior">‹</button><button class="banner-seta prox" aria-label="Próximo destaque">›</button>
+           <div class="banner-pontos">${slides.map((_, i) => `<button aria-label="Ir para o destaque ${i + 1}"${i === 0 ? ' aria-current="true"' : ''}></button>`).join('')}</div>`
+        : '');
+    if (slides.length > 1) {
+      const ss = [...banner.querySelectorAll('.banner-slide')];
+      const pts = [...banner.querySelectorAll('.banner-pontos button')];
+      let atual = 0;
+      let timer = null;
+      const ir = (n) => {
+        atual = (n + ss.length) % ss.length;
+        ss.forEach((s, i) => { s.classList.toggle('ativo', i === atual); s.toggleAttribute('inert', i !== atual); });
+        pts.forEach((b, i) => (i === atual ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')));
+      };
+      const tocar = () => { if (!reduzir) { clearInterval(timer); timer = setInterval(() => ir(atual + 1), 6000); } };
+      banner.querySelector('.ant').addEventListener('click', () => { ir(atual - 1); tocar(); });
+      banner.querySelector('.prox').addEventListener('click', () => { ir(atual + 1); tocar(); });
+      pts.forEach((b, i) => b.addEventListener('click', () => { ir(i); tocar(); }));
+      banner.addEventListener('mouseenter', () => clearInterval(timer));
+      banner.addEventListener('mouseleave', tocar);
+      banner.addEventListener('focusin', () => clearInterval(timer));
+      tocar();
+    }
   }
 
-  // ---------- Categorias em mosaico (grade de 12 colunas, sem buracos para qualquer quantidade) ----------
-  // Mostra as 9 maiores; com 5 ou mais, a maior ocupa 6x2 e as 4 seguintes preenchem o lado. Se sobraria
-  // uma sozinha na última fileira, as duas primeiras ficam grandes e o resto fecha fileiras de 4.
-  const linhas = [...dados.linhas].sort((a, b) => b.total - a.total).slice(0, 9);
-  const duasGrandes = (n) => n >= 6 && (n - 5) % 4 === 1;
-  const tam = (i, n) => {
-    if (n < 5) return { c: (12 / [1, 1, 2, 3, 4][n]) | 0, r: n === 1 ? 2 : 1 };
-    if (duasGrandes(n)) return i < 2 ? { c: 6, r: 2 } : { c: 3, r: 1 };
-    if (i === 0) return { c: 6, r: 2 };
-    if (i <= 4) return { c: 3, r: 1 };
-    const resto = n - 5, pos = i - 5, cheias = Math.floor(resto / 4) * 4;
-    return { c: pos < cheias ? 3 : 12 / (resto - cheias), r: 1 };
-  };
-  document.getElementById('linhas').innerHTML = linhas
-    .map((l, i) => {
-      const t = tam(i, linhas.length);
-      const grande = linhas.length >= 5 && i === 0;
-      const dupla = duasGrandes(linhas.length) && i === 1;
-      return `<a class="linha-item${grande ? ' grande' : ''}${dupla ? ' dupla' : ''}" href="/catalogo?linha=${encodeURIComponent(l.slug)}" style="--c:${t.c};--r:${t.r};--i:${i}" data-revela>
-        <div><strong>${esc(l.nome)}</strong></div>
-        <span>${l.total} ${l.total === 1 ? 'produto' : 'produtos'}</span>
-        ${l.imagem ? `<img src="${esc(l.imagem)}" alt="" loading="lazy">` : ''}
-        <span class="ir" aria-hidden="true">→</span></a>`;
-    })
-    .join('') || '<p class="vazio">O catálogo ainda está sendo sincronizado.</p>';
+  // ---------- Banners de departamento: os 2 maiores em destaque, os demais numa faixa ----------
+  const linhas = [...dados.linhas].sort((a, b) => b.total - a.total);
+  const grandes = linhas.filter((l) => l.imagem).slice(0, 2);
+  el('tiles').innerHTML = grandes
+    .map(
+      (l, i) => `<a class="tile" href="/catalogo?linha=${encodeURIComponent(l.slug)}" data-revela style="--i:${i}">
+        <div class="tile-texto"><span>${l.total} ${l.total === 1 ? 'produto' : 'produtos'}</span><strong>${esc(l.nome)}</strong><em class="btn btn-claro btn-pilula btn-pequeno">Ver produtos</em></div>
+        <div class="tile-foto"><img src="${esc(l.imagem)}" alt="" loading="lazy"></div></a>`,
+    )
+    .join('');
+  if (grandes.length < 2) el('tiles').classList.add('um');
+  const resto = linhas.filter((l) => !grandes.includes(l));
+  el('cat-faixa').innerHTML = resto
+    .map(
+      (l) => `<a class="cat" href="/catalogo?linha=${encodeURIComponent(l.slug)}">
+        <span class="cat-foto">${l.imagem ? `<img src="${esc(l.imagem)}" alt="" loading="lazy">` : ''}</span>
+        <strong>${esc(l.nome)}</strong><span>${l.total} ${l.total === 1 ? 'produto' : 'produtos'}</span></a>`,
+    )
+    .join('');
+  if (!resto.length) el('cat-faixa').hidden = true;
 
-  const comRevela = (html, i) => html.replace('<a class="produto"', `<a class="produto" data-revela style="--i:${i % 5}"`);
-  document.getElementById('destaques').innerHTML = dados.destaques.map((p, i) => comRevela(cartao(p), i)).join('');
-  if (dados.lancamentos.length) {
-    document.getElementById('lancamentos-secao').hidden = false;
-    document.getElementById('lancamentos').innerHTML = dados.lancamentos.slice(0, 12).map(cartao).join('');
+  // ---------- Vitrine com abas ----------
+  const listas = { destaques: dados.destaques, lancamentos: dados.lancamentos, estoque: null };
+  const abas = [...document.querySelectorAll('#abas [role=tab]')];
+  if (!dados.lancamentos.length) abas.find((b) => b.dataset.aba === 'lancamentos').hidden = true;
+  async function mostrar(aba) {
+    abas.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.aba === aba)));
+    const alvo = el('vitrine-produtos');
+    if (aba === 'estoque' && !listas.estoque) {
+      alvo.setAttribute('aria-busy', 'true');
+      listas.estoque = await api('/api/catalogo?estoque=1&porPagina=8').then((r) => r.itens).catch(() => []);
+      alvo.removeAttribute('aria-busy');
+    }
+    const itens = (listas[aba] || []).slice(0, 8);
+    alvo.innerHTML = itens.length ? itens.map(cartao).join('') : '<p class="vazio" style="grid-column:1/-1">Nada por aqui ainda.</p>';
   }
+  abas.forEach((b) => b.addEventListener('click', () => mostrar(b.dataset.aba)));
+  mostrar('destaques');
+
+  // Fotos da faixa escura: dois produtos de departamentos diferentes dos banners
+  const promo = umPorLinha.slice(-2);
+  el('promo-fotos').innerHTML = promo.map((p) => `<img src="${esc(p.imagens[0])}" alt="" loading="lazy">`).join('');
+
   window.MCS.revelar();
 
   // ---------- Números contam uma vez quando aparecem ----------
   const alvos = { 'n-produtos': dados.totalProdutos, 'n-linhas': dados.linhas.length, 'n-estoque': dados.emEstoque };
-  const fixar = () => { for (const [id, v] of Object.entries(alvos)) document.getElementById(id).textContent = v; };
+  const fixar = () => { for (const [id, v] of Object.entries(alvos)) el(id).textContent = v; };
   if (reduzir || !('IntersectionObserver' in window)) return fixar();
   const obs = new IntersectionObserver((ents) => {
     if (!ents.some((e) => e.isIntersecting)) return;
@@ -79,10 +123,10 @@
     const ini = performance.now();
     const passo = (t) => {
       const k = Math.min(1, (t - ini) / 900);
-      for (const [id, alvo] of Object.entries(alvos)) document.getElementById(id).textContent = Math.round(alvo * (1 - Math.pow(1 - k, 3)));
+      for (const [id, alvo] of Object.entries(alvos)) el(id).textContent = Math.round(alvo * (1 - Math.pow(1 - k, 3)));
       if (k < 1) requestAnimationFrame(passo);
     };
     requestAnimationFrame(passo);
   }, { threshold: 0.4 });
-  obs.observe(document.getElementById('numeros'));
+  obs.observe(el('numeros'));
 })();
