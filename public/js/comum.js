@@ -106,7 +106,7 @@
           </div>
           <div class="rodape-base">
             <span>${esc(site?.empresa || 'MCS')}${site?.cnpj ? `, CNPJ ${esc(site.cnpj)}` : ''}${site?.endereco ? `<br>${esc(site.endereco)}` : ''}</span>
-            <span>Venda exclusiva para pessoa jurídica</span>
+            <span>Venda exclusiva para pessoa jurídica${site?.versao ? `<br><small style="opacity:.6">Versão ${esc(site.versao)}</small>` : ''}</span>
           </div>
         </div>
       </footer>

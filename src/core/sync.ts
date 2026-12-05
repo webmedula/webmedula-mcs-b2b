@@ -86,6 +86,20 @@ function iguais(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
+/** Pedido de parada feito pelo painel. A sincronizacao confere entre um produto e outro. */
+let pararPedido = false;
+export class SyncInterrompida extends Error {
+  constructor() {
+    super('Sincronizacao interrompida pelo painel');
+    this.name = 'SyncInterrompida';
+  }
+}
+export function pedirParada(): boolean {
+  if (!lerEstado().rodando) return false;
+  pararPedido = true;
+  return true;
+}
+
 export function tinyConectado(): boolean {
   return !!loadToken();
 }
@@ -95,7 +109,8 @@ export async function sincronizarCatalogo(): Promise<void> {
   if (est.rodando) throw new Error(`Ja existe uma sincronizacao rodando (${est.rodando}).`);
   if (!tinyConectado()) throw new Error('Tiny nao conectado. Entre no painel e clique em Conectar Tiny.');
 
-  salvarEstado({ rodando: 'catalogo', ultimoErro: null });
+  pararPedido = false;
+  salvarEstado({ rodando: 'catalogo', ultimoErro: null, detalhesLidos: 0, imagensBaixadas: 0, ignorados: 0 });
   let parcial: (() => ProdutoSync[]) | null = null;
   try {
     const lista = await listarProdutos(config.syncLimiteProdutos, (n) => salvarEstado({ lidosNoTiny: n }));
@@ -116,6 +131,7 @@ export async function sincronizarCatalogo(): Promise<void> {
     };
 
     for (const r of lista) {
+      if (pararPedido) throw new SyncInterrompida();
       if (!r.id) continue;
       // Fora das regras do portal (tipo ou comeco do nome): nao le detalhe, nao baixa foto, nao guarda.
       const jaConferido = foraAntes[r.id] !== undefined && foraAntes[r.id] === (r.dataAlteracao ?? '');
@@ -128,10 +144,13 @@ export async function sincronizarCatalogo(): Promise<void> {
       }
       vistos.add(r.id);
       const antigo = atuais.get(r.id);
-      const mudou = !antigo || !antigo.detalheEm || antigo.detalheVersao !== DETALHE_VERSAO || (r.dataAlteracao && r.dataAlteracao !== antigo.dataAlteracao);
+      // Compara com a data que veio na lista da vez anterior; o detalhe pode trazer a mesma data em outro formato.
+      const dataAntes = antigo?.listaAlteracao !== undefined ? antigo.listaAlteracao : antigo?.dataAlteracao;
+      const mudou = !antigo || !antigo.detalheEm || antigo.detalheVersao !== DETALHE_VERSAO || (!!r.dataAlteracao && r.dataAlteracao !== dataAntes);
       if (r.situacao !== 'A' && !antigo) continue; // inativo que nunca entrou: ignora
       if (!mudou && antigo) {
         let atual = antigo.situacao !== r.situacao ? { ...antigo, situacao: r.situacao } : antigo;
+        if (atual.listaAlteracao === undefined) atual = { ...atual, listaAlteracao: r.dataAlteracao };
         // Fotos que nao baixaram numa rodada anterior: tenta de novo.
         if (atual.situacao === 'A' && atual.imagensTiny.length && !atual.imagens.length) {
           const baixadas = await baixarImagens(atual.codigo, atual.imagensTiny);
@@ -166,6 +185,7 @@ export async function sincronizarCatalogo(): Promise<void> {
         continue;
       }
       const novo = mesclar(antigo, d);
+      novo.listaAlteracao = r.dataAlteracao;
       if (d.imagens.length && (!antigo || !iguais(antigo.imagensTiny, d.imagens) || !antigo.imagens.length)) {
         novo.imagens = await baixarImagens(novo.codigo, d.imagens);
         fotos += novo.imagens.length;
@@ -173,7 +193,7 @@ export async function sincronizarCatalogo(): Promise<void> {
       atuais.set(r.id, novo);
       if (detalhes % 25 === 0) {
         salvarProdutos([...atuais.values()]);
-        salvarEstado({ detalhesLidos: detalhes, imagensBaixadas: fotos });
+        salvarEstado({ detalhesLidos: detalhes, imagensBaixadas: fotos, ignorados });
       }
     }
 
@@ -196,9 +216,11 @@ export async function sincronizarCatalogo(): Promise<void> {
     logger.info(`[SYNC] Catalogo: ${lista.length} no Tiny, ${detalhes} detalhe(s) lidos, ${fotos} foto(s), ${falhas} falha(s).`);
   } catch (err) {
     if (parcial) salvarProdutos(parcial());
-    salvarEstado({ ultimoErro: `catalogo: ${(err as Error).message}` });
+    if (err instanceof SyncInterrompida) logger.info('[SYNC] Catalogo interrompido pelo painel; o que ja foi lido ficou salvo.');
+    else salvarEstado({ ultimoErro: `catalogo: ${(err as Error).message}` });
     throw err;
   } finally {
+    pararPedido = false;
     salvarEstado({ rodando: null });
   }
 }
@@ -207,12 +229,14 @@ export async function sincronizarEstoque(): Promise<number> {
   const est = lerEstado();
   if (est.rodando) return 0;
   if (!tinyConectado()) return 0;
+  pararPedido = false;
   salvarEstado({ rodando: 'estoque' });
   let lidos = 0;
   try {
     const mapa = new Map(todosProdutos().map((p) => [p.id, p]));
     const alvo = [...mapa.values()].filter((p) => estaVisivel(p, conteudoDe(p.codigo)));
     for (const p of alvo) {
+      if (pararPedido) break;
       try {
         const e = await lerEstoque(p.id);
         mapa.set(p.id, { ...p, estoque: e, estoqueEm: agoraIso() });
@@ -223,6 +247,10 @@ export async function sincronizarEstoque(): Promise<number> {
       }
     }
     salvarProdutos([...mapa.values()]);
+    if (pararPedido) {
+      logger.info('[SYNC] Estoque interrompido pelo painel.');
+      return lidos;
+    }
     salvarEstado({ ultimoEstoque: agoraIso() });
     logger.info(`[SYNC] Estoque atualizado em ${lidos} produto(s).`);
     return lidos;
@@ -230,6 +258,7 @@ export async function sincronizarEstoque(): Promise<number> {
     salvarEstado({ ultimoErro: `estoque: ${(err as Error).message}` });
     throw err;
   } finally {
+    pararPedido = false;
     salvarEstado({ rodando: null });
   }
 }
