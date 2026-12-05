@@ -10,11 +10,8 @@
     return dados;
   }
 
-  const sinalSvg = `<svg class="marca-sinal" viewBox="0 0 46 28" aria-hidden="true">
-    <rect x="1" y="1" width="44" height="26" rx="5" fill="#252f3d" stroke="#f2c230" stroke-width="2"/>
-    <rect x="6" y="6" width="10" height="16" rx="2" fill="#f2c230"/>
-    <rect x="18" y="6" width="10" height="16" rx="2" fill="#d7261e"/>
-    <rect x="30" y="6" width="10" height="16" rx="2" fill="#e9ecef"/></svg>`;
+  // Logo oficial da MCS, o mesmo dos sistemas internos (500x125).
+  const logo = (nome) => `<img class="marca-logo" src="/img/logo-mcs.png" width="152" height="38" alt="${esc(nome || 'MCS')}">`;
 
   const zapSvg = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.4-.2Z"/></svg>`;
 
@@ -39,14 +36,13 @@
       ${site?.demo ? '<div class="aviso-demo">Modo demonstração: os produtos abaixo são exemplos, não o catálogo real.</div>' : ''}
       <header class="topo">
         <div class="wrap topo-linha">
-          <a class="marca" href="/" aria-label="Início">${sinalSvg}<span class="marca-nome">${esc(site?.empresa || 'MCS')}</span><span class="marca-sub">Sinalização para veículos pesados</span></a>
+          <a class="marca" href="/" aria-label="Início, ${esc(site?.empresa || 'MCS')}">${logo(site?.empresa)}<span class="marca-sub">Sinalização para veículos pesados</span></a>
           <form class="busca" role="search" action="/catalogo">
             <label class="sr" for="busca-topo">Buscar peça</label>
             <input id="busca-topo" name="q" value="${esc(q)}" placeholder="Código MCS, referência original ou nome da peça" autocomplete="off">
             <button type="submit">Buscar</button>
           </form>
           <div class="topo-acoes">
-            <a class="btn btn-linha btn-pequeno" href="/como-comprar">Como comprar</a>
             <a class="btn btn-faixa btn-pequeno" href="/cadastro">Cadastrar CNPJ</a>
           </div>
         </div>
@@ -70,7 +66,7 @@
         <div class="wrap">
           <div class="rodape-grade">
             <div>
-              <a class="marca" href="/">${sinalSvg}<span class="marca-nome" style="color:#fff">${esc(site?.empresa || 'MCS')}</span></a>
+              <a class="marca" href="/">${logo(site?.empresa)}</a>
               <p style="margin-top:14px">Venda no atacado para empresas com CNPJ: revendas, distribuidores, oficinas e frotistas.</p>
             </div>
             <div><h3>Catálogo</h3><ul>
@@ -116,6 +112,16 @@
       </a>`;
   }
 
+  // Revela elementos [data-revela] quando entram na tela. Sem suporte ou com movimento reduzido, tudo já aparece.
+  function revelar(raiz = document) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+    document.documentElement.classList.add('js-revela');
+    const obs = new IntersectionObserver((ents) => {
+      for (const e of ents) if (e.isIntersecting) { e.target.classList.add('visivel'); obs.unobserve(e.target); }
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    raiz.querySelectorAll('[data-revela]:not(.visivel)').forEach((el) => obs.observe(el));
+  }
+
   async function iniciar(atual) {
     await carregarSite();
     montarTopo(atual);
@@ -123,5 +129,5 @@
     return site;
   }
 
-  window.MCS = { esc, api, iniciar, cartao, linkZap, get site() { return site; } };
+  window.MCS = { esc, api, iniciar, cartao, linkZap, revelar, get site() { return site; } };
 })();
