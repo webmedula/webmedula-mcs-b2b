@@ -104,8 +104,19 @@ export async function buildServer() {
   });
 
   // Paginas com endereco limpo
-  const pagina = (arquivo: string) => async (_req: FastifyRequest, reply: FastifyReply) =>
-    reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').sendFile(arquivo);
+  // Os arquivos de script e estilo levam a versao no endereco, para o navegador nunca usar um antigo depois de uma atualizacao.
+  const selo = encodeURIComponent(config.appVersion.split(' ')[0]);
+  const htmlPronto = new Map<string, string>();
+  const pagina = (arquivo: string) => async (_req: FastifyRequest, reply: FastifyReply) => {
+    let html = htmlPronto.get(arquivo);
+    if (html === undefined) {
+      html = fs
+        .readFileSync(path.join(PUBLIC_DIR, arquivo), 'utf8')
+        .replace(/(src|href)="(\/(?:js|css)\/[^"?]+)"/g, `$1="$2?v=${selo}"`);
+      htmlPronto.set(arquivo, html);
+    }
+    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(html);
+  };
   app.get('/', pagina('index.html'));
   app.get('/catalogo', pagina('catalogo.html'));
   app.get('/produto/:codigo', pagina('produto.html'));
