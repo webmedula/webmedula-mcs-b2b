@@ -352,7 +352,16 @@ export async function buildServer() {
     painel.get('/api/painel/tiny/amostra', async (req, reply) => {
       if (!tinyConectado()) return reply.code(400).send({ erro: 'Conecte o Tiny primeiro.' });
       const q = req.query as Record<string, string | undefined>;
-      const id = q.id || todosProdutos()[0]?.id || (await listarProdutos(1))[0]?.id;
+      const busca = (q.busca || '').trim().toLowerCase();
+      let id = q.id;
+      if (!id && busca) {
+        const todos = todosProdutos();
+        const achado =
+          todos.find((p) => p.codigo.toLowerCase() === busca) ?? todos.find((p) => p.descricao.toLowerCase().includes(busca));
+        if (!achado) return reply.code(404).send({ erro: `Nenhum produto lido do Tiny com "${q.busca}" no código ou no nome.` });
+        id = achado.id;
+      }
+      id = id || todosProdutos()[0]?.id || (await listarProdutos(1))[0]?.id;
       if (!id) return reply.code(404).send({ erro: 'Nenhum produto no Tiny.' });
       return { id, bruto: await lerProdutoBruto(id), conteudo: conteudoDe(todosProdutos().find((p) => p.id === id)?.codigo ?? '') };
     });
