@@ -21,12 +21,14 @@ function agoraIso(): string {
   return new Date().toISOString();
 }
 
-function extensao(contentType: string | null, url: string): string {
-  if (contentType?.includes('png')) return 'png';
-  if (contentType?.includes('webp')) return 'webp';
-  if (contentType?.includes('gif')) return 'gif';
-  const m = url.split('?')[0].match(/\.(jpe?g|png|webp|gif)$/i);
-  return m ? m[1].toLowerCase().replace('jpeg', 'jpg') : 'jpg';
+/** Descobre o formato pelos primeiros bytes. O Tiny as vezes entrega a foto sem dizer que e imagem. */
+export function formatoImagem(buf: Buffer): string | null {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf[0] === 0x89 && buf.toString('latin1', 1, 4) === 'PNG') return 'png';
+  if (buf.toString('latin1', 0, 3) === 'GIF') return 'gif';
+  if (buf.toString('latin1', 0, 4) === 'RIFF' && buf.toString('latin1', 8, 12) === 'WEBP') return 'webp';
+  return null;
 }
 
 async function baixarImagens(codigo: string, urls: string[]): Promise<string[]> {
@@ -36,11 +38,11 @@ async function baixarImagens(codigo: string, urls: string[]): Promise<string[]> 
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const tipo = res.headers.get('content-type');
-      if (tipo && !tipo.startsWith('image/')) throw new Error(`nao e imagem (${tipo})`);
       const buf = Buffer.from(await res.arrayBuffer());
       if (buf.length > MAX_BYTES_IMAGEM) throw new Error('imagem grande demais');
-      const nome = `${slugify(codigo) || 'produto'}-${i + 1}.${extensao(tipo, url)}`;
+      const formato = formatoImagem(buf);
+      if (!formato) throw new Error(`nao e imagem (${res.headers.get('content-type') ?? 'sem tipo'})`);
+      const nome = `${slugify(codigo) || 'produto'}-${i + 1}.${formato}`;
       fs.writeFileSync(path.join(config.mediaDir, nome), buf);
       nomes.push(nome);
     } catch (err) {
@@ -109,7 +111,16 @@ export async function sincronizarCatalogo(): Promise<void> {
       const mudou = !antigo || !antigo.detalheEm || (r.dataAlteracao && r.dataAlteracao !== antigo.dataAlteracao);
       if (r.situacao !== 'A' && !antigo) continue; // inativo que nunca entrou: ignora
       if (!mudou && antigo) {
-        if (antigo.situacao !== r.situacao) atuais.set(r.id, { ...antigo, situacao: r.situacao });
+        let atual = antigo.situacao !== r.situacao ? { ...antigo, situacao: r.situacao } : antigo;
+        // Fotos que nao baixaram numa rodada anterior: tenta de novo.
+        if (atual.situacao === 'A' && atual.imagensTiny.length && !atual.imagens.length) {
+          const baixadas = await baixarImagens(atual.codigo, atual.imagensTiny);
+          if (baixadas.length) {
+            atual = { ...atual, imagens: baixadas };
+            fotos += baixadas.length;
+          }
+        }
+        if (atual !== antigo) atuais.set(r.id, atual);
         continue;
       }
       let d: ProdutoTinyDetalhe;

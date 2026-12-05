@@ -66,3 +66,15 @@ describe('catalogo', () => {
     expect(ap.itens.every((p) => p.aplicacoes.includes('Volvo FH'))).toBe(true);
   });
 });
+
+import { formatoImagem } from './sync';
+
+describe('formatoImagem', () => {
+  it('reconhece pelos primeiros bytes, sem depender do tipo informado', () => {
+    const resto = Buffer.alloc(12);
+    expect(formatoImagem(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), resto]))).toBe('jpg');
+    expect(formatoImagem(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), resto]))).toBe('png');
+    expect(formatoImagem(Buffer.concat([Buffer.from('RIFF0000WEBP', 'latin1'), resto]))).toBe('webp');
+    expect(formatoImagem(Buffer.from('<html>erro de acesso</html>'))).toBeNull();
+  });
+});
