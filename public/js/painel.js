@@ -58,10 +58,14 @@
 
   // ---------- Visão geral ----------
   let relogio = null;
+  let versaoDaTela = null;
   async function geral() {
     const s = await api('/api/painel/status').catch((e) => (aviso('erro', esc(e.message)), null));
     if (!s) return;
     $('n-pend').textContent = s.totais.cadastrosPendentes ? `(${s.totais.cadastrosPendentes})` : '';
+    // O servidor foi atualizado com esta aba aberta: recarrega para pegar a tela nova.
+    if (versaoDaTela && s.versao !== versaoDaTela) { location.reload(); return; }
+    versaoDaTela = s.versao;
     const t = s.tiny.authenticated;
     const sy = s.sync;
     document.querySelector('[data-painel="geral"]').innerHTML = `
@@ -86,6 +90,9 @@
           <button class="btn btn-faixa btn-pequeno" data-sync="catalogo" ${!t || sy.rodando ? 'disabled' : ''}>Sincronizar tudo agora</button>
           <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-sync="estoque" ${!t || sy.rodando ? 'disabled' : ''}>Só o estoque</button>
           <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" id="raiox">Raio-x do catálogo</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input id="amostra-busca" placeholder="Código ou parte do nome do produto" style="flex:1;min-width:220px;padding:8px 10px;border:1px solid #cfd3d8;border-radius:8px">
           <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" id="amostra" ${!t ? 'disabled' : ''}>Ver amostra do Tiny</button>
         </div>
         <div id="raiox-saida" hidden></div>
@@ -109,7 +116,7 @@
       const saida = $('amostra-saida');
       saida.hidden = false;
       saida.textContent = 'Lendo um produto do Tiny…';
-      try { const r = await api('/api/painel/tiny/amostra'); saida.textContent = JSON.stringify(r.bruto, null, 2); } catch (e) { saida.textContent = `Não consegui ler: ${e.message}`; }
+      try { const r = await api(`/api/painel/tiny/amostra?busca=${encodeURIComponent($('amostra-busca').value.trim())}`); saida.textContent = JSON.stringify(r.bruto, null, 2); } catch (e) { saida.textContent = `Não consegui ler: ${e.message}`; }
     };
     document.querySelectorAll('[data-sync]').forEach((b) => (b.onclick = async () => {
       try { await api(`/api/painel/sync/${b.dataset.sync}`, { method: 'POST' }); aviso('ok', 'Sincronização iniciada.'); setTimeout(geral, 1500); } catch (e) { aviso('erro', esc(e.message)); }
@@ -118,7 +125,7 @@
     const aberto = (id) => $(id) && !$(id).hidden;
     const tique = () => {
       // Com o raio-x ou a amostra abertos, nao redesenha a tela (apagaria o que a pessoa esta lendo).
-      if (aberto('raiox-saida') || aberto('amostra-saida')) { relogio = setTimeout(tique, 5000); return; }
+      if (aberto('raiox-saida') || aberto('amostra-saida') || $('amostra-busca')?.value || document.activeElement === $('amostra-busca')) { relogio = setTimeout(tique, 5000); return; }
       if (!document.querySelector('[data-painel="geral"]').hidden) geral();
     };
     if (sy.rodando) relogio = setTimeout(tique, 5000);
