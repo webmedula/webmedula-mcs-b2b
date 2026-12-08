@@ -135,13 +135,22 @@ describe('categoria e anuncios do Mercado Livre', () => {
       const outro: ProdutoSync = { ...base, id: '10', codigo: 'SEM-ANUNCIO', ml: { itemId: 'MLB0', titulo: '', categoria: null, fotosUrl: [], variacao: null } };
       const atuais = new Map([[p.id, p], [outro.id, outro]]);
       const anuncios = new Map([['AR24V', { sku: 'AR24V', itemId: 'MLB1', titulo: 'Ar 24V', categoria: 'Acessórios para Veículos > Peças de Carros e Caminhonetes > Climatização', fotos: ['https://x/a.jpg'], variacao: null }]]);
-      const r = await aplicarAnuncios(atuais, ['9', '10'], () => undefined, async () => anuncios);
+      const fetchOrig = global.fetch;
+      global.fetch = (async () => { throw new Error('sem rede no teste'); }) as any;
+      let r;
+      try {
+        r = await aplicarAnuncios(atuais, ['9', '10'], () => undefined, async () => anuncios);
+      } finally {
+        global.fetch = fetchOrig;
+      }
       expect(r.casados).toBe(1);
       const novo = atuais.get('9')!;
       expect(novo.ml?.itemId).toBe('MLB1');
-      // o produto ja tem foto do Tiny (base.imagens), entao nada e baixado do anuncio
+      // a foto do anuncio nao baixou (sem rede): continua valendo a do cadastro do Tiny
       expect(novo.imagensMl).toBeUndefined();
       expect(fotosDoProduto(novo)).toEqual(['lt-10-1.jpg']);
+      // quando existe, a foto do anuncio vale mais que a do Tiny
+      expect(fotosDoProduto({ ...novo, imagensMl: ['ml-ar24v-1.jpg'] })).toEqual(['ml-ar24v-1.jpg']);
       expect(paraPublico(novo, undefined).linha).toBe('Peças de Carros e Caminhonetes');
       // produto que perdeu o anuncio deixa de apontar para ele
       expect(atuais.get('10')!.ml).toBeNull();

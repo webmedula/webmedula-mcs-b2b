@@ -17,7 +17,7 @@ import type { ProdutoSync } from './tipos';
 
 const MAX_IMAGENS = 6;
 /** Aumente quando mudar a leitura do detalhe: os produtos gravados por versao antiga sao lidos de novo. */
-export const DETALHE_VERSAO = 2;
+export const DETALHE_VERSAO = 3;
 const MAX_BYTES_IMAGEM = 6 * 1024 * 1024;
 
 function agoraIso(): string {
@@ -104,8 +104,8 @@ export function pedirParada(): boolean {
 }
 
 /**
- * Casa cada produto com o anuncio de mesmo SKU e traz o que falta: fotos (quando o Tiny nao tem),
- * categoria e descricao. `aoBaixar` e chamado a cada produto que ganhou fotos, para salvar o progresso.
+ * Casa cada produto com o anuncio de mesmo SKU e traz fotos, categoria e descricao. As fotos do anuncio
+ * valem mais que as do cadastro do Tiny, que muitas vezes traz so uma figura generica. `aoBaixar` e chamado a cada produto que ganhou fotos, para salvar o progresso.
  */
 export async function aplicarAnuncios(
   atuais: Map<string, ProdutoSync>,
@@ -147,8 +147,8 @@ export async function aplicarAnuncios(
         logger.warn(`[SYNC] Descricao do anuncio ${a.itemId} falhou: ${(err as Error).message}`);
       }
     }
-    // Fotos do anuncio so quando o cadastro do Tiny nao tem nenhuma.
-    const precisaFoto = !novo.imagens.length && a.fotos.length > 0;
+    // Fotos do anuncio sempre que ele tiver: sao as que o cliente ja ve no Mercado Livre.
+    const precisaFoto = a.fotos.length > 0;
     const fotosMudaram = !iguais(p.ml?.fotosUrl ?? [], a.fotos);
     let baixou = 0;
     if (precisaFoto && (fotosMudaram || !(novo.imagensMl ?? []).length)) {
@@ -269,6 +269,10 @@ export async function sincronizarCatalogo(): Promise<void> {
       if (d.imagens.length && (!antigo || !iguais(antigo.imagensTiny, d.imagens) || !antigo.imagens.length)) {
         novo.imagens = await baixarImagens(novo.codigo, d.imagens);
         fotos += novo.imagens.length;
+      } else if (!d.imagens.length && novo.imagens.length) {
+        // O cadastro ficou sem foto (ou so tinha a figura generica): tira a que estava guardada.
+        for (const nome of novo.imagens) fs.rmSync(path.join(config.mediaDir, nome), { force: true });
+        novo.imagens = [];
       }
       atuais.set(r.id, novo);
       if (detalhes % 25 === 0) {
