@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v15 (2026-12-08)',
+  appVersion: 'v17 (2026-12-08)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -80,7 +80,7 @@ export const config = {
   whatsapp: (process.env.WHATSAPP || '556293386776').replace(/\D/g, ''),
   /** Telefone de suporte e vendas, como aparece escrito no site. */
   telefone: process.env.TELEFONE || '(62) 9338-6776',
-  emailComercial: process.env.EMAIL_COMERCIAL || 'contato@webmedula.com.br',
+  emailComercial: process.env.EMAIL_COMERCIAL || 'contato@mcs.ind.br',
   empresaNome: process.env.EMPRESA_NOME || 'MCS',
   empresaCnpj: process.env.EMPRESA_CNPJ || '39.501.387/0001-03',
   empresaEndereco: process.env.EMPRESA_ENDERECO || '',

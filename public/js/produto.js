@@ -1,5 +1,5 @@
 (async function () {
-  const { esc, api, cartao, linkZap } = window.MCS;
+  const { esc, api, cartao, linkZap, ic } = window.MCS;
   await window.MCS.iniciar('catalogo');
   const codigo = decodeURIComponent(location.pathname.split('/').pop() || '');
   const alvo = document.getElementById('produto');
@@ -36,18 +36,21 @@
           ${p.multiploVenda > 1 ? `<span class="muted">Caixa com ${p.multiploVenda} un.</span>` : ''}
         </div>
         ${d.desatualizado ? '<div class="aviso-velho">A disponibilidade será confirmada no pedido.</div>' : ''}
-        <div class="linha">
-          <span>Vendemos para pessoa física e para empresa. Consulte o preço pelo WhatsApp ou faça o seu cadastro. Empresas têm tabela de atacado.</span>
+        <p class="caixa-preco-texto">Consulte o preço e feche o pedido direto com o nosso atendimento.</p>
+        <div class="caixa-preco-acoes">
+          ${zap ? `<a class="btn btn-faixa btn-grande" href="${zap}" target="_blank" rel="noopener">${ic('whatsapp-logo')}Comprar pelo WhatsApp</a>` : ''}
+          <a class="btn ${zap ? 'btn-linha' : 'btn-faixa'} btn-grande" href="/cadastro">Criar cadastro</a>
         </div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          ${zap ? `<a class="btn btn-faixa" href="${zap}" target="_blank" rel="noopener">Comprar pelo WhatsApp</a>` : ''}
-          <a class="btn ${zap ? 'btn-escuro' : 'btn-faixa'}" href="/cadastro">Criar cadastro</a>
-        </div>
+        <ul class="caixa-preco-lista">
+          <li>${ic('user')}Vendemos para pessoa física</li>
+          <li>${ic('buildings')}Tabela de atacado para CNPJ</li>
+          <li>${ic('shield-check')}Pedido conferido antes do pagamento</li>
+        </ul>
       </div>
       ${p.aplicacoes.length ? `<h2 style="font-size:1.1rem;margin:22px 0 10px">Aplicações</h2>
         <div class="chips">${p.aplicacoes.map((a) => `<a class="chip" href="/catalogo?aplicacao=${encodeURIComponent(a.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))}">${esc(a)}</a>`).join('')}</div>` : ''}
       <h2 style="font-size:1.1rem;margin:22px 0 10px">Ficha técnica</h2>
-      <table class="ficha"><tbody>${p.ficha.map((f) => `<tr><th scope="row">${esc(f.rotulo)}</th><td>${esc(f.valor)}</td></tr>`).join('')}</tbody></table>
+      <dl class="ficha">${p.ficha.map((f) => `<div><dt>${esc(f.rotulo)}</dt><dd>${esc(f.valor)}</dd></div>`).join('')}</dl>
       ${p.descricao ? `<h2 style="font-size:1.1rem;margin:22px 0 10px">Descrição</h2><div class="descricao-longa">${esc(p.descricao)}</div>` : ''}
     </div>`;
 
