@@ -31,5 +31,6 @@ describe('extrairImagens', () => {
     ]);
     expect(extrairImagens({ anexos: [{ anexo: { url: 'https://a/4.jpg' } }], descricao: 'https://nao-e-foto' })).toEqual(['https://a/4.jpg']);
     expect(extrairImagens({ anexos: [] })).toEqual([]);
+    expect(extrairImagens({ anexos: [{ url: 'https://loja/wp-content/uploads/woocommerce-placeholder.png' }, { url: 'https://a/5.jpg' }] })).toEqual(['https://a/5.jpg']);
   });
 });

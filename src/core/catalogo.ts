@@ -29,9 +29,9 @@ export function linhaDaCategoria(categoria: string | null | undefined): string {
   return abrir.includes(semAcento(partes[0])) ? partes[1] : partes[0];
 }
 
-/** Arquivos de foto do produto: os do Tiny e, na falta deles, os do anuncio. */
+/** Arquivos de foto do produto: os do anuncio e, na falta deles, os do cadastro do Tiny. */
 export function fotosDoProduto(p: ProdutoSync): string[] {
-  return p.imagens.length ? p.imagens : p.imagensMl ?? [];
+  return p.imagensMl?.length ? p.imagensMl : p.imagens;
 }
 
 /** Categoria do produto: a do Tiny e, na falta dela, a do anuncio. */

@@ -73,10 +73,15 @@ export function normalizarResumo(bruto: any): ProdutoTinyResumo {
  * Pega URLs de imagem do detalhe, sem repetir. Procura em qualquer campo cujo nome fale de
  * anexo, imagem ou foto (em qualquer nivel), porque o Tiny varia o nome e o formato desses campos.
  */
+/** Figura generica de "sem foto" (a do WooCommerce, por exemplo) nao conta como foto do produto. */
+export function fotoGenerica(url: string): boolean {
+  return /placeholder|sem[-_ ]?(foto|imagem)|no[-_ ]?(image|photo|img)|default[-_ ]?(image|img|product)|image[-_ ]?not[-_ ]?found/i.test(url);
+}
+
 export function extrairImagens(p: any): string[] {
   const urls: string[] = [];
   const guardar = (u: unknown) => {
-    if (typeof u === 'string' && /^https?:\/\//.test(u.trim()) && !urls.includes(u.trim())) urls.push(u.trim());
+    if (typeof u === 'string' && /^https?:\/\//.test(u.trim()) && !fotoGenerica(u) && !urls.includes(u.trim())) urls.push(u.trim());
   };
   const colher = (v: any, fundo: number) => {
     if (v == null || fundo > 4) return;
