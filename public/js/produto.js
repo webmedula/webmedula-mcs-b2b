@@ -37,11 +37,11 @@
         </div>
         ${d.desatualizado ? '<div class="aviso-velho">A disponibilidade será confirmada no pedido.</div>' : ''}
         <div class="linha">
-          <span>Preço de atacado liberado para CNPJ aprovado.</span>
+          <span>Vendemos para pessoa física e para empresa. Consulte o preço pelo WhatsApp ou faça o seu cadastro. Empresas têm tabela de atacado.</span>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <a class="btn btn-faixa" href="/cadastro">Cadastrar CNPJ</a>
-          ${zap ? `<a class="btn btn-escuro" href="${zap}" target="_blank" rel="noopener">Pedir cotação no WhatsApp</a>` : ''}
+          ${zap ? `<a class="btn btn-faixa" href="${zap}" target="_blank" rel="noopener">Comprar pelo WhatsApp</a>` : ''}
+          <a class="btn ${zap ? 'btn-escuro' : 'btn-faixa'}" href="/cadastro">Criar cadastro</a>
         </div>
       </div>
       ${p.aplicacoes.length ? `<h2 style="font-size:1.1rem;margin:22px 0 10px">Aplicações</h2>

@@ -432,3 +432,14 @@ dialog::backdrop { background: rgba(20, 27, 36, .6); }
 
 /* Descricao longa do produto (texto do anuncio) */
 .descricao-longa { white-space: pre-line; color: var(--tinta-2); line-height: 1.6; overflow-wrap: anywhere; }
+
+/* Cadastro: escolha entre pessoa fisica e empresa */
+.tipo-pessoa { border: 0; padding: 0; margin: 0 0 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tipo-pessoa legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+.tipo-pessoa label { display: flex; gap: 10px; align-items: flex-start; border: 1.5px solid var(--borda); border-radius: var(--raio-p); padding: 12px 14px; cursor: pointer; margin: 0; }
+.tipo-pessoa label:has(input:checked) { border-color: var(--faixa); background: color-mix(in srgb, var(--faixa) 7%, transparent); }
+.tipo-pessoa input { margin-top: 4px; accent-color: var(--faixa); }
+.tipo-pessoa span { font-weight: 600; }
+.tipo-pessoa small { display: block; font-weight: 400; opacity: .75; }
+@media (max-width: 520px) { .tipo-pessoa { grid-template-columns: 1fr; } }
+[hidden] { display: none !important; }

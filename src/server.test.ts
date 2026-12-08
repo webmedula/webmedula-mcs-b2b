@@ -72,8 +72,23 @@ describe('rotas', () => {
         payload: { cnpj: '39501387000103', contatoNome: 'Ana', email: 'ana@x.com', telefone: '11 99999-0000', tipoCliente: 'Distribuidor', aceite: true },
       });
       expect(rep.statusCode).toBe(409);
+      // Pessoa fisica: CPF valido entra sem consulta na Receita; CPF invalido e recusado.
+      const chamadas = (global.fetch as any).mock.calls.length;
+      const ruim = await app.inject({
+        method: 'POST', url: '/api/cadastro',
+        payload: { documento: '111.444.777-00', contatoNome: 'Bia Souza', email: 'bia@x.com', telefone: '62 99999-0000', aceite: true },
+      });
+      expect(ruim.statusCode).toBe(400);
+      const pf = await app.inject({
+        method: 'POST', url: '/api/cadastro',
+        payload: { documento: '111.444.777-35', contatoNome: 'Bia Souza', email: 'bia@x.com', telefone: '62 99999-0000', aceite: true },
+      });
+      expect(pf.statusCode).toBe(200);
+      expect(pf.json().razaoSocial).toBe('Bia Souza');
+      expect((global.fetch as any).mock.calls.length).toBe(chamadas);
       const lista = (await app.inject({ url: '/api/painel/cadastros', headers: { 'x-admin-key': 'segredo' } })).json();
-      expect(lista.itens[0]).toMatchObject({ situacao: 'pendente', cnpj: '39.501.387/0001-03' });
+      expect(lista.itens[0]).toMatchObject({ situacao: 'pendente', tipoPessoa: 'PF', cnpj: '111.444.777-35', tipoCliente: 'Pessoa física' });
+      expect(lista.itens[1]).toMatchObject({ situacao: 'pendente', tipoPessoa: 'PJ', cnpj: '39.501.387/0001-03' });
     } finally {
       global.fetch = fetchOrig;
     }

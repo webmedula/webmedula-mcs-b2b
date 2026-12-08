@@ -17,6 +17,22 @@ export function cnpjValido(entrada: string): boolean {
   return c.endsWith(`${d1}${d2}`);
 }
 
+export function cpfValido(entrada: string): boolean {
+  const c = soDigitos(entrada);
+  if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  const calc = (n: number) => {
+    const soma = c.slice(0, n).split('').reduce((a, d, i) => a + Number(d) * (n + 1 - i), 0);
+    const r = (soma * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return calc(9) === Number(c[9]) && calc(10) === Number(c[10]);
+}
+
+export function formatarCpf(entrada: string): string {
+  const c = soDigitos(entrada).padStart(11, '0');
+  return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
+}
+
 export function formatarCnpj(entrada: string): string {
   const c = soDigitos(entrada).padStart(14, '0');
   return `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}`;
