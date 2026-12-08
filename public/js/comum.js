@@ -13,6 +13,9 @@
   // Logo oficial da MCS, o mesmo dos sistemas internos (500x125).
   const logo = (nome) => `<img class="marca-logo" src="/img/logo-mcs.png" width="152" height="38" alt="${esc(nome || 'MCS')}">`;
 
+  // Icone do conjunto Phosphor, lido da cartela /img/icones.svg.
+  const ic = (nome, classe = '') => `<svg class="ic${classe ? ` ${classe}` : ''}" aria-hidden="true"><use href="/img/icones.svg#${nome}"/></svg>`;
+
   const zapSvg = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.4-.2Z"/></svg>`;
 
   let site = null;
@@ -40,8 +43,8 @@
       <div class="faixa-topo"><div class="wrap">
         <span>Vendemos para você e para a sua empresa</span>
         <span class="faixa-links">
-          ${zap ? `<a href="${zap}" target="_blank" rel="noopener">${site?.telefone ? `WhatsApp ${esc(site.telefone)}` : 'WhatsApp'}</a>` : site?.telefone ? `<span>${esc(site.telefone)}</span>` : ''}
-          ${site?.email ? `<a href="mailto:${esc(site.email)}">${esc(site.email)}</a>` : ''}
+          ${zap ? `<a href="${zap}" target="_blank" rel="noopener">${ic('whatsapp-logo')}${site?.telefone ? esc(site.telefone) : 'WhatsApp'}</a>` : site?.telefone ? `<span>${esc(site.telefone)}</span>` : ''}
+          ${site?.email ? `<a class="so-largo" href="mailto:${esc(site.email)}">${ic('envelope-simple')}${esc(site.email)}</a>` : ''}
           <a href="/como-comprar">Como comprar</a>
         </span>
       </div></div>
@@ -54,7 +57,7 @@
             <button type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
           </form>
           <div class="topo-acoes">
-            <a class="btn btn-faixa" href="/cadastro">Criar cadastro</a>
+            <a class="btn btn-faixa" href="/cadastro">${ic('user')}<span>Criar cadastro</span></a>
           </div>
         </div>
         <nav class="menu" aria-label="Principal"><div class="wrap menu-linha">
@@ -87,6 +90,13 @@
     el.outerHTML = `
       <footer class="rodape">
         <div class="wrap">
+          <div class="rodape-contato">
+            <div><h2>Precisa de ajuda para escolher?</h2><p>Fale com o nosso time de suporte e vendas, de segunda a sexta em horário comercial.</p></div>
+            <div class="rodape-contato-links">
+              ${zap ? `<a href="${zap}" target="_blank" rel="noopener">${ic('whatsapp-logo')}<span><small>WhatsApp</small>${esc(site?.telefone || 'Chamar agora')}</span></a>` : ''}
+              ${site?.email ? `<a href="mailto:${esc(site.email)}">${ic('envelope-simple')}<span><small>E-mail</small>${esc(site.email)}</span></a>` : ''}
+            </div>
+          </div>
           <div class="rodape-grade">
             <div>
               <a class="marca" href="/">${logo(site?.empresa)}</a>
@@ -124,12 +134,12 @@
         ${p.lancamento ? '<span class="selo">Novo</span>' : ''}
         <div class="produto-foto">${foto}</div>
         <div class="produto-corpo">
-          <span class="produto-nome">${esc(p.nome)}</span>
           <span class="produto-linha">${esc(p.linha)}</span>
+          <span class="produto-nome">${esc(p.nome)}</span>
           <span class="produto-codigo">Cód. ${esc(p.codigo)}</span>
           <div class="produto-rodape">
             <span class="disp disp-${d.faixa}">${esc(d.rotulo)}${d.quantidade != null ? ` (${d.quantidade})` : ''}</span>
-            <span class="preco-fechado">Consulte o preço</span>
+            <span class="preco-fechado">Ver produto${ic('arrow-right')}</span>
           </div>
         </div>
       </a>`;
@@ -149,8 +159,16 @@
     await carregarSite();
     montarTopo(atual);
     montarRodape();
+    // Sombra no cabecalho fixo depois que a pagina rola (sem ouvir o evento de rolagem).
+    const topo = document.querySelector('.topo');
+    if (topo && 'IntersectionObserver' in window) {
+      const marco = document.createElement('div');
+      marco.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:120px;pointer-events:none';
+      document.body.prepend(marco);
+      new IntersectionObserver(([e]) => topo.classList.toggle('rolou', !e.isIntersecting)).observe(marco);
+    }
     return site;
   }
 
-  window.MCS = { esc, api, iniciar, cartao, linkZap, revelar, get site() { return site; } };
+  window.MCS = { esc, api, iniciar, cartao, linkZap, revelar, ic, get site() { return site; } };
 })();

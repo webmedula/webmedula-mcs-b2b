@@ -1,8 +1,15 @@
 (async function () {
-  const { esc, api, cartao } = window.MCS;
+  const { esc, api, cartao, ic } = window.MCS;
   await window.MCS.iniciar('inicio');
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = (id) => document.getElementById(id);
+  // Faixa de garantias logo abaixo do banner.
+  el('garantias').innerHTML = [
+    ['factory', 'Direto da fábrica', 'Sem intermediário no caminho'],
+    ['users-three', 'Para você e para empresas', 'Varejo e tabela de atacado'],
+    ['package', 'Estoque atualizado', 'Lido do nosso sistema todo dia'],
+    ['chat-circle-dots', 'Atendimento de verdade', 'Suporte e vendas pelo WhatsApp'],
+  ].map(([i, t, s]) => `<li>${ic(i)}<span><strong>${t}</strong>${s}</span></li>`).join('');
   window.MCS.revelar();
 
   let dados;
@@ -37,7 +44,7 @@
             <span class="banner-sobre">${esc(p.linha)}</span>
             <${i === 0 ? 'h1' : T}>${esc(p.nome)}</${i === 0 ? 'h1' : T}>
             ${p.resumo ? `<p>${esc(p.resumo)}</p>` : ''}
-            <a class="btn btn-faixa btn-pilula" href="/produto/${encodeURIComponent(p.codigo)}">Ver produto</a>
+            <a class="btn btn-faixa" href="/produto/${encodeURIComponent(p.codigo)}">Ver produto <span class="seta-btn" aria-hidden="true">→</span></a>
           </div>
           <div class="banner-foto"><img src="${esc(p.imagens[0])}" alt=""${i === 0 ? ' fetchpriority="high"' : ' loading="lazy"'}></div>
         </div>`,
@@ -102,6 +109,9 @@
       alvo.removeAttribute('aria-busy');
     }
     const itens = (listas[aba] || []).slice(0, 8);
+    alvo.classList.remove('entra');
+    void alvo.offsetWidth;
+    alvo.classList.add('entra');
     alvo.innerHTML = itens.length ? itens.map(cartao).join('') : '<p class="vazio" style="grid-column:1/-1">Nada por aqui ainda.</p>';
   }
   abas.forEach((b) => b.addEventListener('click', () => mostrar(b.dataset.aba)));
@@ -109,7 +119,11 @@
 
   // Fotos da faixa escura: dois produtos de departamentos diferentes dos banners
   const promo = umPorLinha.slice(-2);
-  el('promo-fotos').innerHTML = promo.map((p) => `<img src="${esc(p.imagens[0])}" alt="" loading="lazy">`).join('');
+  ['foto-voce', 'foto-empresa'].forEach((id, i) => {
+    const p = promo[i];
+    if (p) el(id).innerHTML = `<img src="${esc(p.imagens[0])}" alt="" loading="lazy">`;
+    else el(id).hidden = true;
+  });
 
   window.MCS.revelar();
 

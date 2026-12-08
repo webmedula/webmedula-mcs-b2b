@@ -23,6 +23,12 @@
       </div>
     </section>
 
+    <section class="secao-curta">
+      <div class="wrap">
+        <ul class="garantias" id="garantias"></ul>
+      </div>
+    </section>
+
     <section class="secao secao-curta">
       <div class="wrap">
         <div class="tiles" id="tiles"></div>
@@ -47,26 +53,34 @@
 
     <section class="secao secao-curta">
       <div class="wrap">
-        <div class="promo" data-revela>
-          <div class="promo-texto">
-            <h2>Compre direto da fábrica, para você ou para a sua empresa</h2>
-            <p>Faça o cadastro com CPF ou CNPJ. Empresas recebem a tabela de atacado depois da aprovação.</p>
-            <a class="btn btn-faixa" href="/cadastro">Criar cadastro <span class="seta-btn" aria-hidden="true">→</span></a>
-          </div>
-          <div class="promo-fotos" id="promo-fotos"></div>
+        <div class="publicos">
+          <article class="publico publico-voce" data-revela>
+            <div class="publico-texto">
+              <h2>Para você</h2>
+              <p>Compre direto da fábrica, na quantidade que precisar. Tire as dúvidas e feche o pedido pelo WhatsApp.</p>
+              <a class="btn btn-escuro" href="/cadastro">Cadastro com CPF <span class="seta-btn" aria-hidden="true">→</span></a>
+            </div>
+            <div class="publico-foto" id="foto-voce"></div>
+          </article>
+          <article class="publico publico-empresa" data-revela style="--i:1">
+            <div class="publico-texto">
+              <h2>Para a sua empresa</h2>
+              <p>Lojas, revendas e distribuidores recebem a tabela de atacado depois que o CNPJ é aprovado.</p>
+              <a class="btn btn-faixa" href="/cadastro?tipo=empresa">Cadastro com CNPJ <span class="seta-btn" aria-hidden="true">→</span></a>
+            </div>
+            <div class="publico-foto" id="foto-empresa"></div>
+          </article>
         </div>
       </div>
     </section>
 
     <section class="secao secao-cinza">
-      <div class="wrap">
-        <h2 class="titulo-centro" data-revela>Por que comprar da MCS</h2>
-        <ul class="vantagens">
-          <li data-revela style="--i:0"><h3>Direto da fábrica</h3><p>Sem atravessador entre a nossa produção e o seu estoque.</p></li>
-          <li data-revela style="--i:1"><h3>Estoque em tempo real</h3><p>O portal lê o estoque do nosso sistema várias vezes ao dia.</p></li>
-          <li data-revela style="--i:2"><h3>Pedido conferido</h3><p>O comercial confere itens, frete e prazo antes de você pagar.</p></li>
-          <li data-revela style="--i:3"><h3>Catálogo em expansão</h3><p>Novas categorias e produtos entram no portal toda semana.</p></li>
-        </ul>
+      <div class="wrap numeros-grade">
+        <div data-revela>
+          <h2>Um catálogo que cresce toda semana</h2>
+          <p class="muted">O site lê o estoque do nosso sistema várias vezes ao dia. O que você vê aqui é o que temos para entregar.</p>
+          <a class="link-mais" href="/catalogo">Ver o catálogo completo</a>
+        </div>
         <div class="numeros" id="numeros">
           <div class="numero"><strong id="n-produtos">0</strong><span>produtos no catálogo</span></div>
           <div class="numero"><strong id="n-linhas">0</strong><span>departamentos</span></div>
@@ -77,7 +91,7 @@
 
     <section class="secao">
       <div class="wrap">
-        <h2 class="titulo-centro" data-revela>Como comprar</h2>
+        <h2 class="titulo-secao" data-revela>Como comprar</h2>
         <ol class="passos">
           <li data-revela style="--i:0"><h3>Escolha os produtos</h3><p>O catálogo é aberto. Busque pelo nome, pelo código ou pelo departamento.</p></li>
           <li data-revela style="--i:1"><h3>Fale com a gente</h3><p>Peça pelo WhatsApp ou faça o cadastro com CPF ou CNPJ. Empresas têm tabela de atacado.</p></li>
