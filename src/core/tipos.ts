@@ -111,6 +111,9 @@ export interface Cadastro {
   id: string;
   criadoEm: string;
   situacao: 'pendente' | 'aprovado' | 'recusado';
+  /** PF = pessoa fisica (CPF), PJ = empresa (CNPJ). Cadastros antigos, sem o campo, sao PJ. */
+  tipoPessoa?: 'PF' | 'PJ';
+  /** Documento formatado: CNPJ da empresa ou CPF da pessoa. */
   cnpj: string;
   razaoSocial: string;
   nomeFantasia: string | null;

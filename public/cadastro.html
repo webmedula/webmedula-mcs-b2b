@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cadastrar CNPJ · MCS</title>
+  <title>Criar cadastro · MCS</title>
   <link rel="preload" href="/fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" href="/favicon.png" type="image/png">
   <meta name="theme-color" content="#161b22">
@@ -15,38 +15,43 @@
     <div class="pagina-topo">
       <div class="wrap">
         <div class="trilha"><a href="/">Início</a> / Cadastro</div>
-        <h1 style="font-size:clamp(1.6rem,3vw,2.4rem)">Cadastre a sua empresa</h1>
-        <p>Venda só para CNPJ. Buscamos os dados na Receita Federal e o comercial aprova em horário comercial.</p>
+        <h1 style="font-size:clamp(1.6rem,3vw,2.4rem)">Crie o seu cadastro</h1>
+        <p>Vendemos para pessoas físicas e para empresas. Escolha abaixo como você vai comprar.</p>
       </div>
     </div>
     <div class="wrap" style="display:grid;grid-template-columns:minmax(0,640px) 1fr;gap:40px;padding:32px 20px 64px;align-items:start" id="cadastro-grade">
       <form class="form-caixa" id="form" novalidate>
         <div id="msg"></div>
+        <fieldset class="tipo-pessoa">
+          <legend>Como você vai comprar?</legend>
+          <label><input type="radio" name="tipoPessoa" value="PF" checked> <span>Para mim<small>Pessoa física, com CPF</small></span></label>
+          <label><input type="radio" name="tipoPessoa" value="PJ"> <span>Para a minha empresa<small>Com CNPJ e tabela de atacado</small></span></label>
+        </fieldset>
         <div class="campo">
-          <label for="cnpj">CNPJ da empresa</label>
+          <label for="documento" id="rotulo-doc">CPF</label>
           <div style="display:flex;gap:8px">
-            <input id="cnpj" name="cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off" required>
-            <button type="button" class="btn btn-escuro" id="consultar">Consultar</button>
+            <input id="documento" name="documento" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off" required>
+            <button type="button" class="btn btn-escuro" id="consultar" hidden>Consultar</button>
           </div>
         </div>
         <div id="receita"></div>
         <div class="duas">
           <div class="campo"><label for="contatoNome">Seu nome</label><input id="contatoNome" name="contatoNome" autocomplete="name" required></div>
-          <div class="campo"><label for="tipoCliente">Tipo de empresa</label><select id="tipoCliente" name="tipoCliente"></select></div>
+          <div class="campo" id="campo-tipo" hidden><label for="tipoCliente">Tipo de empresa</label><select id="tipoCliente" name="tipoCliente"></select></div>
           <div class="campo"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" required></div>
           <div class="campo"><label for="telefone">Telefone ou WhatsApp</label><input id="telefone" name="telefone" type="tel" autocomplete="tel" placeholder="(00) 00000-0000" required></div>
         </div>
-        <div class="campo"><label for="mensagem">Quer dizer algo ao comercial? <span class="muted">(opcional)</span></label><textarea id="mensagem" name="mensagem" rows="3" placeholder="Linhas que mais vende, região que atende…"></textarea></div>
+        <div class="campo"><label for="mensagem">Quer dizer algo para a gente? <span class="muted">(opcional)</span></label><textarea id="mensagem" name="mensagem" rows="3" placeholder="O que você procura, quantidade, cidade de entrega…"></textarea></div>
         <input class="isca" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:18px"><input type="checkbox" id="aceite" style="margin-top:5px"> <span>Autorizo a MCS a usar estes dados para analisar o cadastro e entrar em contato comercial.</span></label>
+        <label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:18px"><input type="checkbox" id="aceite" style="margin-top:5px"> <span>Autorizo a MCS a usar estes dados para atender o meu cadastro e entrar em contato.</span></label>
         <button class="btn btn-faixa" type="submit" id="enviar">Enviar cadastro</button>
       </form>
       <div>
         <h2 style="font-size:1.3rem;margin-bottom:12px">Depois de enviar</h2>
         <ol class="passos passos-coluna">
-          <li><h3>Análise</h3><p>Conferimos o CNPJ e o ramo da empresa.</p></li>
-          <li><h3>Aprovação</h3><p>Avisamos pelo e-mail ou WhatsApp informado e liberamos a tabela de preço.</p></li>
-          <li><h3>Pedido</h3><p>Você compra pelo portal ou direto com o comercial.</p></li>
+          <li><h3>Conferência</h3><p>Conferimos os seus dados. Para empresas, também o CNPJ e o ramo.</p></li>
+          <li><h3>Retorno</h3><p>Falamos com você pelo e-mail ou WhatsApp informado. Empresas recebem a tabela de atacado.</p></li>
+          <li><h3>Pedido</h3><p>Você fecha a compra direto com o nosso atendimento.</p></li>
         </ol>
       </div>
     </div>

@@ -138,6 +138,7 @@ export async function buildServer() {
     cnpj: config.empresaCnpj,
     endereco: config.empresaEndereco,
     whatsapp: config.whatsapp,
+    telefone: config.telefone,
     email: config.emailComercial,
     estoqueExibicao: config.estoqueExibicao,
     versao: config.appVersion,
@@ -192,7 +193,7 @@ export async function buildServer() {
     if (b.aceite !== true) return reply.code(400).send({ erro: 'É preciso aceitar os termos para enviar o cadastro.' });
     try {
       const c = await criarCadastro({
-        cnpj: String(b.cnpj ?? ''),
+        cnpj: String(b.documento ?? b.cnpj ?? ''),
         contatoNome: String(b.contatoNome ?? ''),
         email: String(b.email ?? ''),
         telefone: String(b.telefone ?? ''),

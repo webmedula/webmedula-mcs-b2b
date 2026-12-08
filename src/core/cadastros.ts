@@ -1,11 +1,13 @@
 import crypto from 'node:crypto';
 import { config } from '../config';
 import { logger } from '../logger';
-import { cnpjValido, consultarReceita, formatarCnpj } from './cnpj';
+import { cnpjValido, consultarReceita, cpfValido, formatarCnpj, formatarCpf, soDigitos } from './cnpj';
 import { listarCadastros, salvarCadastros } from './store';
 import type { Cadastro } from './tipos';
 
 export const TIPOS_CLIENTE = ['Loja / revenda', 'Distribuidor / atacadista', 'Autopeças / oficina', 'Pet shop / agropecuária', 'Transportadora / frotista', 'Indústria', 'Outro'];
+
+export const TIPO_PESSOA_FISICA = 'Pessoa física';
 
 export class ErroCadastro extends Error {
   status: number;
@@ -29,12 +31,16 @@ export interface EntradaCadastro {
 }
 
 export async function criarCadastro(e: EntradaCadastro, consultar = consultarReceita): Promise<Cadastro> {
-  if (!cnpjValido(e.cnpj)) throw new ErroCadastro('CNPJ inválido. Confira os números.');
-  const cnpj = formatarCnpj(e.cnpj);
+  // Pessoa fisica entra com CPF (11 digitos); empresa, com CNPJ (14).
+  const pf = soDigitos(e.cnpj).length === 11;
+  if (pf && !cpfValido(e.cnpj)) throw new ErroCadastro('CPF inválido. Confira os números.');
+  if (!pf && !cnpjValido(e.cnpj)) throw new ErroCadastro('CPF ou CNPJ inválido. Confira os números.');
+  const cnpj = pf ? formatarCpf(e.cnpj) : formatarCnpj(e.cnpj);
+  const doc = pf ? 'CPF' : 'CNPJ';
   const contatoNome = limpa(e.contatoNome, 120);
   const email = limpa(e.email, 160).toLowerCase();
   const telefone = limpa(e.telefone, 40);
-  const tipoCliente = TIPOS_CLIENTE.includes(e.tipoCliente) ? e.tipoCliente : 'Outro';
+  const tipoCliente = pf ? TIPO_PESSOA_FISICA : TIPOS_CLIENTE.includes(e.tipoCliente) ? e.tipoCliente : 'Outro';
   if (contatoNome.length < 2) throw new ErroCadastro('Informe o nome de quem vai comprar.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErroCadastro('E-mail inválido.');
   if (telefone.replace(/\D/g, '').length < 10) throw new ErroCadastro('Informe um telefone ou WhatsApp com DDD.');
@@ -44,15 +50,15 @@ export async function criarCadastro(e: EntradaCadastro, consultar = consultarRec
   if (repetido) {
     throw new ErroCadastro(
       repetido.situacao === 'aprovado'
-        ? 'Este CNPJ já tem cadastro aprovado. Fale com o comercial para receber seu acesso.'
-        : 'Já recebemos um cadastro deste CNPJ. Ele está em análise.',
+        ? `Este ${doc} já tem cadastro aprovado. Fale com o nosso atendimento.`
+        : `Já recebemos um cadastro deste ${doc}. Ele está em análise.`,
       409,
     );
   }
 
   let receita: Awaited<ReturnType<typeof consultar>> | undefined;
   try {
-    receita = await consultar(cnpj);
+    if (!pf) receita = await consultar(cnpj);
   } catch (err) {
     logger.warn('[CADASTRO] Receita indisponivel, segue sem os dados:', (err as Error).message);
   }
@@ -63,8 +69,9 @@ export async function criarCadastro(e: EntradaCadastro, consultar = consultarRec
     id: crypto.randomUUID(),
     criadoEm: new Date().toISOString(),
     situacao: 'pendente',
+    tipoPessoa: pf ? 'PF' : 'PJ',
     cnpj,
-    razaoSocial: receita?.razaoSocial || limpa((e as any).razaoSocial, 160) || '(não consultado)',
+    razaoSocial: pf ? contatoNome : receita?.razaoSocial || limpa((e as any).razaoSocial, 160) || '(não consultado)',
     nomeFantasia: receita?.nomeFantasia ?? null,
     situacaoReceita: receita?.situacao ?? null,
     cnae: receita?.cnae ?? null,
@@ -96,7 +103,7 @@ export function decidirCadastro(id: string, situacao: 'aprovado' | 'recusado' | 
 async function avisarTelegram(c: Cadastro): Promise<void> {
   if (!config.telegramBotToken || !config.telegramChatId) return;
   const texto =
-    `Novo cadastro no portal B2B\n${c.razaoSocial}\nCNPJ ${c.cnpj} · ${c.cidade ?? ''}/${c.uf ?? ''}\n` +
+    `Novo cadastro no site\n${c.razaoSocial}\n${c.tipoPessoa === 'PF' ? 'CPF' : 'CNPJ'} ${c.cnpj}${c.cidade ? ` · ${c.cidade}/${c.uf ?? ''}` : ''}\n` +
     `${c.tipoCliente}\nContato: ${c.contatoNome} · ${c.telefone}\n${config.publicUrl}/painel#cadastros`;
   await fetch(`https://api.telegram.org/bot${config.telegramBotToken}/sendMessage`, {
     method: 'POST',

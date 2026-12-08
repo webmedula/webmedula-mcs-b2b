@@ -23,7 +23,7 @@
 
   function linkZap(texto) {
     if (!site?.whatsapp) return null;
-    return `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(texto || 'Olá! Vim pelo portal de atacado da MCS.')}`;
+    return `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(texto || 'Olá! Vim pelo site da MCS.')}`;
   }
 
   function montarTopo(atual) {
@@ -38,9 +38,9 @@
     el.outerHTML = `
       ${site?.demo ? '<div class="aviso-demo">Modo demonstração: os produtos abaixo são exemplos, não o catálogo real.</div>' : ''}
       <div class="faixa-topo"><div class="wrap">
-        <span>Venda no atacado, exclusiva para empresas com CNPJ</span>
+        <span>Vendemos para você e para a sua empresa</span>
         <span class="faixa-links">
-          ${zap ? `<a href="${zap}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+          ${zap ? `<a href="${zap}" target="_blank" rel="noopener">${site?.telefone ? `WhatsApp ${esc(site.telefone)}` : 'WhatsApp'}</a>` : site?.telefone ? `<span>${esc(site.telefone)}</span>` : ''}
           ${site?.email ? `<a href="mailto:${esc(site.email)}">${esc(site.email)}</a>` : ''}
           <a href="/como-comprar">Como comprar</a>
         </span>
@@ -54,7 +54,7 @@
             <button type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
           </form>
           <div class="topo-acoes">
-            <a class="btn btn-faixa" href="/cadastro">Cadastrar CNPJ</a>
+            <a class="btn btn-faixa" href="/cadastro">Criar cadastro</a>
           </div>
         </div>
         <nav class="menu" aria-label="Principal"><div class="wrap menu-linha">
@@ -90,23 +90,24 @@
           <div class="rodape-grade">
             <div>
               <a class="marca" href="/">${logo(site?.empresa)}</a>
-              <p style="margin-top:14px">Venda no atacado para empresas com CNPJ: lojas, revendas e distribuidores.</p>
+              <p style="margin-top:14px">Vendemos para pessoas físicas e para empresas: do consumidor final a lojas, revendas e distribuidores.</p>
             </div>
             <div><h3>Catálogo</h3><ul>
               <li><a href="/catalogo">Todos os produtos</a></li>
               <li><a href="/catalogo?ordenar=novidades">Lançamentos</a></li>
               <li><a href="/catalogo?estoque=1">Com estoque</a></li></ul></div>
-            <div><h3>Sua empresa</h3><ul>
-              <li><a href="/cadastro">Cadastrar CNPJ</a></li>
+            <div><h3>Sua conta</h3><ul>
+              <li><a href="/cadastro">Criar cadastro</a></li>
               <li><a href="/como-comprar">Como comprar</a></li></ul></div>
             <div><h3>Atendimento</h3><ul>
-              ${zap ? `<li><a href="${zap}" target="_blank" rel="noopener">WhatsApp do comercial</a></li>` : ''}
+              <li><strong>Suporte e vendas</strong></li>
+              ${zap ? `<li><a href="${zap}" target="_blank" rel="noopener">WhatsApp${site?.telefone ? ` ${esc(site.telefone)}` : ''}</a></li>` : site?.telefone ? `<li>${esc(site.telefone)}</li>` : ''}
               ${site?.email ? `<li><a href="mailto:${esc(site.email)}">${esc(site.email)}</a></li>` : ''}
               <li>Segunda a sexta, horário comercial</li></ul></div>
           </div>
           <div class="rodape-base">
             <span>${esc(site?.empresa || 'MCS')}${site?.cnpj ? `, CNPJ ${esc(site.cnpj)}` : ''}${site?.endereco ? `<br>${esc(site.endereco)}` : ''}</span>
-            <span>Venda exclusiva para pessoa jurídica${site?.versao ? `<br><small style="opacity:.6">Versão ${esc(site.versao)}</small>` : ''}</span>
+            <span>Venda para pessoa física e jurídica${site?.versao ? `<br><small style="opacity:.6">Versão ${esc(site.versao)}</small>` : ''}</span>
           </div>
         </div>
       </footer>
@@ -128,7 +129,7 @@
           <span class="produto-codigo">Cód. ${esc(p.codigo)}</span>
           <div class="produto-rodape">
             <span class="disp disp-${d.faixa}">${esc(d.rotulo)}${d.quantidade != null ? ` (${d.quantidade})` : ''}</span>
-            <span class="preco-fechado">Preço para CNPJ</span>
+            <span class="preco-fechado">Consulte o preço</span>
           </div>
         </div>
       </a>`;

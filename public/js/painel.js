@@ -269,7 +269,7 @@
     $('n-pend').textContent = (() => { const n = r.itens.filter((c) => c.situacao === 'pendente').length; return n ? `(${n})` : ''; })();
     $('c-lista').innerHTML = r.itens.map((c) => `<tr>
       <td>${quando(c.criadoEm)}</td>
-      <td><strong>${esc(c.razaoSocial)}</strong><br>${esc(c.cnpj)}<br><span class="muted" style="font-size:.85rem">${esc([c.cidade, c.uf].filter(Boolean).join('/'))}${c.situacaoReceita ? `, Receita: ${esc(c.situacaoReceita)}` : ''}${c.cnae ? `<br>${esc(c.cnae)}` : ''}</span></td>
+      <td><strong>${esc(c.razaoSocial)}</strong><br>${c.tipoPessoa === 'PF' ? 'CPF' : 'CNPJ'} ${esc(c.cnpj)}<br><span class="muted" style="font-size:.85rem">${esc([c.cidade, c.uf].filter(Boolean).join('/'))}${c.situacaoReceita ? `, Receita: ${esc(c.situacaoReceita)}` : ''}${c.cnae ? `<br>${esc(c.cnae)}` : ''}</span></td>
       <td>${esc(c.contatoNome)}<br><a href="mailto:${esc(c.email)}">${esc(c.email)}</a><br>${esc(c.telefone)}${c.mensagem ? `<br><em class="muted">${esc(c.mensagem)}</em>` : ''}</td>
       <td>${esc(c.tipoCliente)}</td>
       <td><span class="tag ${tag[c.situacao]}">${c.situacao}</span></td>

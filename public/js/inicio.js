@@ -24,9 +24,9 @@
   const banner = el('banner');
   if (!slides.length) {
     banner.innerHTML = `<div class="banner-slide ativo tom-0"><div class="banner-texto">
-      <span class="banner-sobre">Portal de atacado</span><h1>Tudo para a sua empresa revender</h1>
+      <span class="banner-sobre">Direto da fábrica</span><h1>Para você e para a sua empresa</h1>
       <p>O catálogo está sendo sincronizado. Volte em alguns minutos.</p>
-      <a class="btn btn-faixa" href="/cadastro">Cadastrar CNPJ</a></div></div>`;
+      <a class="btn btn-faixa" href="/cadastro">Criar cadastro</a></div></div>`;
   } else {
     const T = slides.length > 1 ? 'h2' : 'h1';
     banner.innerHTML =
