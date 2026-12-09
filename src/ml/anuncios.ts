@@ -12,6 +12,7 @@ export interface AnuncioDoSku {
   categoria: string | null;
   fotos: string[];
   variacao: string | null;
+  preco: number | null;
 }
 
 export function anunciosLigados(): boolean {
@@ -48,6 +49,7 @@ export async function lerAnuncios(): Promise<Map<string, AnuncioDoSku>> {
       categoria: typeof a.categoria === 'string' && a.categoria.trim() ? a.categoria.trim() : null,
       fotos: Array.isArray(a.fotos) ? a.fotos.filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u)) : [],
       variacao: typeof a.variacao === 'string' && a.variacao.trim() ? a.variacao.trim() : null,
+      preco: typeof a.preco === 'number' && Number.isFinite(a.preco) && a.preco > 0 ? a.preco : null,
     });
   }
   return mapa;

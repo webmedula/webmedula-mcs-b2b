@@ -1,6 +1,7 @@
 import { config } from '../config';
 import { gravarJson, lerJson } from './jsonFile';
 import type { Cadastro, ConteudoProduto, ProdutoSync } from './tipos';
+import type { Encomenda, Pedido } from '../loja/tipos';
 
 /**
  * Dados do portal em arquivos JSON dentro de data/ (precisa de volume no deploy, como os outros
@@ -47,6 +48,8 @@ let produtos: Record<string, ProdutoSync> | null = null; // chave: id do Tiny
 let conteudo: Record<string, ConteudoProduto> | null = null; // chave: codigo (SKU)
 let cadastros: Cadastro[] | null = null;
 let estado: EstadoSync | null = null;
+let pedidos: Pedido[] | null = null;
+let encomendas: Encomenda[] | null = null;
 
 export function todosProdutos(): ProdutoSync[] {
   if (!produtos) produtos = lerJson(config.produtosPath, {});
@@ -96,6 +99,27 @@ export function salvarCadastros(lista: Cadastro[]): void {
   gravarJson(config.cadastrosPath, lista);
 }
 
+/** Pedidos feitos no site, do mais novo para o mais antigo. */
+export function listarPedidos(): Pedido[] {
+  if (!pedidos) pedidos = lerJson(config.pedidosPath, []);
+  return pedidos;
+}
+
+export function salvarPedidos(lista: Pedido[]): void {
+  pedidos = lista;
+  gravarJson(config.pedidosPath, lista);
+}
+
+export function listarEncomendas(): Encomenda[] {
+  if (!encomendas) encomendas = lerJson(config.encomendasPath, []);
+  return encomendas;
+}
+
+export function salvarEncomendas(lista: Encomenda[]): void {
+  encomendas = lista;
+  gravarJson(config.encomendasPath, lista);
+}
+
 export function lerEstado(): EstadoSync {
   if (!estado) estado = { ...estadoPadrao, ...lerJson(config.syncStatePath, {}) };
   return estado;
@@ -113,4 +137,6 @@ export function _resetarMemoria(): void {
   conteudo = null;
   cadastros = null;
   estado = null;
+  pedidos = null;
+  encomendas = null;
 }

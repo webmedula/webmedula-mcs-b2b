@@ -27,6 +27,8 @@
         <button role="tab" data-aba="geral" aria-selected="true">Visão geral</button>
         <button role="tab" data-aba="produtos" aria-selected="false">Produtos</button>
         <button role="tab" data-aba="planilha" aria-selected="false">Planilha</button>
+        <button role="tab" data-aba="pedidos" aria-selected="false">Pedidos <span id="n-ped"></span></button>
+        <button role="tab" data-aba="encomendas" aria-selected="false">Encomendas <span id="n-enc"></span></button>
         <button role="tab" data-aba="cadastros" aria-selected="false">Cadastros <span id="n-pend"></span></button>
       </div>
       <div id="aviso"></div>
@@ -53,6 +55,14 @@
           <button class="btn btn-faixa" id="importar">Importar</button>
           <div id="import-msg" style="margin-top:14px"></div>
         </div>
+      </section>
+      <section data-painel="pedidos" hidden>
+        <p class="muted">Pedidos feitos no site. O pago entra sozinho no Tiny; se o Tiny recusar, o motivo aparece aqui e dá para enviar de novo.</p>
+        <div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Pedido</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Pagamento</th><th>Tiny</th><th></th></tr></thead><tbody id="ped-lista"></tbody></table></div>
+      </section>
+      <section data-painel="encomendas" hidden>
+        <p class="muted">Pedidos de encomenda de produtos sem estoque. Fale com o cliente para combinar prazo e valor.</p>
+        <div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Data</th><th>Produto</th><th>Qtd.</th><th>Cliente</th><th>Recado</th><th>Situação</th><th></th></tr></thead><tbody id="enc-lista"></tbody></table></div>
       </section>
       <section data-painel="cadastros" hidden>
         <div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Data</th><th>Cliente</th><th>Contato</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody id="c-lista"></tbody></table></div>

@@ -52,6 +52,15 @@ No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam 
 | --- | --- |
 | `ML_ANALYTICS_URL` | Endereço do analytics, ex.: `https://analytics.mcs.ind.br` |
 | `ML_ANALYTICS_KEY` | A `SERVICE_API_KEY` do analytics |
+| `MP_ACCESS_TOKEN` | Venda pelo site: Access Token de produção da aplicação no Mercado Pago (Checkout Pro) |
+| `MELHOR_ENVIO_TOKEN` | Token do Melhor Envio para calcular o frete (`MELHOR_ENVIO_SANDBOX=true` usa o ambiente de teste) |
+| `CEP_ORIGEM` | CEP de onde os pedidos saem |
+| `PUBLIC_URL` | Endereço do site com https (ex.: `https://mcs.ind.br`); o Mercado Pago usa para avisar o pagamento |
+| `B2B_DESCONTO_ML` | Quanto o preço do site fica abaixo do anúncio do Mercado Livre, em % (padrão 10) |
+| `TINY_ECOMMERCE_ID` | Id do canal de venda do site no Tiny (em branco, o pedido entra sem canal) |
+| `TINY_SITUACAO_PEDIDO` | Situação do pedido pago no Tiny: `0` em aberto (padrão) ou `3` aprovado |
+| `TINY_PEDIDOS` | `false` desliga o lançamento automático do pedido no Tiny |
+| `FRETE_PESO_PADRAO`, `FRETE_ALTURA_PADRAO`, `FRETE_LARGURA_PADRAO`, `FRETE_COMPRIMENTO_PADRAO` | Medidas usadas no frete quando o produto não tem peso ou tamanho no Tiny (kg e cm; padrão 0,5 / 10 / 15 / 20) |
 | `B2B_ML_DESCRICAO` | `false` para não usar a descrição do anúncio (padrão: usa) |
 | `B2B_SO_COM_ANUNCIO` | `true` para sincronizar só produtos que têm anúncio ativo no ML com o mesmo SKU (os outros nem têm o detalhe lido) |
 | `B2B_SO_COM_FOTO` | `true` para o site mostrar só produtos com foto |

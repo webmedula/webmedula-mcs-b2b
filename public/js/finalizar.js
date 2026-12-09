@@ -1,0 +1,126 @@
+(async function () {
+  const { esc, api, ic, dinheiro, carrinho } = window.MCS;
+  await window.MCS.iniciar('carrinho');
+  const $ = (id) => document.getElementById(id);
+  const form = $('form');
+  const msg = (tipo, html) => {
+    $('msg').innerHTML = html ? `<div class="msg msg-${tipo}" role="${tipo === 'erro' ? 'alert' : 'status'}">${html}</div>` : '';
+    if (html) $('msg').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  let c = null; // carrinho conferido pelo servidor
+  let opcoes = []; // fretes cotados
+  let freteId = '';
+  let cepCotado = '';
+  let enviando = false;
+
+  const itens = carrinho.ler();
+  if (!itens.length) { location.replace('/carrinho'); return; }
+  try {
+    c = await api('/api/carrinho', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itens }) });
+  } catch (e) {
+    msg('erro', esc(e.message));
+    return;
+  }
+  if (!c.itens.length || c.avisos.length || !c.ligada) { location.replace('/carrinho'); return; }
+
+  function resumo() {
+    const f = opcoes.find((o) => o.id === freteId);
+    $('resumo').innerHTML = `
+      <h2>Seu pedido</h2>
+      <ul class="resumo-itens">${c.itens.map((i) => `<li><span>${i.quantidade} x ${esc(i.nome)}</span><strong>${dinheiro(i.total)}</strong></li>`).join('')}</ul>
+      <dl>
+        <div><dt>Produtos</dt><dd>${dinheiro(c.subtotal)}</dd></div>
+        <div><dt>Frete</dt><dd>${f ? dinheiro(f.preco) : 'Informe o CEP'}</dd></div>
+        <div class="total"><dt>Total</dt><dd>${dinheiro(c.subtotal + (f ? f.preco : 0))}</dd></div>
+      </dl>
+      <button class="btn btn-faixa btn-grande" style="width:100%" type="submit" form="form" id="pagar"${f && !enviando ? '' : ' disabled'}>${enviando ? 'Abrindo o pagamento…' : 'Ir para o pagamento'}</button>
+      <p class="resumo-nota">${ic('shield-check')}Você paga na página do Mercado Pago, com Pix, cartão ou boleto. A MCS não vê os dados do seu cartão.</p>
+      <a href="/carrinho" class="link-mais">Voltar ao carrinho</a>`;
+  }
+
+  function pintarFretes(erro) {
+    $('fretes').innerHTML = erro
+      ? `<div class="msg msg-erro" style="margin:0">${esc(erro)}</div>`
+      : opcoes.map((o) => `<label class="frete-opcao"><input type="radio" name="frete" value="${esc(o.id)}"${o.id === freteId ? ' checked' : ''}>
+          <span>${esc(`${o.empresa} ${o.nome}`.trim())}${o.prazoDias ? `<small>Chega em até ${o.prazoDias} dias úteis depois do envio</small>` : ''}</span><strong>${dinheiro(o.preco)}</strong></label>`).join('');
+  }
+
+  async function cotar() {
+    const cep = $('cep').value.replace(/\D/g, '');
+    if (cep.length !== 8 || cep === cepCotado) return;
+    cepCotado = cep;
+    opcoes = [];
+    freteId = '';
+    $('fretes').innerHTML = '<p class="muted" style="margin:0">Calculando o frete…</p>';
+    resumo();
+    // Endereço pelo CEP (se falhar, o cliente preenche à mão).
+    api(`/api/cep/${cep}`).then((e) => {
+      for (const k of ['rua', 'bairro', 'cidade', 'uf']) if (e[k] && !$(k).value) $(k).value = e[k];
+      $('cep-ajuda').textContent = 'Confira o endereço e preencha o número.';
+      if (!$('numero').value) $('numero').focus();
+    }).catch((e) => { $('cep-ajuda').textContent = e.message; });
+    try {
+      const r = await api('/api/frete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cep, itens: carrinho.ler() }) });
+      opcoes = r.opcoes;
+      freteId = opcoes[0]?.id || '';
+      pintarFretes();
+    } catch (e) {
+      cepCotado = '';
+      pintarFretes(e.message);
+    }
+    resumo();
+  }
+
+  $('cep').addEventListener('input', () => {
+    const d = $('cep').value.replace(/\D/g, '').slice(0, 8);
+    $('cep').value = d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+    if (d.length === 8) cotar();
+  });
+  $('fretes').addEventListener('change', (e) => {
+    if (e.target.name === 'frete') { freteId = e.target.value; resumo(); }
+  });
+  try {
+    const salvo = sessionStorage.getItem('mcs-cep');
+    if (salvo) { $('cep').value = salvo; $('cep').dispatchEvent(new Event('input')); }
+  } catch { /* sem armazenamento */ }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (enviando) return;
+    const f = Object.fromEntries(new FormData(form).entries());
+    const falta = [['nome', 'o nome'], ['documento', 'o CPF ou CNPJ'], ['email', 'o e-mail'], ['telefone', 'o telefone'], ['cep', 'o CEP'], ['rua', 'a rua'], ['numero', 'o número'], ['bairro', 'o bairro'], ['cidade', 'a cidade'], ['uf', 'o estado']]
+      .find(([k]) => !String(f[k] || '').trim());
+    if (falta) { msg('erro', `Preencha ${falta[1]}.`); $(falta[0]).focus(); return; }
+    if (!freteId) return msg('erro', 'Escolha uma forma de entrega.');
+    enviando = true;
+    msg('', '');
+    resumo();
+    try {
+      const r = await api('/api/pedidos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cliente: { nome: f.nome, documento: f.documento, email: f.email, telefone: f.telefone },
+          endereco: { cep: f.cep, rua: f.rua, numero: f.numero, complemento: f.complemento, bairro: f.bairro, cidade: f.cidade, uf: f.uf },
+          itens: carrinho.ler(),
+          freteId,
+          observacao: f.observacao,
+          site: f.site,
+        }),
+      });
+      if (!r.numero) throw new Error('Não foi possível concluir agora. Tente de novo em instantes.');
+      try { localStorage.setItem('mcs-ultimo-pedido', `/pedido/${r.numero}?chave=${r.chave}`); } catch { /* sem armazenamento */ }
+      carrinho.limpar();
+      location.href = r.pagar || `/pedido/${r.numero}?chave=${r.chave}`;
+    } catch (err) {
+      enviando = false;
+      // Frete ou estoque mudou: força nova cotação.
+      if (err.status === 409) { cepCotado = ''; cotar(); }
+      msg('erro', esc(err.message));
+      resumo();
+    }
+  });
+
+  resumo();
+})();

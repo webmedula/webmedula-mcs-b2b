@@ -1,0 +1,187 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'b2b-loja-'));
+process.env.DATA_DIR = dir;
+process.env.DEMO = 'true';
+process.env.ADMIN_PASSWORD = 'segredo';
+process.env.PUBLIC_URL = 'https://loja.teste';
+process.env.TINY_ECOMMERCE_ID = '77';
+
+let app: any;
+let m: {
+  carrinho: typeof import('./carrinho');
+  frete: typeof import('./frete');
+  mp: typeof import('./mercadoPago');
+  pedidos: typeof import('./pedidos');
+  tiny: typeof import('../tiny/pedidos');
+  catalogo: typeof import('../core/catalogo');
+  vitrine: typeof import('../core/vitrine');
+};
+
+beforeAll(async () => {
+  m = {
+    carrinho: await import('./carrinho'),
+    frete: await import('./frete'),
+    mp: await import('./mercadoPago'),
+    pedidos: await import('./pedidos'),
+    tiny: await import('../tiny/pedidos'),
+    catalogo: await import('../core/catalogo'),
+    vitrine: await import('../core/vitrine'),
+  };
+  app = await (await import('../server')).buildServer();
+});
+afterAll(async () => {
+  await app?.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const cliente = { nome: 'Maria da Silva', documento: '529.982.247-25', email: 'maria@exemplo.com', telefone: '(62) 99999-0000' };
+const endereco = { cep: '74000-000', rua: 'Rua 1', numero: '10', complemento: '', bairro: 'Centro', cidade: 'Goiânia', uf: 'go' };
+
+async function novoPedido(itens = [{ codigo: 'DEMO-1001', quantidade: 2 }]) {
+  const linhas = m.carrinho.montarCarrinho(itens).linhas;
+  const [frete] = await m.frete.cotarFrete('74000000', linhas);
+  return m.pedidos.criarPedido({ cliente, endereco, itens, freteId: frete.id });
+}
+
+describe('preco do site', () => {
+  it('fica 10% abaixo do preco do Mercado Livre', () => {
+    const p = m.vitrine.fonte().produtos[0];
+    expect(m.catalogo.precoDoSite({ ...p, ml: { ...p.ml!, preco: 100 } })).toBe(90);
+    expect(m.catalogo.precoDoSite({ ...p, ml: { ...p.ml!, preco: 59.9 } })).toBe(53.91);
+    expect(m.catalogo.precoDoSite({ ...p, ml: null })).toBeNull();
+  });
+
+  it('produto sem estoque ou sem preco nao e compravel', async () => {
+    const semEstoque = (await app.inject('/api/produtos/DEMO-1004')).json().produto;
+    expect(semEstoque).toMatchObject({ compravel: false });
+    const comEstoque = (await app.inject('/api/produtos/DEMO-1001')).json().produto;
+    expect(comEstoque.compravel).toBe(true);
+    expect(comEstoque.preco).toBeGreaterThan(0);
+  });
+});
+
+describe('carrinho', () => {
+  it('usa o preco do servidor, respeita multiplo e estoque e tira o esgotado', () => {
+    const c = m.carrinho.montarCarrinho([
+      { codigo: 'demo-1001', quantidade: 2, precoUnitario: 0.01 },
+      { codigo: 'DEMO-2001', quantidade: 13 }, // multiplo de 10
+      { codigo: 'DEMO-1003', quantidade: 50 }, // so 8 em estoque
+      { codigo: 'DEMO-1004', quantidade: 1 }, // sem estoque
+      { codigo: 'NAO-EXISTE', quantidade: 1 },
+    ]);
+    const por = Object.fromEntries(c.linhas.map((l) => [l.codigo, l]));
+    expect(por['DEMO-1001'].precoUnitario).toBeGreaterThan(1);
+    expect(por['DEMO-2001'].quantidade).toBe(10);
+    expect(por['DEMO-1003'].quantidade).toBe(8);
+    expect(por['DEMO-1004']).toBeUndefined();
+    expect(c.avisos).toHaveLength(4);
+    expect(c.subtotal).toBeCloseTo(c.linhas.reduce((s, l) => s + l.precoUnitario * l.quantidade, 0), 2);
+  });
+});
+
+describe('frete', () => {
+  it('le a resposta do Melhor Envio e ignora servico indisponivel', () => {
+    const o = m.frete.lerCotacao([
+      { id: 1, name: 'PAC', price: '30.00', custom_price: '25.50', delivery_time: 8, custom_delivery_time: 9, company: { name: 'Correios' } },
+      { id: 2, name: 'SEDEX', error: 'Serviço indisponível para o trecho.', company: { name: 'Correios' } },
+      { id: 3, name: '.Package', price: '19.90', delivery_time: 5, company: { name: 'Jadlog' } },
+    ]);
+    expect(o.map((x) => x.id)).toEqual(['3', '1']);
+    expect(o[1]).toMatchObject({ preco: 25.5, prazoDias: 9, empresa: 'Correios' });
+    expect(m.frete.lerCotacao({ message: 'x' })).toEqual([]);
+  });
+});
+
+describe('pedido', () => {
+  it('recusa dados invalidos e frete que nao foi cotado', async () => {
+    const itens = [{ codigo: 'DEMO-1001', quantidade: 1 }];
+    await expect(m.pedidos.criarPedido({ cliente: { ...cliente, documento: '111.111.111-11' }, endereco, itens, freteId: 'demo-1' })).rejects.toThrow(/CPF/);
+    await expect(m.pedidos.criarPedido({ cliente, endereco: { ...endereco, uf: 'XX' }, itens, freteId: 'demo-1' })).rejects.toThrow(/estado/);
+    await expect(m.pedidos.criarPedido({ cliente, endereco, itens, freteId: 'inventado' })).rejects.toThrow(/entrega/);
+    await expect(m.pedidos.criarPedido({ cliente, endereco, itens: [{ codigo: 'DEMO-1003', quantidade: 99 }], freteId: 'demo-1' })).rejects.toThrow(/estoque/);
+  });
+
+  it('cria o pedido com total recalculado e so mostra com a chave', async () => {
+    const r = await app.inject({ method: 'POST', url: '/api/pedidos', payload: { cliente, endereco, itens: [{ codigo: 'DEMO-1001', quantidade: 2, precoUnitario: 0.01 }], freteId: 'demo-1' } });
+    expect(r.statusCode).toBe(200);
+    const { numero, chave, total } = r.json();
+    expect(numero).toMatch(/^S\d+$/);
+    const p = m.pedidos.acharPedido(numero)!;
+    expect(total).toBe(Math.round((p.subtotal + p.frete.preco) * 100) / 100);
+    expect(p.itens[0].precoUnitario).toBeGreaterThan(1);
+    expect((await app.inject(`/api/pedidos/${numero}?chave=errada`)).statusCode).toBe(404);
+    expect((await app.inject(`/api/pedidos/S9999?chave=${chave}`)).statusCode).toBe(404);
+    const visto = (await app.inject(`/api/pedidos/${numero}?chave=${chave}`)).json();
+    expect(visto).toMatchObject({ numero, situacao: 'aguardando_pagamento' });
+    expect(JSON.stringify(visto)).not.toContain('529.982');
+  });
+
+  it('preferencia do Mercado Pago leva o frete como item e a referencia do pedido', async () => {
+    const p = await novoPedido();
+    const c = m.mp.corpoPreferencia(p);
+    expect(c.external_reference).toBe(p.numero);
+    expect(c.items.at(-1)).toMatchObject({ id: 'FRETE', unit_price: p.frete.preco });
+    expect(c.items.reduce((s, i) => s + i.unit_price * i.quantity, 0)).toBeCloseTo(p.total, 2);
+    expect(c.notification_url).toBe('https://loja.teste/api/mp/webhook');
+    expect(c.payer.identification).toEqual({ type: 'CPF', number: '52998224725' });
+  });
+
+  it('pagamento aprovado marca como pago; valor menor nao marca; estorno desfaz', async () => {
+    const p = await novoPedido();
+    const base = { id: '555', referencia: p.numero, aprovadoEm: '2026-12-09T12:00:00Z' };
+    await m.pedidos.aplicarPagamento({ ...base, status: 'pending', valor: p.total });
+    expect(m.pedidos.acharPedido(p.numero)!.situacao).toBe('aguardando_pagamento');
+    await m.pedidos.aplicarPagamento({ ...base, status: 'approved', valor: p.total - 5 });
+    expect(m.pedidos.acharPedido(p.numero)!).toMatchObject({ situacao: 'aguardando_pagamento', mp: { status: 'valor_divergente' } });
+    await m.pedidos.aplicarPagamento({ ...base, status: 'approved', valor: p.total });
+    expect(m.pedidos.acharPedido(p.numero)!).toMatchObject({ situacao: 'pago', mp: { pagamentoId: '555', status: 'approved' } });
+    await m.pedidos.aplicarPagamento({ ...base, status: 'refunded', valor: p.total });
+    expect(m.pedidos.acharPedido(p.numero)!.situacao).toBe('estornado');
+    expect(await m.pedidos.aplicarPagamento({ ...base, referencia: 'S0', status: 'approved', valor: 1 })).toBeNull();
+  });
+
+  it('pedido pago vai para o Tiny uma unica vez; erro fica guardado para repetir', async () => {
+    const p = await novoPedido();
+    await expect(m.pedidos.enviarAoTiny(p.numero)).rejects.toThrow(/pago/);
+    await m.pedidos.aplicarPagamento({ id: '777', referencia: p.numero, status: 'approved', valor: p.total, aprovadoEm: null });
+    let chamadas = 0;
+    const falha = await m.pedidos.enviarAoTiny(p.numero, async () => { chamadas++; throw new Error('sem permissão'); });
+    expect(falha.tiny).toMatchObject({ pedidoId: null, erro: 'sem permissão' });
+    const ok = await m.pedidos.enviarAoTiny(p.numero, async () => { chamadas++; return { id: '9001', numero: '321' }; });
+    expect(ok.tiny).toMatchObject({ pedidoId: '9001', numero: '321', erro: null });
+    await m.pedidos.enviarAoTiny(p.numero, async () => { chamadas++; return { id: 'x', numero: null }; });
+    expect(chamadas).toBe(2);
+  });
+
+  it('corpo do pedido no Tiny leva canal, itens pelo id do Tiny e endereco', async () => {
+    const p = await novoPedido();
+    const c = m.tiny.corpoPedido({ ...p, mp: { ...p.mp, pagamentoId: '42', pagoEm: '2026-12-09T15:00:00Z' } }, '123');
+    expect(c).toMatchObject({ idContato: 123, data: '2026-12-09', situacao: 0, valorFrete: p.frete.preco, ecommerce: { id: 77, numeroPedidoEcommerce: p.numero } });
+    expect(c.itens[0]).toMatchObject({ produto: { tipo: 'P' }, quantidade: 2, valorUnitario: p.itens[0].precoUnitario });
+    expect(c.enderecoEntrega).toMatchObject({ cep: '74000000', uf: 'GO', tipoPessoa: 'F', cpfCnpj: '52998224725' });
+    expect(m.tiny.corpoContato(p)).toMatchObject({ tipoPessoa: 'F', cpfCnpj: '52998224725', endereco: { municipio: 'Goiânia' } });
+  });
+
+  it('aviso do Mercado Pago responde 200 mesmo com corpo estranho', async () => {
+    expect((await app.inject({ method: 'POST', url: '/api/mp/webhook', payload: { type: 'payment', data: { id: 'abc; drop' } } })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'POST', url: '/api/mp/webhook?topic=merchant_order&id=1' })).statusCode).toBe(200);
+  });
+});
+
+describe('encomenda', () => {
+  it('registra o pedido de encomenda e aparece no painel', async () => {
+    const ruim = await app.inject({ method: 'POST', url: '/api/encomendas', payload: { codigo: 'DEMO-1004', nome: 'João', telefone: '123', quantidade: 5 } });
+    expect(ruim.statusCode).toBe(400);
+    const r = await app.inject({ method: 'POST', url: '/api/encomendas', payload: { codigo: 'DEMO-1004', nome: 'João', telefone: '62 99999-0000', quantidade: 5, mensagem: 'Preciso para janeiro' } });
+    expect(r.statusCode).toBe(200);
+    const lista = (await app.inject({ url: '/api/painel/encomendas', headers: { 'x-admin-key': 'segredo' } })).json().itens;
+    expect(lista[0]).toMatchObject({ codigo: 'DEMO-1004', quantidade: 5, situacao: 'nova' });
+    const feito = await app.inject({ method: 'POST', url: `/api/painel/encomendas/${lista[0].id}`, headers: { 'x-admin-key': 'segredo' }, payload: { situacao: 'atendida' } });
+    expect(feito.json().encomenda.situacao).toBe('atendida');
+    expect((await app.inject('/api/painel/pedidos')).statusCode).toBe(401);
+  });
+});

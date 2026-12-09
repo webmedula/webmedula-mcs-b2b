@@ -74,6 +74,8 @@ export function produtosDemo(): { produtos: ProdutoSync[]; conteudo: Record<stri
       dataAlteracao: null,
       imagensTiny: [],
       imagens: [],
+      // Preco de exemplo, como se viesse do anuncio do Mercado Livre.
+      ml: { itemId: `MLB-DEMO-${i + 1}`, titulo: s.nome, categoria: null, fotosUrl: [], variacao: null, descricao: null, preco: 29.9 + ((i * 37) % 19) * 10 },
       estoque: { saldo: s.estoque + 5, reservado: 5, disponivel: s.estoque },
       estoqueEm: new Date(agora).toISOString(),
       detalheEm: new Date(agora).toISOString(),

@@ -48,6 +48,8 @@
     if (aba === 'geral') geral();
     if (aba === 'produtos') produtos();
     if (aba === 'cadastros') cadastros();
+    if (aba === 'pedidos') pedidos();
+    if (aba === 'encomendas') encomendas();
   }
 
   function abrir() {
@@ -63,6 +65,8 @@
     const s = await api('/api/painel/status').catch((e) => (aviso('erro', esc(e.message)), null));
     if (!s) return;
     $('n-pend').textContent = s.totais.cadastrosPendentes ? `(${s.totais.cadastrosPendentes})` : '';
+    $('n-ped').textContent = s.totais.pedidosForaDoTiny ? `(${s.totais.pedidosForaDoTiny})` : '';
+    $('n-enc').textContent = s.totais.encomendasNovas ? `(${s.totais.encomendasNovas})` : '';
     // O servidor foi atualizado com esta aba aberta: recarrega para pegar a tela nova.
     if (versaoDaTela && s.versao !== versaoDaTela) { location.reload(); return; }
     versaoDaTela = s.versao;
@@ -76,6 +80,13 @@
         <div class="cartao-num"><strong>${s.totais.semFoto}</strong><span>no site sem foto</span></div>
         <div class="cartao-num"><strong>${s.totais.semAplicacao}</strong><span>no site sem aplicação</span></div>
         <div class="cartao-num"><strong>${s.totais.cadastrosPendentes}</strong><span>cadastros esperando análise</span></div>
+      </div>
+      <div class="form-caixa" style="display:grid;gap:10px;margin-bottom:16px">
+        <div><strong>Venda pelo site</strong>: ${s.loja.ligada ? '<span class="tag tag-ok">ligada</span>' : '<span class="tag tag-nao">desligada</span>'} ${s.loja.ligada ? '' : 'O site segue só como catálogo, sem preço e sem carrinho.'}</div>
+        ${s.loja.falta.length && !s.demo ? `<div>Falta configurar no Easypanel: <ul style="margin:6px 0 0">${s.loja.falta.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
+        <div>Preço: <strong>${s.loja.desconto}%</strong> abaixo do anúncio do Mercado Livre. <strong>${s.totais.comPreco}</strong> de ${s.totais.visiveis} produtos do site já têm preço${s.totais.comPreco === 0 && !s.demo ? ' (o preço chega pelo analytics, na próxima sincronização)' : ''}.</div>
+        <div>Pedido pago no Tiny: ${s.loja.tinyPedidos ? `entra sozinho, ${s.loja.tinySituacao === 3 ? 'como aprovado' : 'em aberto'}${s.loja.tinyCanal ? ', no canal do site' : ' <span style="color:var(--alerta)">sem canal de venda (falta TINY_ECOMMERCE_ID)</span>'}` : 'desligado (TINY_PEDIDOS=false), lance à mão'}.</div>
+        <div><strong>${s.totais.pedidosPagos}</strong> pedido(s) pago(s)${s.totais.pedidosForaDoTiny ? `, <strong style="color:var(--alerta)">${s.totais.pedidosForaDoTiny} ainda fora do Tiny</strong>` : ''} · <strong>${s.totais.encomendasNovas}</strong> pedido(s) de encomenda esperando retorno.</div>
       </div>
       <div class="form-caixa" style="display:grid;gap:12px">
         <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
@@ -282,6 +293,64 @@
     try {
       await api(`/api/painel/cadastros/${b.dataset.c}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ situacao: b.dataset.s }) });
       cadastros();
+    } catch (err) { aviso('erro', esc(err.message)); }
+  });
+
+  // ---------- Pedidos do site ----------
+  const reais = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  async function pedidos() {
+    const r = await api('/api/painel/pedidos').catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    const sit = { aguardando_pagamento: ['aguardando', 'tag-esp'], pago: ['pago', 'tag-ok'], cancelado: ['cancelado', 'tag-nao'], estornado: ['devolvido', 'tag-nao'] };
+    $('ped-lista').innerHTML = r.itens.map((p) => {
+      const [rot, cor] = sit[p.situacao] || [p.situacao, 'tag-esp'];
+      const tiny = p.tiny.pedidoId
+        ? `<span class="tag tag-ok">pedido ${esc(p.tiny.numero || p.tiny.pedidoId)}</span>`
+        : p.tiny.erro ? `<span class="tag tag-nao">não entrou</span><br><span style="font-size:.82rem;color:#8e1b14">${esc(p.tiny.erro)}</span>`
+        : p.situacao === 'pago' ? '<span class="tag tag-esp">não enviado</span>' : '';
+      return `<tr>
+        <td><a href="${esc(p.link)}" target="_blank"><strong>${esc(p.numero)}</strong></a><br><span class="muted" style="font-size:.85rem">${quando(p.criadoEm)}</span></td>
+        <td><strong>${esc(p.cliente.nome)}</strong><br>${esc(p.cliente.documento)}<br>${esc(p.cliente.telefone)}<br><a href="mailto:${esc(p.cliente.email)}">${esc(p.cliente.email)}</a><br><span class="muted" style="font-size:.85rem">${esc(`${p.endereco.rua}, ${p.endereco.numero}${p.endereco.complemento ? ` ${p.endereco.complemento}` : ''}, ${p.endereco.bairro}, ${p.endereco.cidade}/${p.endereco.uf}, ${p.endereco.cep}`)}</span></td>
+        <td>${p.itens.map((i) => `${i.quantidade} x ${esc(i.codigo)}<br><span class="muted" style="font-size:.85rem">${esc(i.nome)}</span>`).join('<br>')}${p.observacao ? `<br><em class="muted">${esc(p.observacao)}</em>` : ''}</td>
+        <td style="white-space:nowrap"><strong>${reais(p.total)}</strong><br><span class="muted" style="font-size:.85rem">frete ${reais(p.frete.preco)}<br>${esc(`${p.frete.empresa} ${p.frete.nome}`.trim())}</span></td>
+        <td><span class="tag ${cor}">${rot}</span>${p.mp.status && p.situacao !== 'pago' ? `<br><span class="muted" style="font-size:.82rem">MP: ${esc(p.mp.status)}</span>` : ''}${p.mp.pagamentoId ? `<br><span class="muted" style="font-size:.82rem">nº ${esc(p.mp.pagamentoId)}</span>` : ''}</td>
+        <td>${tiny}</td>
+        <td style="white-space:nowrap">
+          ${p.situacao === 'pago' && !p.tiny.pedidoId ? `<button class="btn btn-faixa btn-pequeno" data-p="${esc(p.numero)}" data-a="tiny">Enviar ao Tiny</button>` : ''}
+          ${p.situacao === 'aguardando_pagamento' ? `<button class="btn btn-escuro btn-pequeno" data-p="${esc(p.numero)}" data-a="conferir">Conferir pagamento</button> <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-p="${esc(p.numero)}" data-a="cancelar">Cancelar</button>` : ''}
+        </td></tr>`;
+    }).join('') || '<tr><td colspan="7" class="muted">Nenhum pedido ainda.</td></tr>';
+  }
+  $('ped-lista').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-p]');
+    if (!b) return;
+    b.disabled = true;
+    aviso('', '');
+    try {
+      await api(`/api/painel/pedidos/${b.dataset.p}/${b.dataset.a}`, { method: 'POST' });
+    } catch (err) { aviso('erro', esc(err.message)); }
+    pedidos();
+  });
+
+  // ---------- Pedidos de encomenda ----------
+  async function encomendas() {
+    const r = await api('/api/painel/encomendas').catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    $('enc-lista').innerHTML = r.itens.map((x) => `<tr>
+      <td>${quando(x.criadoEm)}</td>
+      <td><strong>${esc(x.codigo)}</strong><br><span class="muted" style="font-size:.85rem">${esc(x.produto)}</span></td>
+      <td>${x.quantidade}</td>
+      <td>${esc(x.nome)}<br>${esc(x.telefone)}${x.email ? `<br><a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</td>
+      <td>${x.mensagem ? esc(x.mensagem) : ''}</td>
+      <td><span class="tag ${x.situacao === 'nova' ? 'tag-esp' : 'tag-ok'}">${x.situacao}</span></td>
+      <td><button class="btn ${x.situacao === 'nova' ? 'btn-faixa' : 'btn-linha'} btn-pequeno" ${x.situacao === 'nova' ? '' : 'style="color:var(--tinta)"'} data-e="${x.id}" data-s="${x.situacao === 'nova' ? 'atendida' : 'nova'}">${x.situacao === 'nova' ? 'Marcar como atendida' : 'Reabrir'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum pedido de encomenda ainda.</td></tr>';
+  }
+  $('enc-lista').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-e]');
+    if (!b) return;
+    try {
+      await api(`/api/painel/encomendas/${b.dataset.e}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ situacao: b.dataset.s }) });
+      encomendas();
     } catch (err) { aviso('erro', esc(err.message)); }
   });
 

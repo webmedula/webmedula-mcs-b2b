@@ -17,12 +17,32 @@ export function fonte(): { produtos: ProdutoSync[]; conteudo: Record<string, Con
   return { produtos, conteudo, demo: false };
 }
 
+/** O que ainda falta configurar no servidor para a loja vender. Aparece no painel. */
+export function faltaParaVender(): string[] {
+  const falta: string[] = [];
+  if (!config.mpAccessToken) falta.push('MP_ACCESS_TOKEN (Access Token do Mercado Pago)');
+  if (!config.melhorEnvioToken) falta.push('MELHOR_ENVIO_TOKEN (token do Melhor Envio)');
+  if (config.cepOrigem.length !== 8) falta.push('CEP_ORIGEM (CEP de onde os pedidos saem)');
+  if (!/^https:\/\//.test(config.publicUrl)) falta.push('PUBLIC_URL com https (ex.: https://mcs.ind.br)');
+  return falta;
+}
+
+/** A loja so vende quando ha como receber e como calcular o frete (ou em modo demonstracao). */
+export function lojaLigada(): boolean {
+  return fonte().demo || faltaParaVender().length === 0;
+}
+
 export function vitrine(): Array<{ pub: ProdutoPublico; criadoEm: string }> {
   const { produtos, conteudo } = fonte();
   const agora = Date.now();
+  // Enquanto a loja nao esta ligada, o site nao mostra preco nem deixa comprar: segue so como catalogo.
+  const ligada = lojaLigada();
   return produtos
     .filter((p) => estaVisivel(p, conteudo[p.codigo.toUpperCase()]))
-    .map((p) => ({ pub: paraPublico(p, conteudo[p.codigo.toUpperCase()], agora), criadoEm: p.criadoEm }));
+    .map((p) => {
+      const pub = paraPublico(p, conteudo[p.codigo.toUpperCase()], agora);
+      return { pub: ligada ? pub : { ...pub, preco: null, compravel: false }, criadoEm: p.criadoEm };
+    });
 }
 
 export function buscarCatalogo(f: FiltrosCatalogo) {

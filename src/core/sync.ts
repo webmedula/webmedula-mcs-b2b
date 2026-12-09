@@ -135,6 +135,8 @@ export async function aplicarAnuncios(
         categoria: a.categoria,
         fotosUrl: a.fotos,
         variacao: a.variacao,
+        // Analytics antigo nao manda preco: guarda o ultimo conhecido em vez de apagar.
+        preco: a.preco ?? (mesmoAnuncio ? p.ml?.preco ?? null : null),
         descricao: mesmoAnuncio ? p.ml?.descricao : undefined,
       },
     };

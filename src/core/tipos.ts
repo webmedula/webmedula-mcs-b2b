@@ -44,6 +44,8 @@ export interface AnuncioMl {
   categoria: string | null;
   fotosUrl: string[];
   variacao: string | null;
+  /** Preco do anuncio no Mercado Livre. O preco do site sai dele, com o desconto configurado. */
+  preco?: number | null;
   /** undefined = ainda nao lida; null = o anuncio nao tem descricao. */
   descricao?: string | null;
 }
@@ -79,7 +81,7 @@ export interface ConteudoProduto {
 
 export type FaixaEstoque = 'disponivel' | 'ultimas' | 'consulta';
 
-/** O que vai para o navegador. Nunca inclui custo, fornecedor, id interno do Tiny ou preco. */
+/** O que vai para o navegador. Nunca inclui custo, fornecedor ou id interno do Tiny. */
 export interface ProdutoPublico {
   codigo: string;
   nome: string;
@@ -103,6 +105,10 @@ export interface ProdutoPublico {
   destaque: boolean;
   lancamento: boolean;
   multiploVenda: number;
+  /** Preco de venda no site (ja com o desconto sobre o Mercado Livre). null = sob consulta. */
+  preco: number | null;
+  /** Pode ir para o carrinho: tem preco e estoque. */
+  compravel: boolean;
   /** Texto completo (so na pagina do produto). */
   descricao?: string;
 }

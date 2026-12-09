@@ -18,6 +18,37 @@
 
   const zapSvg = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2l-.4-.2Z"/></svg>`;
 
+  const dinheiro = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  // Carrinho: so codigos e quantidades, guardados no navegador. Preco e estoque valem sempre os do servidor.
+  const carrinho = {
+    ler() {
+      try {
+        const v = JSON.parse(localStorage.getItem('mcs-carrinho') || '[]');
+        return Array.isArray(v) ? v.filter((i) => i && typeof i.codigo === 'string' && i.quantidade > 0) : [];
+      } catch { return []; }
+    },
+    gravar(itens) {
+      try { localStorage.setItem('mcs-carrinho', JSON.stringify(itens)); } catch { /* navegacao privada */ }
+      carrinho.pintar();
+    },
+    por(codigo, quantidade) {
+      const itens = carrinho.ler();
+      const ja = itens.find((i) => i.codigo === codigo);
+      if (ja) ja.quantidade += quantidade; else itens.push({ codigo, quantidade });
+      carrinho.gravar(itens);
+    },
+    mudar(codigo, quantidade) {
+      carrinho.gravar(carrinho.ler().map((i) => (i.codigo === codigo ? { codigo, quantidade } : i)).filter((i) => i.quantidade > 0));
+    },
+    limpar() { carrinho.gravar([]); },
+    total() { return carrinho.ler().reduce((s, i) => s + i.quantidade, 0); },
+    pintar() {
+      const n = carrinho.total();
+      document.querySelectorAll('[data-carrinho-n]').forEach((el) => { el.textContent = n > 99 ? '99+' : String(n); el.hidden = n === 0; });
+    },
+  };
+
   let site = null;
   async function carregarSite() {
     if (!site) site = await api('/api/site').catch(() => ({ empresa: 'MCS', whatsapp: '', tiposCliente: [], categorias: [] }));
@@ -57,7 +88,10 @@
             <button type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
           </form>
           <div class="topo-acoes">
-            <a class="btn btn-faixa" href="/cadastro">${ic('user')}<span>Criar cadastro</span></a>
+            ${site?.loja?.ligada
+              ? `<a class="btn btn-linha so-largo" href="/cadastro">${ic('user')}<span>Criar cadastro</span></a>
+                 <a class="btn btn-faixa btn-carrinho" href="/carrinho" aria-label="Carrinho">${ic('shopping-cart')}<span>Carrinho</span><b data-carrinho-n hidden>0</b></a>`
+              : `<a class="btn btn-faixa" href="/cadastro">${ic('user')}<span>Criar cadastro</span></a>`}
           </div>
         </div>
         <nav class="menu" aria-label="Principal"><div class="wrap menu-linha">
@@ -80,6 +114,7 @@
     const ajustar = () => { if (dep.hasAttribute('data-inicio')) dep.open = largo.matches; };
     ajustar();
     largo.addEventListener('change', ajustar);
+    carrinho.pintar();
     document.addEventListener('click', (e) => { if (dep.open && !dep.contains(e.target) && !(dep.hasAttribute('data-inicio') && largo.matches)) dep.open = false; });
   }
 
@@ -108,7 +143,8 @@
               <li><a href="/catalogo?estoque=1">Com estoque</a></li></ul></div>
             <div><h3>Sua conta</h3><ul>
               <li><a href="/cadastro">Criar cadastro</a></li>
-              <li><a href="/como-comprar">Como comprar</a></li></ul></div>
+              <li><a href="/como-comprar">Como comprar</a></li>
+              ${site?.loja?.ligada ? '<li><a href="/carrinho">Carrinho</a></li>' : ''}</ul></div>
             <div><h3>Atendimento</h3><ul>
               <li><strong>Suporte e vendas</strong></li>
               ${zap ? `<li><a href="${zap}" target="_blank" rel="noopener">WhatsApp${site?.telefone ? ` ${esc(site.telefone)}` : ''}</a></li>` : site?.telefone ? `<li>${esc(site.telefone)}</li>` : ''}
@@ -139,7 +175,7 @@
           <span class="produto-codigo">Cód. ${esc(p.codigo)}</span>
           <div class="produto-rodape">
             <span class="disp disp-${d.faixa}">${esc(d.rotulo)}${d.quantidade != null ? ` (${d.quantidade})` : ''}</span>
-            <span class="preco-fechado">Ver produto${ic('arrow-right')}</span>
+            ${p.preco != null && p.compravel ? `<span class="produto-preco">${dinheiro(p.preco)}</span>` : `<span class="preco-fechado">Ver produto${ic('arrow-right')}</span>`}
           </div>
         </div>
       </a>`;
@@ -159,6 +195,9 @@
     await carregarSite();
     montarTopo(atual);
     montarRodape();
+    // Textos que mudam quando a compra pelo site está ligada.
+    const ligada = !!site?.loja?.ligada;
+    document.querySelectorAll('[data-loja]').forEach((el) => { el.hidden = (el.dataset.loja === 'sim') !== ligada; });
     // Sombra no cabecalho fixo depois que a pagina rola (sem ouvir o evento de rolagem).
     const topo = document.querySelector('.topo');
     if (topo && 'IntersectionObserver' in window) {
@@ -170,5 +209,5 @@
     return site;
   }
 
-  window.MCS = { esc, api, iniciar, cartao, linkZap, revelar, ic, get site() { return site; } };
+  window.MCS = { esc, api, iniciar, cartao, linkZap, revelar, ic, dinheiro, carrinho, get site() { return site; } };
 })();

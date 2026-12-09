@@ -16,6 +16,11 @@ import { fotosDoProduto, raioX } from './core/catalogo';
 import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
 import type { ConteudoProduto } from './core/tipos';
+import { faltaParaVender, lojaLigada, montarCarrinho } from './loja/carrinho';
+import { cotarFrete } from './loja/frete';
+import { acharPedido, cancelarPedido, conferirPagamento, criarEncomenda, criarPedido, enviarAoTiny, marcarEncomenda, pedidoParaCliente, receberAvisoMp } from './loja/pedidos';
+import { ErroLoja } from './loja/tipos';
+import { listarEncomendas, listarPedidos } from './core/store';
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
@@ -122,6 +127,9 @@ export async function buildServer() {
   app.get('/produto/:codigo', pagina('produto.html'));
   app.get('/cadastro', pagina('cadastro.html'));
   app.get('/como-comprar', pagina('como-comprar.html'));
+  app.get('/carrinho', pagina('carrinho.html'));
+  app.get('/finalizar', pagina('finalizar.html'));
+  app.get('/pedido/:numero', pagina('pedido.html'));
   app.get('/painel', pagina('painel.html'));
 
   app.get('/health', async () => ({
@@ -143,6 +151,7 @@ export async function buildServer() {
     estoqueExibicao: config.estoqueExibicao,
     versao: config.appVersion,
     tiposCliente: TIPOS_CLIENTE,
+    loja: { ligada: lojaLigada(), desconto: config.descontoMl },
     demo: fonte().demo,
     categorias: categoriasMenu(12),
   }));
@@ -208,6 +217,99 @@ export async function buildServer() {
     }
   });
 
+  // ---------------- Loja: carrinho, frete, pedido e pagamento ----------------
+  const erroLoja = (err: unknown, reply: FastifyReply, onde: string) => {
+    if (err instanceof ErroLoja) return reply.code(err.status).send({ erro: err.message });
+    logger.error(`[LOJA] ${onde}:`, err);
+    return reply.code(500).send({ erro: 'Não foi possível concluir agora. Tente de novo em instantes.' });
+  };
+
+  /** Confere o carrinho do navegador: preco, estoque e quantidade valem os do servidor. */
+  app.post('/api/carrinho', async (req) => {
+    const b = (req.body || {}) as Record<string, unknown>;
+    const c = montarCarrinho(b.itens);
+    return {
+      ligada: lojaLigada(),
+      subtotal: c.subtotal,
+      avisos: c.avisos,
+      itens: c.linhas.map(({ codigo, nome, quantidade, precoUnitario, total, imagem, multiplo }) => ({ codigo, nome, quantidade, precoUnitario, total, imagem, multiplo })),
+    };
+  });
+
+  app.post('/api/frete', async (req, reply) => {
+    if (!limitar(req, 120)) return reply.code(429).send({ erro: 'Muitas consultas de frete. Tente de novo mais tarde.' });
+    const b = (req.body || {}) as Record<string, unknown>;
+    try {
+      const c = montarCarrinho(b.itens);
+      return { opcoes: await cotarFrete(String(b.cep ?? ''), c.linhas), subtotal: c.subtotal };
+    } catch (err) {
+      return erroLoja(err, reply, 'frete');
+    }
+  });
+
+  /** Endereco pelo CEP, para o cliente nao digitar tudo. Se o servico falhar, ele preenche a mao. */
+  app.get('/api/cep/:cep', async (req, reply) => {
+    const cep = String((req.params as { cep: string }).cep).replace(/\D/g, '');
+    if (cep.length !== 8) return reply.code(400).send({ erro: 'CEP inválido.' });
+    if (!limitar(req, 120)) return reply.code(429).send({ erro: 'Muitas consultas.' });
+    try {
+      const res = await fetch(`https://brasilapi.com.br/api/cep/v1/${cep}`, { headers: { Accept: 'application/json', 'User-Agent': 'portal-b2b' }, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return reply.code(404).send({ erro: 'Não achamos este CEP. Preencha o endereço abaixo.' });
+      const d = (await res.json()) as Record<string, unknown>;
+      return { rua: texto(d.street, 120) ?? '', bairro: texto(d.neighborhood, 80) ?? '', cidade: texto(d.city, 80) ?? '', uf: texto(d.state, 2) ?? '' };
+    } catch {
+      return reply.code(503).send({ erro: 'Não conseguimos buscar o CEP. Preencha o endereço abaixo.' });
+    }
+  });
+
+  app.post('/api/pedidos', async (req, reply) => {
+    if (!limitar(req, 20)) return reply.code(429).send({ erro: 'Muitas tentativas. Tente de novo mais tarde.' });
+    const b = (req.body || {}) as Record<string, unknown>;
+    if (b.site) return reply.code(200).send({ ok: true }); // campo-isca contra robo
+    try {
+      const p = await criarPedido(b);
+      return { ok: true, numero: p.numero, chave: p.chave, total: p.total, pagar: p.mp.linkPagamento };
+    } catch (err) {
+      return erroLoja(err, reply, 'pedido');
+    }
+  });
+
+  app.get('/api/pedidos/:numero', async (req, reply) => {
+    const { numero } = req.params as { numero: string };
+    const chave = String((req.query as Record<string, string | undefined>).chave ?? '');
+    let p = acharPedido(numero);
+    // Mesma resposta para pedido inexistente e chave errada, para ninguem descobrir numeros validos.
+    if (!p || chave.length !== p.chave.length || !crypto.timingSafeEqual(Buffer.from(chave), Buffer.from(p.chave))) {
+      return reply.code(404).send({ erro: 'Pedido não encontrado. Confira o link que você recebeu.' });
+    }
+    if (p.situacao === 'aguardando_pagamento') p = (await conferirPagamento(p.numero)) ?? p;
+    return pedidoParaCliente(p);
+  });
+
+  /** Aviso do Mercado Pago. Responde rapido e confere o pagamento direto no Mercado Pago depois. */
+  app.all('/api/mp/webhook', async (req, reply) => {
+    const b = (req.body || {}) as any;
+    const q = req.query as Record<string, string | undefined>;
+    const tipo = b?.type ?? q.type ?? q.topic;
+    const id = String(b?.data?.id ?? q['data.id'] ?? q.id ?? '');
+    if (tipo === 'payment' && /^\d{1,30}$/.test(id)) {
+      receberAvisoMp(id).catch((e) => logger.warn('[LOJA] aviso do Mercado Pago:', (e as Error).message));
+    }
+    return reply.code(200).send({ ok: true });
+  });
+
+  app.post('/api/encomendas', async (req, reply) => {
+    if (!limitar(req, 10)) return reply.code(429).send({ erro: 'Muitas tentativas. Tente de novo mais tarde.' });
+    const b = (req.body || {}) as Record<string, unknown>;
+    if (b.site) return reply.code(200).send({ ok: true });
+    try {
+      await criarEncomenda(b);
+      return { ok: true };
+    } catch (err) {
+      return erroLoja(err, reply, 'encomenda');
+    }
+  });
+
   // ---------------- Login no Tiny ----------------
   app.post('/api/painel/tiny/login-url', { preHandler: exigirAdmin }, async (_req, reply) => {
     if (!config.tinyClientId) return reply.code(400).send({ erro: 'Defina TINY_CLIENT_ID e TINY_CLIENT_SECRET no servidor.' });
@@ -256,6 +358,18 @@ export async function buildServer() {
           comFotoNoTiny: visiveis.filter((p) => p.imagensTiny.length > 0).length,
           semAplicacao: visiveis.filter((p) => !conteudo[p.codigo.toUpperCase()]?.aplicacoes?.length).length,
           cadastrosPendentes: listarCadastros().filter((c) => c.situacao === 'pendente').length,
+          comPreco: visiveis.filter((p) => typeof p.ml?.preco === 'number').length,
+          pedidosPagos: listarPedidos().filter((p) => p.situacao === 'pago').length,
+          pedidosForaDoTiny: listarPedidos().filter((p) => p.situacao === 'pago' && !p.tiny.pedidoId).length,
+          encomendasNovas: listarEncomendas().filter((e) => e.situacao === 'nova').length,
+        },
+        loja: {
+          ligada: lojaLigada(),
+          falta: faltaParaVender(),
+          desconto: config.descontoMl,
+          tinyPedidos: config.tinyPedidos,
+          tinyCanal: !!config.tinyEcommerceId,
+          tinySituacao: config.tinySituacaoPedido,
         },
         regras: {
           visibilidade: config.visibilidade,
@@ -374,6 +488,36 @@ export async function buildServer() {
       } catch (err) {
         if (err instanceof ErroCadastro) return reply.code(err.status).send({ erro: err.message });
         throw err;
+      }
+    });
+
+    painel.get('/api/painel/pedidos', async () => ({ itens: listarPedidos().slice(0, 300).map(({ chave, ...p }) => ({ ...p, link: `/pedido/${p.numero}?chave=${chave}` })) }));
+
+    painel.post('/api/painel/pedidos/:numero/:acao', async (req, reply) => {
+      const { numero, acao } = req.params as { numero: string; acao: string };
+      try {
+        if (acao === 'tiny') {
+          if (!tinyConectado()) return reply.code(400).send({ erro: 'Conecte o Tiny primeiro.' });
+          const p = await enviarAoTiny(numero);
+          return p.tiny.pedidoId ? { ok: true, tiny: p.tiny } : reply.code(502).send({ erro: p.tiny.erro });
+        }
+        if (acao === 'conferir') return { ok: true, situacao: (await conferirPagamento(numero, true))?.situacao };
+        if (acao === 'cancelar') return { ok: true, situacao: cancelarPedido(numero).situacao };
+        return reply.code(400).send({ erro: 'Ação inválida.' });
+      } catch (err) {
+        return erroLoja(err, reply, 'painel pedidos');
+      }
+    });
+
+    painel.get('/api/painel/encomendas', async () => ({ itens: listarEncomendas().slice(0, 300) }));
+
+    painel.post('/api/painel/encomendas/:id', async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const situacao = (req.body as any)?.situacao === 'nova' ? 'nova' : 'atendida';
+      try {
+        return { ok: true, encomenda: marcarEncomenda(id, situacao) };
+      } catch (err) {
+        return erroLoja(err, reply, 'painel encomendas');
       }
     });
 

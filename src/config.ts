@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v18 (2026-12-08)',
+  appVersion: 'v19 (2026-12-09)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -85,6 +85,29 @@ export const config = {
   empresaCnpj: process.env.EMPRESA_CNPJ || '39.501.387/0001-03',
   empresaEndereco: process.env.EMPRESA_ENDERECO || '',
 
+  // ---------------- Loja (venda direta no site) ----------------
+  /** Preco do site = preco do anuncio no Mercado Livre menos este desconto (em %). */
+  descontoMl: Math.min(90, Math.max(0, Number(process.env.B2B_DESCONTO_ML ?? 10) || 0)),
+  /** Mercado Pago (Checkout Pro): Access Token de producao da aplicacao. Sem ele o site nao vende, so mostra. */
+  mpAccessToken: process.env.MP_ACCESS_TOKEN || '',
+  /** Melhor Envio: token de acesso e CEP de onde os pedidos saem. */
+  melhorEnvioToken: process.env.MELHOR_ENVIO_TOKEN || '',
+  melhorEnvioUrl: (process.env.MELHOR_ENVIO_SANDBOX || '').toLowerCase() === 'true' ? 'https://sandbox.melhorenvio.com.br' : 'https://melhorenvio.com.br',
+  cepOrigem: (process.env.CEP_ORIGEM || '').replace(/\D/g, ''),
+  /** Medidas usadas no frete quando o produto nao tem peso ou tamanho no Tiny (kg e cm). */
+  pacotePadrao: {
+    peso: Number(process.env.FRETE_PESO_PADRAO || 0.5),
+    altura: Number(process.env.FRETE_ALTURA_PADRAO || 10),
+    largura: Number(process.env.FRETE_LARGURA_PADRAO || 15),
+    comprimento: Number(process.env.FRETE_COMPRIMENTO_PADRAO || 20),
+  },
+  /** Pedido pago vira pedido no Tiny. Desligue com TINY_PEDIDOS=false para lancar a mao. */
+  tinyPedidos: (process.env.TINY_PEDIDOS || 'true').toLowerCase() !== 'false',
+  /** Id do canal de venda (e-commerce) do site no Tiny. Em branco, o pedido entra sem canal. */
+  tinyEcommerceId: (process.env.TINY_ECOMMERCE_ID || '').replace(/\D/g, ''),
+  /** Situacao com que o pedido pago entra no Tiny: 0 em aberto (padrao), 3 aprovado. */
+  tinySituacaoPedido: Number(process.env.TINY_SITUACAO_PEDIDO ?? 0) || 0,
+
   /** Aviso de cadastro novo no Telegram (opcional). */
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
@@ -94,6 +117,8 @@ export const config = {
   produtosPath: path.join(dataDir, 'produtos.json'),
   conteudoPath: path.join(dataDir, 'conteudo.json'),
   cadastrosPath: path.join(dataDir, 'cadastros.json'),
+  pedidosPath: path.join(dataDir, 'pedidos.json'),
+  encomendasPath: path.join(dataDir, 'encomendas.json'),
   syncStatePath: path.join(dataDir, 'sync.json'),
   mediaDir: path.join(dataDir, 'media'),
 };
