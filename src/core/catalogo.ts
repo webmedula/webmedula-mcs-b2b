@@ -123,6 +123,20 @@ export function montarFicha(p: ProdutoSync, c: ConteudoProduto | undefined): Ite
   return f;
 }
 
+/** Preco de venda no site: o do anuncio do Mercado Livre menos o desconto configurado. */
+export function precoDoSite(p: ProdutoSync): number | null {
+  const ml = p.ml?.preco;
+  if (typeof ml !== 'number' || !(ml > 0)) return null;
+  return Math.round(ml * (100 - config.descontoMl)) / 100;
+}
+
+/** Quantas unidades podem ser compradas agora (0 = sem preco ou sem estoque). Fica so no servidor. */
+export function maximoCompravel(p: ProdutoSync, c: ConteudoProduto | undefined): number {
+  const disponivel = p.estoque?.disponivel ?? 0;
+  const multiplo = Math.max(1, c?.multiploVenda ?? 1);
+  return precoDoSite(p) != null && disponivel > 0 ? Math.floor(disponivel / multiplo) * multiplo : 0;
+}
+
 export function paraPublico(p: ProdutoSync, c: ConteudoProduto | undefined, agora = Date.now()): ProdutoPublico {
   const linha = c?.linha?.trim() || linhaDaCategoria(categoriaDoProduto(p));
   const disponivel = p.estoque?.disponivel ?? null;
@@ -131,6 +145,8 @@ export function paraPublico(p: ProdutoSync, c: ConteudoProduto | undefined, agor
     !p.estoqueEm || agora - new Date(p.estoqueEm).getTime() > config.estoqueVelhoMinutos * 60 * 1000;
   const imagens = (c?.imagens?.length ? c.imagens : fotosDoProduto(p)).map((f) => (f.startsWith('/') ? f : `/media/${f}`));
   const trintaDias = 30 * 24 * 60 * 60 * 1000;
+  const preco = precoDoSite(p);
+  const multiplo = Math.max(1, c?.multiploVenda ?? 1);
   return {
     codigo: p.codigo,
     nome: c?.nome?.trim() || p.descricao,
@@ -153,7 +169,9 @@ export function paraPublico(p: ProdutoSync, c: ConteudoProduto | undefined, agor
     },
     destaque: !!c?.destaque,
     lancamento: c?.lancamento ?? agora - new Date(p.criadoEm).getTime() < trintaDias,
-    multiploVenda: Math.max(1, c?.multiploVenda ?? 1),
+    multiploVenda: multiplo,
+    preco,
+    compravel: maximoCompravel(p, c) > 0,
   };
 }
 

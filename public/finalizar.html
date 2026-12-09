@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Finalizar compra · MCS</title>
+  <link rel="preload" href="/fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <meta name="theme-color" content="#161b22">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <div id="topo"></div>
+  <main>
+    <div class="pagina-topo">
+      <div class="wrap">
+        <div class="trilha"><a href="/">Início</a> / <a href="/carrinho">Carrinho</a> / Finalizar</div>
+        <h1 style="font-size:clamp(1.6rem,3vw,2.4rem)">Finalizar compra</h1>
+        <p>Preencha os dados, escolha a entrega e pague pelo Mercado Pago.</p>
+      </div>
+    </div>
+    <div class="wrap loja-grade" id="finalizar">
+      <form class="form-caixa" id="form" novalidate>
+        <div id="msg"></div>
+        <h2 class="etapa"><span>1</span>Seus dados</h2>
+        <div class="duas">
+          <div class="campo"><label for="nome">Nome completo ou razão social</label><input id="nome" name="nome" autocomplete="name" required></div>
+          <div class="campo"><label for="documento">CPF ou CNPJ</label><input id="documento" name="documento" inputmode="numeric" autocomplete="off" placeholder="Só os números" required></div>
+          <div class="campo"><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" required></div>
+          <div class="campo"><label for="telefone">Telefone ou WhatsApp</label><input id="telefone" name="telefone" type="tel" autocomplete="tel" placeholder="(00) 00000-0000" required></div>
+        </div>
+        <h2 class="etapa"><span>2</span>Endereço de entrega</h2>
+        <div class="duas">
+          <div class="campo"><label for="cep">CEP</label><input id="cep" name="cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9" required><span class="ajuda" id="cep-ajuda">Digite o CEP para preencher o endereço e calcular o frete.</span></div>
+          <div class="campo"><label for="rua">Rua</label><input id="rua" name="rua" autocomplete="address-line1" required></div>
+          <div class="campo"><label for="numero">Número</label><input id="numero" name="numero" required></div>
+          <div class="campo"><label for="complemento">Complemento <span class="muted">(opcional)</span></label><input id="complemento" name="complemento" autocomplete="address-line2"></div>
+          <div class="campo"><label for="bairro">Bairro</label><input id="bairro" name="bairro" required></div>
+          <div class="campo campo-cidade"><div><label for="cidade">Cidade</label><input id="cidade" name="cidade" autocomplete="address-level2" required></div><div><label for="uf">UF</label><input id="uf" name="uf" maxlength="2" autocomplete="address-level1" required></div></div>
+        </div>
+        <h2 class="etapa"><span>3</span>Entrega</h2>
+        <div id="fretes" class="fretes"><p class="muted" style="margin:0">Informe o CEP para ver as opções de entrega.</p></div>
+        <div class="campo" style="margin-top:18px"><label for="observacao">Recado para a MCS <span class="muted">(opcional)</span></label><textarea id="observacao" name="observacao" rows="2"></textarea></div>
+        <input class="isca" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+      </form>
+      <aside class="resumo" id="resumo"><p class="muted">Carregando…</p></aside>
+    </div>
+  </main>
+  <div id="rodape"></div>
+  <script src="/js/comum.js"></script>
+  <script src="/js/finalizar.js"></script>
+</body>
+</html>
