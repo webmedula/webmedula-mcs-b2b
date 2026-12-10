@@ -51,6 +51,7 @@
     if (aba === 'pedidos') pedidos();
     if (aba === 'encomendas') encomendas();
     if (aba === 'abandonados') abandonados();
+    if (aba === 'visitas') visitas();
   }
 
   function abrir() {
@@ -335,6 +336,59 @@
     } catch (err) { aviso('erro', esc(err.message)); }
     pedidos();
   });
+
+  // ---------- Visitas ----------
+  let diasVisitas = 7;
+  document.querySelector('[data-painel="visitas"]').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dias]');
+    if (!b) return;
+    diasVisitas = Number(b.dataset.dias);
+    document.querySelectorAll('[data-dias]').forEach((x) => {
+      const ativo = x === b;
+      x.className = `btn ${ativo ? 'btn-escuro' : 'btn-linha'} btn-pequeno`;
+      x.style.color = ativo ? '' : 'var(--tinta)';
+    });
+    visitas();
+  });
+  async function visitas() {
+    const r = await api(`/api/painel/visitas?dias=${diasVisitas}`).catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    const num = (n) => Number(n).toLocaleString('pt-BR');
+    const pct = (a, b) => (b > 0 ? `${((a / b) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '0%');
+    const dm = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+    const maxDia = Math.max(1, ...r.porDia.map((d) => d.visitantes));
+    const lista = (itens, vazio) => {
+      const m = Math.max(1, ...itens.map((i) => i.total));
+      return itens.map((i) => `<div class="vis-linha"><span title="${esc(i.nome)}">${esc(i.nome)}</span><strong>${num(i.total)}</strong><i><b style="width:${Math.round((i.total / m) * 100)}%"></b></i></div>`).join('') || `<p class="muted" style="margin:0">${vazio}</p>`;
+    };
+    const f = r.funil;
+    const etapas = [['Visitaram o site', f.visitantes], ['Viram algum produto', f.viuProduto], ['Puseram no carrinho', f.carrinho], ['Abriram o fechamento da compra', f.fechamento], ['Fizeram o pedido', f.pedidos], ['Pagaram', f.pagos]];
+    const aparelhos = r.celular + r.computador;
+    $('vis').innerHTML = `
+      <div class="cartoes">
+        <div class="cartao-num"><strong>${num(r.visitantes)}</strong><span>visitantes em ${r.dias} dias</span></div>
+        <div class="cartao-num"><strong>${num(r.paginas)}</strong><span>páginas vistas</span></div>
+        <div class="cartao-num"><strong>${pct(r.celular, aparelhos)}</strong><span>pelo celular</span></div>
+        <div class="cartao-num"><strong>${num(f.pagos)}</strong><span>pedidos pagos</span></div>
+        <div class="cartao-num"><strong>${pct(f.pagos, f.visitantes)}</strong><span>dos visitantes compraram</span></div>
+      </div>
+      <div class="vis-grade">
+        <div class="form-caixa" style="grid-column:1/-1">
+          <h3>Visitantes por dia</h3>
+          <div class="vis-barras" role="img" aria-label="Visitantes por dia">${r.porDia.map((d) => `<div style="height:${Math.max(d.visitantes ? 3 : 0, Math.round((d.visitantes / maxDia) * 100))}%" title="${dm(d.dia)}: ${num(d.visitantes)} visitante(s), ${num(d.paginas)} página(s)"></div>`).join('')}</div>
+          <div class="vis-eixo"><span>${dm(r.porDia[0].dia)}</span><span>maior dia: ${num(maxDia === 1 && !r.visitantes ? 0 : maxDia)}</span><span>${dm(r.porDia[r.porDia.length - 1].dia)}</span></div>
+        </div>
+        <div class="form-caixa">
+          <h3>Caminho até a compra</h3>
+          ${etapas.map(([nome, n]) => `<div class="vis-linha"><span>${nome}</span><strong>${num(n)} <span class="muted" style="font-weight:400">(${pct(n, f.visitantes)})</span></strong><i><b style="width:${f.visitantes ? Math.min(100, Math.round((n / f.visitantes) * 100)) : 0}%"></b></i></div>`).join('')}
+        </div>
+        <div class="form-caixa"><h3>De onde vieram</h3>${lista(r.origens, 'Ainda sem visitas no período.')}</div>
+        <div class="form-caixa"><h3>Produtos mais vistos</h3>${lista(r.produtosMaisVistos, 'Nenhum produto visto no período.')}</div>
+        <div class="form-caixa"><h3>Páginas mais vistas</h3>${lista(r.paginasMaisVistas, 'Ainda sem visitas no período.')}</div>
+      </div>
+      <p class="muted" style="margin-top:16px;font-size:.9rem">Contagem própria do site, sem cookies. O visitante é contado uma vez por dia; quem volta em outro dia conta de novo. Robôs de busca não entram. A contagem começou quando esta versão foi implantada.
+      ${r.medicao.ga4 || r.medicao.clarity ? `Também ligados: ${[r.medicao.ga4 && 'Google Analytics', r.medicao.clarity && 'Microsoft Clarity'].filter(Boolean).join(' e ')} (para quem aceita os cookies).` : 'Google Analytics e Microsoft Clarity ainda não estão ligados (variáveis GA4_ID e CLARITY_ID no Easypanel).'}</p>`;
+  }
 
   // ---------- Carrinhos abandonados ----------
   function zap(a) {

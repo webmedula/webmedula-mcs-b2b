@@ -21,6 +21,7 @@ import { cotarFrete } from './loja/frete';
 import { acharPedido, cancelarPedido, conferirPagamento, criarEncomenda, criarPedido, enviarAoTiny, marcarEncomenda, pedidoParaCliente, receberAvisoMp } from './loja/pedidos';
 import { ErroLoja } from './loja/tipos';
 import { listarEncomendas, listarPedidos } from './core/store';
+import { registrarVisita, resumoVisitas } from './core/visitas';
 import { apagarAbandonado, fecharRascunho, listaDeAbandonados, marcarAbandonado, registrarRascunho } from './loja/abandonados';
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -153,6 +154,7 @@ export async function buildServer() {
     versao: config.appVersion,
     tiposCliente: TIPOS_CLIENTE,
     loja: { ligada: lojaLigada(), desconto: config.descontoMl },
+    medicao: { ga4: config.ga4Id, clarity: config.clarityId },
     demo: fonte().demo,
     categorias: categoriasMenu(12),
   }));
@@ -298,6 +300,28 @@ export async function buildServer() {
       receberAvisoMp(id).catch((e) => logger.warn('[LOJA] aviso do Mercado Pago:', (e as Error).message));
     }
     return reply.code(200).send({ ok: true });
+  });
+
+  // v24: contagem de visitas propria, sem cookies. Nunca devolve erro para nao atrapalhar a pagina.
+  app.post('/api/visita', async (req, reply) => {
+    if (!limitar(req, 600)) return reply.code(204).send();
+    const b = (req.body || {}) as Record<string, unknown>;
+    try {
+      let hostDoSite = '';
+      try { hostDoSite = new URL(config.publicUrl).hostname; } catch { hostDoSite = String(req.headers.host ?? '').split(':')[0]; }
+      registrarVisita({
+        tipo: b.tipo === 'carrinho' ? 'carrinho' : 'pagina',
+        caminho: String(b.caminho ?? ''),
+        referencia: String(b.referencia ?? '').slice(0, 300),
+        campanha: String(b.campanha ?? '').slice(0, 60),
+        ip: req.ip,
+        navegador: String(req.headers['user-agent'] ?? '').slice(0, 300),
+        hostDoSite,
+      });
+    } catch (err) {
+      logger.warn('[VISITAS]', (err as Error).message);
+    }
+    return reply.code(204).send();
   });
 
   // v22: guarda o contato e o carrinho de quem esta preenchendo o fechamento (carrinho abandonado).
@@ -525,6 +549,11 @@ export async function buildServer() {
         return erroLoja(err, reply, 'painel pedidos');
       }
     });
+
+    painel.get('/api/painel/visitas', async (req) => ({
+      ...resumoVisitas(Number((req.query as { dias?: string })?.dias) || 7, listarPedidos()),
+      medicao: { ga4: !!config.ga4Id, clarity: !!config.clarityId },
+    }));
 
     painel.get('/api/painel/abandonados', async () => ({ itens: listaDeAbandonados().slice(0, 300), minutos: config.abandonoMinutos, dias: config.abandonoDias }));
 
