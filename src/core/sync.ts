@@ -6,7 +6,7 @@ import { loadToken } from '../oauth/tokenStore';
 import { anunciosLigados, lerAnuncios, lerDescricao, type AnuncioDoSku } from '../ml/anuncios';
 import { lerArvoreCategorias, lerDetalhe, lerEstoque, listarProdutos, type ProdutoTinyDetalhe } from '../tiny/produtos';
 import { dentroDaCategoriaSite, estaVisivel, foraDoPortal, slugify } from './catalogo';
-import { conteudoDe, lerEstado, salvarEstado, salvarProdutos, todosProdutos } from './store';
+import { conteudoDe, lerEscolhas, lerEstado, salvarEstado, salvarListaTiny, salvarProdutos, todosProdutos } from './store';
 import type { ProdutoSync } from './tipos';
 
 /**
@@ -181,6 +181,10 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
   let parcial: (() => ProdutoSync[]) | null = null;
   try {
     const lista = await listarProdutos(config.syncLimiteProdutos, (n) => salvarEstado({ lidosNoTiny: n }));
+    // v25: a lista inteira fica guardada para a tela "Escolher produtos" do painel.
+    if (lista.length) salvarListaTiny(lista.filter((r) => r.id).map((r) => ({ id: r.id, codigo: r.codigo, descricao: r.descricao, tipo: r.tipo, situacao: r.situacao })));
+    const escolhas = lerEscolhas();
+    let tiradosNoPainel = 0;
     const atuais = new Map(todosProdutos().map((p) => [p.id, p]));
     parcial = () => [...atuais.values()];
     const vistos = new Set<string>();
@@ -224,22 +228,31 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
     for (const r of lista) {
       if (pararPedido) throw new SyncInterrompida();
       if (!r.id) continue;
+      // v25: escolha do painel vale mais que as regras. Tirado: nem le. Colocado: entra mesmo fora das regras.
+      const escolha = escolhas[r.id];
+      if (escolha && !escolha.entra) {
+        if (r.situacao === 'A') tiradosNoPainel++;
+        apagarFotos(atuais.get(r.id));
+        atuais.delete(r.id);
+        continue;
+      }
+      const escolhido = !!escolha;
       // Fora das regras do portal (tipo ou comeco do nome): nao le detalhe, nao baixa foto, nao guarda.
       // Fora da categoria do site, ja conferido numa rodada anterior e sem alteracao desde entao.
-      if (!esquecerCategoria && foraAntes[r.id] === `C|${r.dataAlteracao ?? ''}`) {
+      if (!escolhido && !esquecerCategoria && foraAntes[r.id] === `C|${r.dataAlteracao ?? ''}`) {
         foraIds[r.id] = foraAntes[r.id];
         if (r.situacao === 'A') foraCategoria++;
         continue;
       }
       const jaConferido = foraAntes[r.id] !== undefined && foraAntes[r.id] === (r.dataAlteracao ?? '');
-      if (jaConferido || foraDoPortal(r.tipo, r.descricao, r.codigo)) {
+      if (!escolhido && (jaConferido || foraDoPortal(r.tipo, r.descricao, r.codigo))) {
         foraIds[r.id] = r.dataAlteracao ?? '';
         if (r.situacao === 'A') ignorados++;
         apagarFotos(atuais.get(r.id));
         atuais.delete(r.id);
         continue;
       }
-      if (anuncios && !anuncios.has((r.codigo || '').trim().toUpperCase())) {
+      if (!escolhido && anuncios && !anuncios.has((r.codigo || '').trim().toUpperCase())) {
         if (r.situacao === 'A') semAnuncio++;
         apagarFotos(atuais.get(r.id));
         atuais.delete(r.id);
@@ -279,7 +292,7 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
       }
       detalhes++;
       // A lista nem sempre traz o tipo: confere de novo com o detalhe antes de baixar fotos.
-      if (foraDoPortal(d.tipo, d.descricao, d.codigo)) {
+      if (!escolhido && foraDoPortal(d.tipo, d.descricao, d.codigo)) {
         foraIds[r.id] = r.dataAlteracao ?? '';
         if (d.situacao === 'A') ignorados++;
         apagarFotos(antigo);
@@ -290,7 +303,7 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
       // Categoria do site: quem nao esta nela (ou numa subcategoria) nao entra e nao e guardado.
       if (config.categoriaSite) {
         const caminho = (d.categoriaId && arvore?.get(d.categoriaId)) || d.categoria;
-        if (!dentroDaCategoriaSite(caminho)) {
+        if (!escolhido && !dentroDaCategoriaSite(caminho)) {
           foraIds[r.id] = `C|${r.dataAlteracao ?? ''}`;
           if (d.situacao === 'A') foraCategoria++;
           if (detalhes % 25 === 0) salvarEstado({ detalhesLidos: detalhes, foraCategoria });

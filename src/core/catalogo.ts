@@ -1,4 +1,5 @@
 import { config } from '../config';
+import { lerEscolhas } from './store';
 import type { ConteudoProduto, FaixaEstoque, ItemFicha, ProdutoPublico, ProdutoSync } from './tipos';
 
 export function slugify(s: string): string {
@@ -37,6 +38,9 @@ export function fotosDoProduto(p: ProdutoSync): string[] {
 /** Categoria do produto: a do Tiny e, na falta dela, a do anuncio. */
 export function categoriaDoProduto(p: ProdutoSync): string | null {
   // A categoria que escolhe os produtos do site ("Site MCS") nao e departamento: sai da frente do caminho.
+  // v25: departamento escolhido no painel vale mais que a categoria do Tiny e a do anuncio.
+  const escolhido = lerEscolhas()[p.id];
+  if (escolhido?.entra && escolhido.departamento) return escolhido.departamento;
   const tiny = config.categoriaSite ? dentroDaCategoriaSite(p.categoria)?.resto ?? p.categoria : p.categoria;
   return tiny || p.ml?.categoria || null;
 }
@@ -105,8 +109,11 @@ export function estaVisivel(p: ProdutoSync, c: ConteudoProduto | undefined): boo
   if (p.situacao !== 'A') return false;
   if (!p.codigo) return false;
   if (c?.visivel === false) return false;
-  if (foraDoPortal(p.tipo, p.descricao, p.codigo)) return false;
-  if (config.categoriasPermitidas.length) {
+  // v25: escolha do painel. "Tirar do site" vale na hora; "colocar no site" passa por cima das regras de tipo, nome e categoria.
+  const escolha = lerEscolhas()[p.id];
+  if (escolha && !escolha.entra) return false;
+  if (!escolha && foraDoPortal(p.tipo, p.descricao, p.codigo)) return false;
+  if (!escolha && config.categoriasPermitidas.length) {
     const cat = semAcento(categoriaDoProduto(p) || '');
     if (!config.categoriasPermitidas.some((n) => cat.includes(semAcento(n)))) return false;
   }

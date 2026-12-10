@@ -56,6 +56,27 @@ let pedidos: Pedido[] | null = null;
 let encomendas: Encomenda[] | null = null;
 let abandonados: CarrinhoAbandonado[] | null = null;
 
+/** v25: linha da lista completa do Tiny, guardada para a tela "Escolher produtos" do painel. */
+export interface ItemListaTiny {
+  id: string;
+  codigo: string;
+  descricao: string;
+  tipo: string;
+  situacao: string;
+}
+
+/**
+ * v25: escolha feita no painel para um produto do Tiny (chave: id do Tiny).
+ * entra=true poe no site mesmo fora das regras; entra=false tira do site mesmo dentro delas.
+ */
+export interface Escolha {
+  entra: boolean;
+  departamento: string;
+  em: string;
+}
+let listaTiny: ItemListaTiny[] | null = null;
+let escolhas: Record<string, Escolha> | null = null;
+
 export function todosProdutos(): ProdutoSync[] {
   if (!produtos) produtos = lerJson(config.produtosPath, {});
   return Object.values(produtos);
@@ -136,6 +157,26 @@ export function salvarAbandonados(lista: CarrinhoAbandonado[]): void {
   gravarJson(config.abandonadosPath, lista);
 }
 
+export function lerListaTiny(): ItemListaTiny[] {
+  if (!listaTiny) listaTiny = lerJson(config.listaTinyPath, []);
+  return listaTiny;
+}
+
+export function salvarListaTiny(lista: ItemListaTiny[]): void {
+  listaTiny = lista;
+  gravarJson(config.listaTinyPath, lista);
+}
+
+export function lerEscolhas(): Record<string, Escolha> {
+  if (!escolhas) escolhas = lerJson(config.escolhasPath, {});
+  return escolhas;
+}
+
+export function salvarEscolhas(mapa: Record<string, Escolha>): void {
+  escolhas = mapa;
+  gravarJson(config.escolhasPath, mapa);
+}
+
 export function lerEstado(): EstadoSync {
   if (!estado) estado = { ...estadoPadrao, ...lerJson(config.syncStatePath, {}) };
   return estado;
@@ -156,4 +197,6 @@ export function _resetarMemoria(): void {
   pedidos = null;
   encomendas = null;
   abandonados = null;
+  listaTiny = null;
+  escolhas = null;
 }

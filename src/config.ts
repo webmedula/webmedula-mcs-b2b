@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v24 (2026-12-10)',
+  appVersion: 'v25 (2026-12-10)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -126,6 +126,8 @@ export const config = {
   encomendasPath: path.join(dataDir, 'encomendas.json'),
   abandonadosPath: path.join(dataDir, 'abandonados.json'),
   visitasPath: path.join(dataDir, 'visitas.json'),
+  listaTinyPath: path.join(dataDir, 'tiny-lista.json'),
+  escolhasPath: path.join(dataDir, 'escolhas.json'),
   /** v24: opcionais. Com eles o site mostra o aviso de cookies e so carrega os dois depois do aceite. */
   ga4Id: /^G-[A-Z0-9]{4,20}$/.test((process.env.GA4_ID || '').trim()) ? (process.env.GA4_ID || '').trim() : '',
   clarityId: /^[a-z0-9]{6,20}$/.test((process.env.CLARITY_ID || '').trim()) ? (process.env.CLARITY_ID || '').trim() : '',
