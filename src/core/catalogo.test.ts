@@ -159,3 +159,33 @@ describe('categoria e anuncios do Mercado Livre', () => {
     }
   });
 });
+
+import { config as cfg } from '../config';
+import { categoriaDoProduto as catDo, dentroDaCategoriaSite, linhaDaCategoria as linhaDa, precoDoSite } from './catalogo';
+
+describe('categoria do site no Tiny', () => {
+  const p0: any = { categoria: null, ml: null, precoTiny: null };
+  it('so entra quem esta na categoria ou numa subcategoria dela', () => {
+    cfg.categoriaSite = 'Site MCS';
+    try {
+      expect(dentroDaCategoriaSite('Site MCS > Pet > Tapetes')).toEqual({ resto: 'Pet > Tapetes' });
+      expect(dentroDaCategoriaSite('site mcs')).toEqual({ resto: '' });
+      expect(dentroDaCategoriaSite('Site MCS >> Iluminação')).toEqual({ resto: 'Iluminação' });
+      expect(dentroDaCategoriaSite('Interno > Site MCS antigo')).toBeNull();
+      expect(dentroDaCategoriaSite(null)).toBeNull();
+      // A subcategoria vira o departamento; direto na raiz, vale a categoria do anuncio.
+      expect(linhaDa(catDo({ ...p0, categoria: 'Site MCS > Iluminação' }))).toBe('Iluminação');
+      expect(linhaDa(catDo({ ...p0, categoria: 'Site MCS > Pet > Tapetes' }))).toBe('Tapetes');
+      expect(catDo({ ...p0, categoria: 'Site MCS', ml: { categoria: 'Pet Shop > Cães' } })).toBe('Pet Shop > Cães');
+    } finally {
+      cfg.categoriaSite = '';
+    }
+    expect(dentroDaCategoriaSite('Qualquer')).toEqual({ resto: 'Qualquer' });
+  });
+
+  it('sem anuncio, o preco e o de venda do Tiny, sem desconto', () => {
+    expect(precoDoSite({ ...p0, precoTiny: 50 })).toBe(50);
+    expect(precoDoSite({ ...p0, precoTiny: 50, ml: { preco: 100 } })).toBe(90);
+    expect(precoDoSite(p0)).toBeNull();
+  });
+});

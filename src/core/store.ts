@@ -28,6 +28,10 @@ export interface EstadoSync {
   anunciosCasados?: number;
   /** Ativos do Tiny deixados de fora por nao terem anuncio (B2B_SO_COM_ANUNCIO). */
   semAnuncio?: number;
+  /** Ativos do Tiny deixados de fora por nao estarem na categoria do site (B2B_CATEGORIA_SITE). */
+  foraCategoria?: number;
+  /** Quando a memoria de quem esta fora da categoria foi montada do zero (refeita uma vez por dia). */
+  foraCategoriaEm?: string | null;
   anunciosErro?: string | null;
 }
 

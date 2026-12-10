@@ -12,6 +12,8 @@ export interface ProdutoSync {
   ncm: string | null;
   marca: string | null;
   categoria: string | null;
+  /** Preco de venda do cadastro do Tiny. Usado no site quando o produto nao tem anuncio no Mercado Livre. */
+  precoTiny?: number | null;
   pesoBruto: number | null;
   altura: number | null;
   largura: number | null;
