@@ -37,6 +37,7 @@
       const ja = itens.find((i) => i.codigo === codigo);
       if (ja) ja.quantidade += quantidade; else itens.push({ codigo, quantidade });
       carrinho.gravar(itens);
+      contar({ tipo: 'carrinho' });
     },
     mudar(codigo, quantidade) {
       carrinho.gravar(carrinho.ler().map((i) => (i.codigo === codigo ? { codigo, quantidade } : i)).filter((i) => i.quantidade > 0));
@@ -191,10 +192,65 @@
     raiz.querySelectorAll('[data-revela]:not(.visivel)').forEach((el) => obs.observe(el));
   }
 
+  // Contagem de visitas própria: sem cookies, só a página, de onde veio e o aparelho (somados por dia).
+  function contar(dados) {
+    try {
+      const corpo = JSON.stringify(dados);
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/visita', new Blob([corpo], { type: 'application/json' }));
+      else fetch('/api/visita', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corpo, keepalive: true }).catch(() => undefined);
+    } catch { /* a contagem nunca atrapalha a página */ }
+  }
+
+  // Google Analytics e Clarity: só existem se configurados (GA4_ID, CLARITY_ID) e só carregam depois do aceite.
+  function carregarMedicao(m) {
+    if (m.ga4) {
+      const sc = document.createElement('script');
+      sc.async = true;
+      sc.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(m.ga4)}`;
+      document.head.appendChild(sc);
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag('js', new Date());
+      window.gtag('config', m.ga4);
+    }
+    if (m.clarity) {
+      window.clarity = window.clarity || function () { (window.clarity.q = window.clarity.q || []).push(arguments); };
+      const sc = document.createElement('script');
+      sc.async = true;
+      sc.src = `https://www.clarity.ms/tag/${encodeURIComponent(m.clarity)}`;
+      document.head.appendChild(sc);
+    }
+  }
+  function medicao() {
+    const m = site?.medicao;
+    if (!m || (!m.ga4 && !m.clarity)) return;
+    let escolha = '';
+    try { escolha = localStorage.getItem('mcs-cookies') || ''; } catch { /* sem armazenamento */ }
+    if (escolha === 'sim') return carregarMedicao(m);
+    if (escolha === 'nao') return;
+    const aviso = document.createElement('div');
+    aviso.className = 'cookies';
+    aviso.setAttribute('role', 'dialog');
+    aviso.setAttribute('aria-label', 'Aviso de cookies');
+    aviso.innerHTML = `<p>Usamos cookies de medição (${[m.ga4 && 'Google Analytics', m.clarity && 'Microsoft Clarity'].filter(Boolean).join(' e ')}) para entender como o site é usado e melhorar a sua experiência. Você pode recusar e continuar navegando normalmente.</p>
+      <div><button class="btn btn-linha btn-pequeno" data-c="nao">Recusar</button><button class="btn btn-faixa btn-pequeno" data-c="sim">Aceitar</button></div>`;
+    aviso.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-c]');
+      if (!b) return;
+      try { localStorage.setItem('mcs-cookies', b.dataset.c); } catch { /* sem armazenamento */ }
+      aviso.remove();
+      if (b.dataset.c === 'sim') carregarMedicao(m);
+    });
+    document.body.appendChild(aviso);
+  }
+
   async function iniciar(atual) {
+    const q = new URLSearchParams(location.search);
+    contar({ tipo: 'pagina', caminho: location.pathname, referencia: document.referrer, campanha: q.get('utm_source') || (q.get('gclid') ? 'google' : q.get('fbclid') ? 'facebook' : '') });
     await carregarSite();
     montarTopo(atual);
     montarRodape();
+    medicao();
     // Textos que mudam quando a compra pelo site está ligada.
     const ligada = !!site?.loja?.ligada;
     document.querySelectorAll('[data-loja]').forEach((el) => { el.hidden = (el.dataset.loja === 'sim') !== ligada; });

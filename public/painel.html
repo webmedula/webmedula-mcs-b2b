@@ -30,6 +30,7 @@
         <button role="tab" data-aba="pedidos" aria-selected="false">Pedidos <span id="n-ped"></span></button>
         <button role="tab" data-aba="abandonados" aria-selected="false">Carrinhos abandonados <span id="n-aba"></span></button>
         <button role="tab" data-aba="encomendas" aria-selected="false">Encomendas <span id="n-enc"></span></button>
+        <button role="tab" data-aba="visitas" aria-selected="false">Visitas</button>
         <button role="tab" data-aba="cadastros" aria-selected="false">Cadastros <span id="n-pend"></span></button>
       </div>
       <div id="aviso"></div>
@@ -68,6 +69,15 @@
       <section data-painel="encomendas" hidden>
         <p class="muted">Pedidos de encomenda de produtos sem estoque. Fale com o cliente para combinar prazo e valor.</p>
         <div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Data</th><th>Produto</th><th>Qtd.</th><th>Cliente</th><th>Recado</th><th>Situação</th><th></th></tr></thead><tbody id="enc-lista"></tbody></table></div>
+      </section>
+      <section data-painel="visitas" hidden>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px">
+          <span class="muted">Período:</span>
+          <button class="btn btn-escuro btn-pequeno" data-dias="7">7 dias</button>
+          <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-dias="30">30 dias</button>
+          <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-dias="90">90 dias</button>
+        </div>
+        <div id="vis"></div>
       </section>
       <section data-painel="cadastros" hidden>
         <div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Data</th><th>Cliente</th><th>Contato</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody id="c-lista"></tbody></table></div>

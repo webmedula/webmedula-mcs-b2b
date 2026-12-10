@@ -721,3 +721,21 @@ dl.ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .linha-pedido .disp-ultimas { background: #fdf1df; } .linha-pedido .disp-consulta { background: var(--concreto); }
 .etiqueta { display: inline-block; padding: .2em .65em; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--concreto); white-space: nowrap; }
 .etiqueta-ok { background: #e7f5ec; color: #145c33; } .etiqueta-alerta { background: #fdf1df; color: #7a4a05; } .etiqueta-erro { background: #fdecea; color: #8e1b14; }
+
+/* v24: aviso de cookies (só aparece com Google Analytics ou Clarity configurados) e aba Visitas do painel */
+.cookies { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 60; max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid var(--borda); border-radius: 14px; box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .35); padding: 16px 18px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.cookies p { margin: 0; flex: 1 1 300px; font-size: .92rem; color: var(--tinta-2); }
+.cookies div { display: flex; gap: 8px; }
+.cookies .btn-linha { color: var(--tinta); }
+.vis-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.vis-grade h3 { margin: 0 0 12px; font-size: 1.05rem; }
+.vis-barras { display: flex; align-items: flex-end; gap: 3px; height: 150px; padding-top: 8px; }
+.vis-barras div { flex: 1 1 0; min-width: 2px; background: var(--faixa); border-radius: 3px 3px 0 0; }
+.vis-barras div:hover { background: var(--faixa-escura); }
+.vis-eixo { display: flex; justify-content: space-between; font-size: .8rem; color: var(--tinta-3); margin-top: 6px; }
+.vis-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 6px 0; font-size: .93rem; }
+.vis-linha span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vis-linha strong { font-variant-numeric: tabular-nums; }
+.vis-linha i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--faixa-fundo); display: block; overflow: hidden; }
+.vis-linha i b { display: block; height: 100%; background: var(--faixa); border-radius: 3px; }
+@media (max-width: 800px) { .vis-grade { grid-template-columns: minmax(0, 1fr); } }
