@@ -25,6 +25,8 @@ import { registrarVisita, resumoVisitas } from './core/visitas';
 import { escolher, listaParaEscolher } from './core/escolher';
 import { aplicarCupom, hojeBr, lerRegras, normalizarRegras, salvarRegras, slugDep } from './core/precos';
 import { departamentoDe, precoDoSite } from './core/catalogo';
+import { anunciosFora } from './core/anunciosFora';
+import { anunciosLigados, lerAnunciosCompleto } from './ml/anuncios';
 import { apagarAbandonado, fecharRascunho, listaDeAbandonados, marcarAbandonado, registrarRascunho } from './loja/abandonados';
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -384,6 +386,16 @@ export async function buildServer() {
       ...raioX(todosProdutos()),
       regras: { tiposOcultos: config.tiposOcultos, nomesOcultos: config.nomesOcultos, codigosPermitidos: config.codigosPermitidos, categorias: config.categoriasPermitidas },
     }));
+
+    // v29: anuncios ativos do ML que nao viraram produto no site, com o motivo.
+    painel.get('/api/painel/anuncios-fora', async (_req, reply) => {
+      if (!anunciosLigados()) return reply.code(400).send({ erro: 'A ligação com o analytics não está configurada (ML_ANALYTICS_URL).' });
+      try {
+        return anunciosFora(await lerAnunciosCompleto());
+      } catch (err) {
+        return reply.code(502).send({ erro: `Não consegui ler os anúncios no analytics: ${(err as Error).message}` });
+      }
+    });
 
     painel.get('/api/painel/status', async () => {
       const { produtos, conteudo, demo } = fonte();
