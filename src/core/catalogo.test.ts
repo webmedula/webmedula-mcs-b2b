@@ -183,6 +183,31 @@ describe('categoria do site no Tiny', () => {
     expect(dentroDaCategoriaSite('Qualquer')).toEqual({ resto: 'Qualquer' });
   });
 
+  it('varias categorias (separadas por ;): a propria categoria e o departamento', () => {
+    cfg.categoriaSite = 'Casa, Móveis e Decoração; Peças de Linha Pesada';
+    try {
+      expect(dentroDaCategoriaSite('Casa, Móveis e Decoração > Cozinha')).toEqual({ resto: 'Casa, Móveis e Decoração > Cozinha' });
+      expect(dentroDaCategoriaSite('pecas de linha pesada')).toEqual({ resto: 'pecas de linha pesada' });
+      expect(dentroDaCategoriaSite('Tuning')).toBeNull();
+      expect(dentroDaCategoriaSite(null)).toBeNull();
+      expect(linhaDa(catDo({ ...p0, categoria: 'Peças de Linha Pesada' }))).toBe('Peças de Linha Pesada');
+    } finally {
+      cfg.categoriaSite = '';
+    }
+  });
+
+  it('"todas": entra qualquer produto que tenha categoria no Tiny', () => {
+    cfg.categoriaSite = 'todas';
+    try {
+      expect(dentroDaCategoriaSite('Tuning')).toEqual({ resto: 'Tuning' });
+      expect(dentroDaCategoriaSite('Saúde > Massagem')).toEqual({ resto: 'Saúde > Massagem' });
+      expect(dentroDaCategoriaSite('')).toBeNull();
+      expect(dentroDaCategoriaSite(null)).toBeNull();
+    } finally {
+      cfg.categoriaSite = '';
+    }
+  });
+
   it('sem anuncio, o preco e o de venda do Tiny, sem desconto', () => {
     expect(precoDoSite({ ...p0, precoTiny: 50 })).toBe(50);
     expect(precoDoSite({ ...p0, precoTiny: 50, ml: { preco: 100 } })).toBe(90);
