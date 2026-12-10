@@ -35,11 +35,29 @@ async function pedir<T>(caminho: string, tempoMs: number): Promise<T> {
   return dados as T;
 }
 
+export interface AnuncioSemSku {
+  itemId: string;
+  titulo: string;
+}
+
+/** v29: tudo o que o analytics informa, para a lista "anuncios que nao entraram" do painel. */
+export async function lerAnunciosCompleto(): Promise<{ mapa: Map<string, AnuncioDoSku>; anuncios: number | null; semSku: AnuncioSemSku[] | null; repetidos: number | null }> {
+  const r = await pedir<{ itens?: unknown[]; anuncios?: unknown; semSkuItens?: unknown; repetidos?: unknown }>('/api/vitrine-b2b/anuncios', 240_000);
+  const semSku = Array.isArray(r.semSkuItens)
+    ? (r.semSkuItens as any[]).filter((x) => typeof x?.itemId === 'string').map((x) => ({ itemId: x.itemId as string, titulo: typeof x.titulo === 'string' ? x.titulo : '' }))
+    : null;
+  return { mapa: mapaDosItens(r.itens), anuncios: typeof r.anuncios === 'number' ? r.anuncios : null, semSku, repetidos: typeof r.repetidos === 'number' ? r.repetidos : null };
+}
+
 /** Mapa SKU (em maiusculas) -> anuncio. A primeira leitura no analytics pode levar mais de um minuto. */
 export async function lerAnuncios(): Promise<Map<string, AnuncioDoSku>> {
   const r = await pedir<{ itens?: unknown[] }>('/api/vitrine-b2b/anuncios', 240_000);
+  return mapaDosItens(r.itens);
+}
+
+function mapaDosItens(itens: unknown): Map<string, AnuncioDoSku> {
   const mapa = new Map<string, AnuncioDoSku>();
-  for (const bruto of Array.isArray(r.itens) ? r.itens : []) {
+  for (const bruto of Array.isArray(itens) ? itens : []) {
     const a = bruto as Partial<AnuncioDoSku>;
     if (typeof a?.sku !== 'string' || typeof a?.itemId !== 'string') continue;
     mapa.set(a.sku.trim().toUpperCase(), {

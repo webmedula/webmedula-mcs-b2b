@@ -123,12 +123,14 @@
           ${s.regras.categoriaSite ? `<button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-sync="completo" ${!t || sy.rodando ? 'disabled' : ''} title="Confere de novo a categoria de todos os produtos do Tiny. Demora mais.">Reler categorias do Tiny</button>` : ''}
           ${sy.rodando ? '<button class="btn btn-escuro btn-pequeno" id="parar">Parar sincronização</button>' : ''}
           <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" id="raiox">Raio-x do catálogo</button>
+          ${s.totais.anunciosLigados ? '<button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" id="anfora">Anúncios do ML que não entraram</button>' : ''}
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <input id="amostra-busca" placeholder="Código ou parte do nome do produto" style="flex:1;min-width:220px;padding:8px 10px;border:1px solid #cfd3d8;border-radius:8px">
           <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" id="amostra" ${!t ? 'disabled' : ''}>Ver amostra do Tiny</button>
         </div>
         <div id="raiox-saida" hidden></div>
+        <div id="anfora-saida" hidden></div>
         <pre id="amostra-saida" hidden style="margin:0;max-height:360px;overflow:auto;background:#f6f7f7;border:1px solid #e3e5e8;border-radius:8px;padding:12px;font-size:.8rem;white-space:pre-wrap;word-break:break-all"></pre>
         <p class="muted" style="margin:0;font-size:.88rem">O portal só lê o Tiny. Regras: ${s.regras.visibilidade === 'manual' ? 'só aparecem produtos ligados aqui' : 'todo produto ativo aparece, salvo os que você desligar'}${s.regras.categorias.length ? `; categorias: ${esc(s.regras.categorias.join(', '))}` : ''}; estoque mostrado em ${s.regras.estoqueExibicao === 'numero' ? 'número' : 'faixas'}. Versão ${esc(s.versao)}.</p>
       </div>`;
@@ -151,6 +153,17 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px">${tabela('Por tipo', r.tipos)}${tabela('Por departamento (menu do site)', r.departamentos || [])}${tabela('Por categoria (25 maiores)', r.categorias)}${tabela('Como o nome começa (clique para ver exemplos)', r.inicios)}${tabela('Como o código começa (clique para ver exemplos)', r.codigos || [])}</div>`;
       } catch (e) { saida.textContent = `Não consegui montar: ${e.message}`; }
     };
+    if ($('anfora')) $('anfora').onclick = async () => {
+      const saida = $('anfora-saida');
+      saida.hidden = false;
+      saida.innerHTML = '<div class="msg msg-info" style="margin:0">Lendo os anúncios no Mercado Livre. A primeira leitura pode levar mais de um minuto…</div>';
+      try {
+        const r = await api('/api/painel/anuncios-fora');
+        saida.innerHTML = `<div class="msg msg-info" style="margin:0 0 12px">${r.anuncios != null ? `Anúncios ativos no Mercado Livre: <strong>${r.anuncios}</strong>. ` : ''}Viraram produto no site: <strong>${r.entraram}</strong>. Ficaram de fora: <strong>${r.fora.length}</strong>.${r.repetidos ? ` Outros <strong>${r.repetidos}</strong> são anúncios repetidos de um produto que já conta acima.` : ''}${r.semSkuInformado ? '' : ' Os anúncios sem SKU não aparecem nesta lista porque o analytics ainda está numa versão antiga (precisa da v111).'}</div>
+          ${r.fora.length ? `<div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Anúncio</th><th>Título</th><th>SKU</th><th>Por que não entrou</th></tr></thead><tbody>${r.fora.map((a) => `<tr><td style="white-space:nowrap">${esc(a.itemId)}</td><td>${esc(a.titulo)}</td><td>${esc(a.skus.join(', ') || 'sem SKU')}</td><td>${esc(a.motivo)}</td></tr>`).join('')}</tbody></table></div>
+          <p class="muted" style="font-size:.88rem;margin:10px 0 0">Para resolver: se o código não existe no Tiny, acerte o SKU no anúncio ou ligue o anúncio ao produto em Tiny &gt; Anúncios. Se o anúncio está sem SKU, faça o mesmo. Depois sincronize de novo.</p>` : '<p style="margin:0">Todos os anúncios lidos viraram produto no site.</p>'}`;
+      } catch (e) { saida.innerHTML = `<div class="msg msg-erro" style="margin:0">${esc(e.message)}</div>`; }
+    };
     $('amostra').onclick = async () => {
       const saida = $('amostra-saida');
       saida.hidden = false;
@@ -164,7 +177,7 @@
     const aberto = (id) => $(id) && !$(id).hidden;
     const tique = () => {
       // Com o raio-x ou a amostra abertos, nao redesenha a tela (apagaria o que a pessoa esta lendo).
-      if (aberto('raiox-saida') || aberto('amostra-saida') || $('amostra-busca')?.value || document.activeElement === $('amostra-busca')) { relogio = setTimeout(tique, 5000); return; }
+      if (aberto('raiox-saida') || aberto('anfora-saida') || aberto('amostra-saida') || $('amostra-busca')?.value || document.activeElement === $('amostra-busca')) { relogio = setTimeout(tique, 5000); return; }
       if (!document.querySelector('[data-painel="geral"]').hidden) geral();
     };
     if (sy.rodando) relogio = setTimeout(tique, 5000);
