@@ -85,6 +85,29 @@
     if (salvo) { $('cep').value = salvo; $('cep').dispatchEvent(new Event('input')); }
   } catch { /* sem armazenamento */ }
 
+  // Carrinho abandonado: assim que há telefone ou e-mail, o contato e o carrinho ficam guardados
+  // para a equipe ajudar se a compra não for concluída (avisado no formulário).
+  let rascunho = '';
+  try { rascunho = sessionStorage.getItem('mcs-rascunho') || ''; } catch { /* sem armazenamento */ }
+  let ultimoRascunho = '';
+  let espera = 0;
+  function guardarRascunho() {
+    if (enviando) return;
+    const tel = $('telefone').value.replace(/\D/g, '');
+    const email = $('email').value.trim();
+    if (tel.length < 10 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+    const corpo = JSON.stringify({ id: rascunho, nome: $('nome').value, telefone: $('telefone').value, email, cep: $('cep').value, itens: carrinho.ler(), site: form.elements.site.value });
+    if (corpo === ultimoRascunho) return;
+    ultimoRascunho = corpo;
+    fetch('/api/rascunho', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: corpo, keepalive: true })
+      .then((r) => r.json())
+      .then((r) => { if (r && r.id) { rascunho = r.id; try { sessionStorage.setItem('mcs-rascunho', r.id); } catch { /* sem armazenamento */ } } })
+      .catch(() => undefined);
+  }
+  for (const k of ['nome', 'email', 'telefone', 'cep']) {
+    $(k).addEventListener('change', () => { clearTimeout(espera); espera = setTimeout(guardarRascunho, 800); });
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (enviando) return;
@@ -106,12 +129,14 @@
           itens: carrinho.ler(),
           freteId,
           observacao: f.observacao,
+          rascunho,
           site: f.site,
         }),
       });
       if (!r.numero) throw new Error('Não foi possível concluir agora. Tente de novo em instantes.');
       try { localStorage.setItem('mcs-ultimo-pedido', `/pedido/${r.numero}?chave=${r.chave}`); } catch { /* sem armazenamento */ }
       carrinho.limpar();
+      try { sessionStorage.removeItem('mcs-rascunho'); } catch { /* sem armazenamento */ }
       location.href = r.pagar || `/pedido/${r.numero}?chave=${r.chave}`;
     } catch (err) {
       enviando = false;

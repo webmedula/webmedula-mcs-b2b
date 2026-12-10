@@ -1,7 +1,7 @@
 import { config } from '../config';
 import { gravarJson, lerJson } from './jsonFile';
 import type { Cadastro, ConteudoProduto, ProdutoSync } from './tipos';
-import type { Encomenda, Pedido } from '../loja/tipos';
+import type { CarrinhoAbandonado, Encomenda, Pedido } from '../loja/tipos';
 
 /**
  * Dados do portal em arquivos JSON dentro de data/ (precisa de volume no deploy, como os outros
@@ -54,6 +54,7 @@ let cadastros: Cadastro[] | null = null;
 let estado: EstadoSync | null = null;
 let pedidos: Pedido[] | null = null;
 let encomendas: Encomenda[] | null = null;
+let abandonados: CarrinhoAbandonado[] | null = null;
 
 export function todosProdutos(): ProdutoSync[] {
   if (!produtos) produtos = lerJson(config.produtosPath, {});
@@ -124,6 +125,17 @@ export function salvarEncomendas(lista: Encomenda[]): void {
   gravarJson(config.encomendasPath, lista);
 }
 
+/** Fechamentos de compra nao concluidos, do mais novo para o mais antigo. */
+export function listarAbandonados(): CarrinhoAbandonado[] {
+  if (!abandonados) abandonados = lerJson(config.abandonadosPath, []);
+  return abandonados;
+}
+
+export function salvarAbandonados(lista: CarrinhoAbandonado[]): void {
+  abandonados = lista;
+  gravarJson(config.abandonadosPath, lista);
+}
+
 export function lerEstado(): EstadoSync {
   if (!estado) estado = { ...estadoPadrao, ...lerJson(config.syncStatePath, {}) };
   return estado;
@@ -143,4 +155,5 @@ export function _resetarMemoria(): void {
   estado = null;
   pedidos = null;
   encomendas = null;
+  abandonados = null;
 }

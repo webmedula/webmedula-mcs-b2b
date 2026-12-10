@@ -50,6 +50,7 @@
     if (aba === 'cadastros') cadastros();
     if (aba === 'pedidos') pedidos();
     if (aba === 'encomendas') encomendas();
+    if (aba === 'abandonados') abandonados();
   }
 
   function abrir() {
@@ -66,6 +67,7 @@
     if (!s) return;
     $('n-pend').textContent = s.totais.cadastrosPendentes ? `(${s.totais.cadastrosPendentes})` : '';
     $('n-ped').textContent = s.totais.pedidosForaDoTiny ? `(${s.totais.pedidosForaDoTiny})` : '';
+    $('n-aba').textContent = s.totais.abandonadosAbertos ? `(${s.totais.abandonadosAbertos})` : '';
     $('n-enc').textContent = s.totais.encomendasNovas ? `(${s.totais.encomendasNovas})` : '';
     // O servidor foi atualizado com esta aba aberta: recarrega para pegar a tela nova.
     if (versaoDaTela && s.versao !== versaoDaTela) { location.reload(); return; }
@@ -332,6 +334,51 @@
       await api(`/api/painel/pedidos/${b.dataset.p}/${b.dataset.a}`, { method: 'POST' });
     } catch (err) { aviso('erro', esc(err.message)); }
     pedidos();
+  });
+
+  // ---------- Carrinhos abandonados ----------
+  function zap(a) {
+    let d = String(a.telefone || '').replace(/\D/g, '');
+    if (d.length < 10) return '';
+    if (d.length <= 11) d = `55${d}`;
+    const nome = (a.nome || '').trim().split(/\s+/)[0];
+    const itens = a.itens.slice(0, 3).map((i) => i.nome).join(', ') + (a.itens.length > 3 ? ' e outros' : '');
+    const texto = a.parou === 'pagamento'
+      ? `Olá${nome ? `, ${nome}` : ''}! Aqui é da MCS. Vi que o seu pedido no nosso site (${itens}) ficou esperando o pagamento. Posso ajudar com alguma dúvida? Para concluir é só abrir: ${a.link}`
+      : `Olá${nome ? `, ${nome}` : ''}! Aqui é da MCS. Vi que você começou uma compra no nosso site (${itens}) e não concluiu. Posso ajudar com alguma dúvida?`;
+    return `https://wa.me/${d}?text=${encodeURIComponent(texto)}`;
+  }
+  async function abandonados() {
+    const r = await api('/api/painel/abandonados').catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    $('aba-texto').textContent = `Quem começou a comprar no site e não concluiu: parou no preenchimento dos dados ou no pagamento. Aparece aqui depois de ${r.minutos} minutos parado. Quem só colocou produto no carrinho, sem informar contato, não aparece. Os dados de quem não comprou são apagados sozinhos depois de ${r.dias} dias.`;
+    const tag = { aberto: ['a chamar', 'tag-esp'], contatado: ['contatado', 'tag-ok'], descartado: ['descartado', 'tag-nao'] };
+    $('aba-lista').innerHTML = r.itens.map((a) => {
+      const [rot, cor] = tag[a.situacao] || tag.aberto;
+      const w = zap(a);
+      return `<tr${a.situacao === 'descartado' ? ' style="opacity:.55"' : ''}>
+        <td>${quando(a.quando)}</td>
+        <td><strong>${esc(a.nome || 'Sem nome')}</strong>${a.telefone ? `<br>${esc(a.telefone)}` : ''}${a.email ? `<br><a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : ''}</td>
+        <td>${a.itens.map((i) => `${i.quantidade} x ${esc(i.codigo)}<br><span class="muted" style="font-size:.85rem">${esc(i.nome)}</span>`).join('<br>')}</td>
+        <td style="white-space:nowrap"><strong>${reais(a.valor)}</strong>${a.parou === 'pagamento' ? '<br><span class="muted" style="font-size:.82rem">com frete</span>' : '<br><span class="muted" style="font-size:.82rem">sem frete</span>'}</td>
+        <td>${a.parou === 'pagamento' ? `no pagamento<br><span class="muted" style="font-size:.82rem">pedido ${esc(a.id.slice(2))}</span>` : 'no preenchimento'}</td>
+        <td><span class="tag ${cor}">${rot}</span></td>
+        <td style="white-space:nowrap">
+          ${w ? `<a class="btn btn-faixa btn-pequeno" href="${esc(w)}" target="_blank" rel="noopener" data-ab="${esc(a.id)}" data-s="contatado">Chamar no WhatsApp</a>` : ''}
+          ${a.situacao !== 'contatado' ? `<button class="btn btn-escuro btn-pequeno" data-ab="${esc(a.id)}" data-s="contatado">Marcar contatado</button>` : ''}
+          <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-ab="${esc(a.id)}" data-s="${a.situacao === 'descartado' ? 'aberto' : 'descartado'}">${a.situacao === 'descartado' ? 'Reabrir' : 'Descartar'}</button>
+          ${a.parou === 'preenchimento' ? `<button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-ab="${esc(a.id)}" data-apagar="1" title="Apaga os dados deste cliente de vez">Apagar dados</button>` : ''}
+        </td></tr>`;
+    }).join('') || '<tr><td colspan="7" class="muted">Nenhum carrinho abandonado no momento.</td></tr>';
+  }
+  $('aba-lista').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ab]');
+    if (!b) return;
+    // O link do WhatsApp abre normalmente e a linha já fica como contatada.
+    try {
+      await api('/api/painel/abandonados', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.ab, situacao: b.dataset.s, apagar: !!b.dataset.apagar }) });
+      abandonados();
+    } catch (err) { aviso('erro', esc(err.message)); }
   });
 
   // ---------- Pedidos de encomenda ----------

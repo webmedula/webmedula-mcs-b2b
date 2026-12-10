@@ -185,3 +185,67 @@ describe('encomenda', () => {
     expect((await app.inject('/api/painel/pedidos')).statusCode).toBe(401);
   });
 });
+
+describe('carrinhos abandonados (v22)', () => {
+  it('guarda com contato valido, atualiza a mesma pessoa, lista so depois de parado e some ao virar pedido', async () => {
+    const ab = await import('./abandonados');
+    const store = await import('../core/store');
+    const { config } = await import('../config');
+    const { produtosDemo } = await import('../core/demo');
+    const codigo = m.carrinho.montarCarrinho(produtosDemo().produtos.map((p: any) => ({ codigo: p.codigo, quantidade: 1 }))).linhas[0].codigo;
+    const itens = [{ codigo, quantidade: 1 }];
+    const t0 = Date.parse('2026-12-10T12:00:00Z');
+    store.salvarAbandonados([]);
+
+    // sem contato valido ou sem produto: nada guardado
+    expect(ab.registrarRascunho({ nome: 'Ana', telefone: '123', email: 'x', itens }, t0)).toBeNull();
+    expect(ab.registrarRascunho({ telefone: '(62) 99999-0000', itens: [] }, t0)).toBeNull();
+
+    const id = ab.registrarRascunho({ nome: 'Ana Lima', telefone: '(62) 99999-0000', itens: [{ codigo, quantidade: 1, precoUnitario: 0.01 }] }, t0);
+    expect(id).toMatch(/^[a-f0-9]{24}$/);
+    // mesma pessoa (pelo telefone) completa o e-mail: continua um so
+    expect(ab.registrarRascunho({ telefone: '62999990000', email: 'Ana@Teste.com', itens }, t0 + 60_000)).toBe(id);
+    const [r] = store.listarAbandonados();
+    expect(store.listarAbandonados()).toHaveLength(1);
+    expect(r).toMatchObject({ nome: 'Ana Lima', email: 'ana@teste.com', situacao: 'aberto' });
+    expect(r.itens[0].precoUnitario).toBeGreaterThan(1); // preco do catalogo, nao o do navegador
+
+    // ainda mexendo: nao aparece; parado ha mais que o prazo: aparece
+    expect(ab.montarLista(store.listarAbandonados(), [], t0 + 5 * 60_000)).toHaveLength(0);
+    const depois = t0 + (config.abandonoMinutos + 2) * 60_000;
+    const lista = ab.montarLista(store.listarAbandonados(), [], depois);
+    expect(lista).toHaveLength(1);
+    expect(lista[0]).toMatchObject({ id: `R:${id}`, parou: 'preenchimento', situacao: 'aberto' });
+
+    ab.marcarAbandonado(`R:${id}`, 'contatado');
+    expect(store.listarAbandonados()[0].situacao).toBe('contatado');
+
+    // vencido: sai sozinho
+    expect(ab.semVencidos(store.listarAbandonados(), t0 + (config.abandonoDias + 1) * 86_400_000)).toHaveLength(0);
+
+    // virou pedido (mesmo telefone): o rascunho sai
+    ab.fecharRascunho('outro-id', { telefone: '(62) 99999-0000', email: '' });
+    expect(store.listarAbandonados()).toHaveLength(0);
+  });
+
+  it('pedido parado no pagamento entra na lista; pago nao', async () => {
+    const ab = await import('./abandonados');
+    const base: any = { chave: 'k', criadoEm: '2026-12-10T10:00:00Z', cliente: { nome: 'Bia', telefone: '62988887777', email: 'b@b.com' }, itens: [{ codigo: 'X', nome: 'Produto', quantidade: 2 }], total: 120 };
+    const lista = ab.montarLista([], [{ ...base, numero: 'S1001', situacao: 'aguardando_pagamento' }, { ...base, numero: 'S1002', situacao: 'pago' }, { ...base, numero: 'S1003', situacao: 'aguardando_pagamento', recuperacao: 'contatado' }], Date.parse('2026-12-10T12:00:00Z'));
+    expect(lista.map((l) => [l.id, l.parou, l.situacao])).toEqual([['P:S1001', 'pagamento', 'aberto'], ['P:S1003', 'pagamento', 'contatado']]);
+    expect(lista[0].link).toBe('https://loja.teste/pedido/S1001?chave=k');
+  });
+});
+
+describe('contato repetido no Tiny (v23)', () => {
+  it('aproveita o id que o Tiny devolve no erro 409', async () => {
+    const { TinyApiError } = await import('../tiny/httpClient');
+    const { contatoExistente } = await import('../tiny/pedidos');
+    const msg = "Contato com CPF '751.726.581-49' já existe";
+    expect(contatoExistente(new TinyApiError(409, msg, [{ campo: 'cpfCnpj', mensagem: msg }, { campo: 'idContatoExistente', mensagem: '752410812' }]))).toBe('752410812');
+    expect(contatoExistente(new TinyApiError(409, msg, { idContatoExistente: 752410812 }))).toBe('752410812');
+    expect(contatoExistente(new TinyApiError(409, `${msg} (idContatoExistente: 752410812)`))).toBe('752410812');
+    expect(contatoExistente(new TinyApiError(409, msg, [{ campo: 'cpfCnpj', mensagem: msg }]))).toBeNull();
+    expect(contatoExistente(new Error('idContatoExistente: 123456'))).toBeNull();
+  });
+});
