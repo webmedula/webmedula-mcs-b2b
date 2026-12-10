@@ -31,8 +31,9 @@ export function listaParaEscolher(q: { busca?: string; filtro?: string; pagina?:
   for (const r of lerListaTiny()) {
     if (r.situacao !== 'A') continue;
     const e = escolhas[r.id];
+    const noSite = noPortal.get(r.id);
     // Kits e duplicados de marketplace ficam fora da lista, a nao ser que ja tenham escolha ou que se peca para ver.
-    if (!e && !q.ocultos && foraDoPortal(r.tipo, r.descricao, r.codigo)) {
+    if (!e && !q.ocultos && foraDoPortal(r.tipo, r.descricao, r.codigo, !!noSite?.ml)) {
       escondidosPelasRegras++;
       continue;
     }

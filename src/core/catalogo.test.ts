@@ -108,6 +108,16 @@ describe('foraDoPortal', () => {
       expect(foraDoPortal('S', 'SHOPEE - KIT TAPETE')).toBe(true);
       expect(foraDoPortal('S', 'Lanterna traseira')).toBe(false);
       expect(foraDoPortal('V', 'SHLANTERNA')).toBe(false);
+      // v28: kit com anuncio so entra quando B2B_SO_COM_ANUNCIO esta ligado; nome oculto continua valendo.
+      expect(foraDoPortal('K', 'Kit qualquer', 'X', true)).toBe(true);
+      config.soComAnuncio = true;
+      try {
+        expect(foraDoPortal('K', 'Kit qualquer', 'X', true)).toBe(false);
+        expect(foraDoPortal('K', 'Kit qualquer', 'X', false)).toBe(true);
+        expect(foraDoPortal('K', 'SHOPEE - KIT TAPETE', 'X', true)).toBe(true);
+      } finally {
+        config.soComAnuncio = false;
+      }
     } finally {
       config.tiposOcultos = antes.tipos;
       config.nomesOcultos = antes.nomes;

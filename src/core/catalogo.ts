@@ -93,12 +93,14 @@ export function foraDoPortal(
   tipo: string | null | undefined,
   descricao: string | null | undefined,
   codigo?: string | null,
+  temAnuncio = false,
 ): boolean {
   if (config.codigosPermitidos.length) {
     const c = (codigo || '').trim().toUpperCase();
     if (!config.codigosPermitidos.some((n) => c.startsWith(n.trim().toUpperCase()))) return true;
   }
-  if (config.tiposOcultos.includes((tipo || '').toUpperCase())) return true;
+  // v28: com B2B_SO_COM_ANUNCIO, kit que tem anuncio proprio no Mercado Livre entra mesmo com o tipo oculto.
+  if (!(temAnuncio && config.soComAnuncio) && config.tiposOcultos.includes((tipo || '').toUpperCase())) return true;
   if (config.nomesOcultos.length) {
     const nome = semAcento(descricao || '').trim();
     if (config.nomesOcultos.some((n) => nome.startsWith(semAcento(n).trim()))) return true;
@@ -113,7 +115,7 @@ export function estaVisivel(p: ProdutoSync, c: ConteudoProduto | undefined): boo
   // v25: escolha do painel. "Tirar do site" vale na hora; "colocar no site" passa por cima das regras de tipo, nome e categoria.
   const escolha = lerEscolhas()[p.id];
   if (escolha && !escolha.entra) return false;
-  if (!escolha && foraDoPortal(p.tipo, p.descricao, p.codigo)) return false;
+  if (!escolha && foraDoPortal(p.tipo, p.descricao, p.codigo, !!p.ml)) return false;
   if (!escolha && config.categoriasPermitidas.length) {
     const cat = semAcento(categoriaDoProduto(p) || '');
     if (!config.categoriasPermitidas.some((n) => cat.includes(semAcento(n)))) return false;

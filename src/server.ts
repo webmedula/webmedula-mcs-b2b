@@ -425,7 +425,7 @@ export async function buildServer() {
           tiposOcultos: config.tiposOcultos,
           nomesOcultos: config.nomesOcultos,
           codigosPermitidos: config.codigosPermitidos,
-          soComAnuncio: config.soComAnuncio && !config.categoriaSite,
+          soComAnuncio: config.soComAnuncio,
           categoriaSite: config.categoriaSite,
           soComFoto: config.soComFoto,
           syncProdutosHoras: config.syncProdutosHoras,

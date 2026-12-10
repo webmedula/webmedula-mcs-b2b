@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v27 (2026-12-10)',
+  appVersion: 'v28 (2026-12-10)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -43,7 +43,7 @@ export const config = {
   categoriasPermitidas: lista(process.env.B2B_CATEGORIAS),
   /**
    * Categoria do Tiny que escolhe os produtos do site (ex.: "Site MCS"). So entra produto que esta nela
-   * ou numa subcategoria dela; a subcategoria vira o departamento. Com ela, B2B_SO_COM_ANUNCIO nao vale.
+   * ou numa subcategoria dela; a subcategoria vira o departamento. Com B2B_SO_COM_ANUNCIO as duas somam (anuncio OU categoria).
    */
   categoriaSite: (process.env.B2B_CATEGORIA_SITE || '').trim(),
   /** Tipos de produto do Tiny que NAO entram no site (S simples, K kit, V com variacoes, F fabricado, M materia-prima). */
@@ -61,7 +61,7 @@ export const config = {
    */
   mlAnalyticsUrl: (process.env.ML_ANALYTICS_URL || '').replace(/\/+$/, ''),
   mlAnalyticsKey: process.env.ML_ANALYTICS_KEY || '',
-  /** So sincroniza produtos do Tiny que tenham anuncio ativo no Mercado Livre com o mesmo SKU. */
+  /** Sincroniza os produtos do Tiny que tem anuncio ativo no Mercado Livre (kit com anuncio proprio tambem). */
   soComAnuncio: (process.env.B2B_SO_COM_ANUNCIO || '').toLowerCase() === 'true',
   /** Usar a descricao do anuncio quando o produto nao tem texto proprio. */
   mlDescricao: (process.env.B2B_ML_DESCRICAO || 'true').toLowerCase() !== 'false',
