@@ -45,15 +45,29 @@ const niveis = (categoria: string | null | undefined) =>
   (categoria || '').split(/\s*-?>+\s*/).map((s) => s.trim()).filter(Boolean);
 
 /**
- * O produto esta na categoria do site (B2B_CATEGORIA_SITE) ou numa subcategoria dela?
- * Devolve o que sobra do caminho depois dela ("Site MCS > Pet > Tapetes" -> "Pet > Tapetes"), ou null se esta fora.
+ * B2B_CATEGORIA_SITE lida: uma categoria, varias separadas por ";" (o nome pode ter virgula,
+ * como "Casa, Moveis e Decoracao"), ou "*" / "todas" para qualquer produto que tenha categoria no Tiny.
+ */
+export function categoriasDoSite(): { todas: boolean; nomes: string[] } {
+  const nomes = config.categoriaSite.split(';').map((n) => semAcento(n).trim()).filter(Boolean);
+  const todas = nomes.some((n) => n === '*' || n === 'todas');
+  return { todas, nomes: todas ? [] : nomes };
+}
+
+/**
+ * O produto esta numa das categorias do site (B2B_CATEGORIA_SITE) ou numa subcategoria delas?
+ * Devolve o caminho que vira departamento, ou null se esta fora.
+ * - Uma categoria so ("Site MCS"): ela sai da frente ("Site MCS > Pet > Tapetes" -> "Pet > Tapetes").
+ * - Varias, ou "todas": a categoria fica, porque ela mesma e o departamento.
  */
 export function dentroDaCategoriaSite(categoria: string | null | undefined): { resto: string } | null {
-  const alvo = semAcento(config.categoriaSite).trim();
-  if (!alvo) return { resto: categoria || '' };
+  const { todas, nomes } = categoriasDoSite();
+  if (!todas && !nomes.length) return { resto: categoria || '' };
   const partes = niveis(categoria);
-  const i = partes.findIndex((n) => semAcento(n) === alvo);
-  return i < 0 ? null : { resto: partes.slice(i + 1).join(' > ') };
+  if (todas) return partes.length ? { resto: partes.join(' > ') } : null;
+  const i = partes.findIndex((n) => nomes.includes(semAcento(n)));
+  if (i < 0) return null;
+  return { resto: partes.slice(nomes.length === 1 ? i + 1 : i).join(' > ') };
 }
 
 /** Descricao do anuncio, quando o uso esta ligado. */

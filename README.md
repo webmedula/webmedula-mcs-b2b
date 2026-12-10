@@ -63,7 +63,7 @@ No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam 
 | `FRETE_PESO_PADRAO`, `FRETE_ALTURA_PADRAO`, `FRETE_LARGURA_PADRAO`, `FRETE_COMPRIMENTO_PADRAO` | Medidas usadas no frete quando o produto não tem peso ou tamanho no Tiny (kg e cm; padrão 0,5 / 10 / 15 / 20) |
 | `B2B_ML_DESCRICAO` | `false` para não usar a descrição do anúncio (padrão: usa) |
 | `B2B_SO_COM_ANUNCIO` | `true` para sincronizar só produtos que têm anúncio ativo no ML com o mesmo SKU (os outros nem têm o detalhe lido) |
-| `B2B_CATEGORIA_SITE` | Nome da categoria do Tiny que escolhe os produtos do site (ex.: `Site MCS`). Só entra o que está nela ou numa subcategoria; a subcategoria vira o departamento. Com ela, `B2B_SO_COM_ANUNCIO` não vale, e produto sem anúncio usa o preço de venda do Tiny |
+| `B2B_CATEGORIA_SITE` | Categorias do Tiny que escolhem os produtos do site. Só entra o que está numa delas ou numa subcategoria. Uma categoria (ex.: `Site MCS`): a subcategoria vira o departamento. Várias separadas por `;` (ex.: `Acessórios para Veículos; Casa, Móveis e Decoração`): a própria categoria é o departamento. `todas`: qualquer produto que tenha categoria no Tiny. Com ela, `B2B_SO_COM_ANUNCIO` não vale, e produto sem anúncio usa o preço de venda do Tiny |
 | `B2B_SO_COM_FOTO` | `true` para o site mostrar só produtos com foto |
 | `B2B_CATEGORIAS_ABRIR` | Categorias de primeiro nível que o menu abre no segundo (padrão: `Acessórios para Veículos`) |
 
