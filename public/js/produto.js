@@ -30,6 +30,7 @@
     // 1) Loja ligada, com preço e estoque: compra direta.
     if (loja && p.compravel && p.preco != null) {
       return `<div class="caixa-preco">
+        ${p.precoDe ? `<div class="preco-de"><span class="tag-oferta">${esc(p.seloPreco || 'Oferta')}</span> de <s>${dinheiro(p.precoDe)}</s> por</div>` : ''}
         <div class="preco-grande">${dinheiro(p.preco)}<small>${p.multiploVenda > 1 ? 'a unidade' : 'à vista ou no cartão'}</small></div>
         ${linhaDisp}
         <div class="compra-linha">

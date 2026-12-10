@@ -39,6 +39,7 @@
         <ul class="resumo-itens" style="margin-top:18px">${p.itens.map((i) => `<li><span>${i.quantidade} x ${esc(i.nome)}<small>Cód. ${esc(i.codigo)}</small></span><strong>${dinheiro(i.precoUnitario * i.quantidade)}</strong></li>`).join('')}</ul>
         <dl class="resumo-totais">
           <div><dt>Produtos</dt><dd>${dinheiro(p.subtotal)}</dd></div>
+          ${p.desconto ? `<div class="linha-cupom"><dt>Cupom ${esc(p.cupom || '')}</dt><dd>− ${dinheiro(p.desconto)}</dd></div>` : ''}
           <div><dt>Frete (${esc(`${p.frete.empresa} ${p.frete.nome}`.trim())})</dt><dd>${dinheiro(p.frete.preco)}</dd></div>
           <div class="total"><dt>Total</dt><dd>${dinheiro(p.total)}</dd></div>
         </dl>

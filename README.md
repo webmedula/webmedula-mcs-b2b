@@ -56,7 +56,7 @@ No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam 
 | `MELHOR_ENVIO_TOKEN` | Token do Melhor Envio para calcular o frete (`MELHOR_ENVIO_SANDBOX=true` usa o ambiente de teste) |
 | `CEP_ORIGEM` | CEP de onde os pedidos saem |
 | `PUBLIC_URL` | Endereço do site com https (ex.: `https://mcs.ind.br`); o Mercado Pago usa para avisar o pagamento |
-| `B2B_DESCONTO_ML` | Quanto o preço do site fica abaixo do anúncio do Mercado Livre, em % (padrão 10) |
+| `B2B_DESCONTO_ML` | Valor inicial do desconto sobre o anúncio do Mercado Livre, em % (padrão 10). Desde a v26 a base do preço, os descontos por departamento, as promoções com data e os cupons ficam na aba Preços e descontos do painel (`data/precos.json`) |
 | `TINY_ECOMMERCE_ID` | Id do canal de venda do site no Tiny (em branco, o pedido entra sem canal) |
 | `TINY_SITUACAO_PEDIDO` | Situação do pedido pago no Tiny: `0` em aberto (padrão) ou `3` aprovado |
 | `TINY_PEDIDOS` | `false` desliga o lançamento automático do pedido no Tiny |

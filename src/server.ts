@@ -23,6 +23,8 @@ import { ErroLoja } from './loja/tipos';
 import { listarEncomendas, listarPedidos } from './core/store';
 import { registrarVisita, resumoVisitas } from './core/visitas';
 import { escolher, listaParaEscolher } from './core/escolher';
+import { aplicarCupom, hojeBr, lerRegras, normalizarRegras, salvarRegras, slugDep } from './core/precos';
+import { departamentoDe, precoDoSite } from './core/catalogo';
 import { apagarAbandonado, fecharRascunho, listaDeAbandonados, marcarAbandonado, registrarRascunho } from './loja/abandonados';
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -154,7 +156,7 @@ export async function buildServer() {
     estoqueExibicao: config.estoqueExibicao,
     versao: config.appVersion,
     tiposCliente: TIPOS_CLIENTE,
-    loja: { ligada: lojaLigada(), desconto: config.descontoMl },
+    loja: { ligada: lojaLigada(), desconto: lerRegras().descontoMl },
     medicao: { ga4: config.ga4Id, clarity: config.clarityId },
     demo: fonte().demo,
     categorias: categoriasMenu(12),
@@ -232,8 +234,10 @@ export async function buildServer() {
   app.post('/api/carrinho', async (req) => {
     const b = (req.body || {}) as Record<string, unknown>;
     const c = montarCarrinho(b.itens);
+    const cupom = c.linhas.length ? aplicarCupom(b.cupom, c.subtotal, lerRegras()) : null;
     return {
       ligada: lojaLigada(),
+      cupom,
       subtotal: c.subtotal,
       avisos: c.avisos,
       itens: c.linhas.map(({ codigo, nome, quantidade, precoUnitario, total, imagem, multiplo }) => ({ codigo, nome, quantidade, precoUnitario, total, imagem, multiplo })),
@@ -398,7 +402,8 @@ export async function buildServer() {
           comFotoNoTiny: visiveis.filter((p) => p.imagensTiny.length > 0).length,
           semAplicacao: visiveis.filter((p) => !conteudo[p.codigo.toUpperCase()]?.aplicacoes?.length).length,
           cadastrosPendentes: listarCadastros().filter((c) => c.situacao === 'pendente').length,
-          comPreco: visiveis.filter((p) => typeof p.ml?.preco === 'number').length,
+          comPreco: visiveis.filter((p) => precoDoSite(p, conteudoDe(p.codigo)) != null).length,
+          comPrecoMl: visiveis.filter((p) => typeof p.ml?.preco === 'number').length,
           pedidosPagos: listarPedidos().filter((p) => p.situacao === 'pago').length,
           pedidosForaDoTiny: listarPedidos().filter((p) => p.situacao === 'pago' && !p.tiny.pedidoId).length,
           encomendasNovas: listarEncomendas().filter((e) => e.situacao === 'nova').length,
@@ -407,7 +412,8 @@ export async function buildServer() {
         loja: {
           ligada: lojaLigada(),
           falta: faltaParaVender(),
-          desconto: config.descontoMl,
+          desconto: lerRegras().descontoMl,
+          precoBase: lerRegras().base,
           tinyPedidos: config.tinyPedidos,
           tinyCanal: !!config.tinyEcommerceId,
           tinySituacao: config.tinySituacaoPedido,
@@ -550,6 +556,31 @@ export async function buildServer() {
         return erroLoja(err, reply, 'painel pedidos');
       }
     });
+
+    // v26: regras de preco (base, desconto por departamento, promocoes e cupons).
+    painel.get('/api/painel/precos', async () => {
+      const f = fonte();
+      const visiveis = f.produtos.filter((p) => estaVisivel(p, f.conteudo[p.codigo.toUpperCase()] ?? f.conteudo[p.codigo]));
+      const deps = new Map<string, number>();
+      let semTiny = 0;
+      let semMl = 0;
+      for (const p of visiveis) {
+        const nome = departamentoDe(p, f.conteudo[p.codigo.toUpperCase()] ?? f.conteudo[p.codigo]);
+        deps.set(nome, (deps.get(nome) ?? 0) + 1);
+        if (!(typeof p.precoTiny === 'number' && p.precoTiny > 0)) semTiny++;
+        if (!(typeof p.ml?.preco === 'number' && p.ml.preco > 0)) semMl++;
+      }
+      return {
+        regras: lerRegras(),
+        departamentos: [...deps].map(([nome, produtos]) => ({ nome, slug: slugDep(nome), produtos })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+        produtos: visiveis.length,
+        semPrecoTiny: semTiny,
+        semPrecoMl: semMl,
+        hoje: hojeBr(),
+      };
+    });
+
+    painel.post('/api/painel/precos', async (req) => ({ ok: true, regras: salvarRegras(normalizarRegras(req.body, lerRegras())) }));
 
     // v25: escolher no painel quais produtos do Tiny entram no site e em qual departamento.
     painel.get('/api/painel/escolher', async (req) => {

@@ -36,7 +36,8 @@ export function corpoPedido(p: Pedido, idContato: number | string) {
     data: (p.mp.pagoEm ?? p.criadoEm).slice(0, 10),
     situacao: config.tinySituacaoPedido,
     valorFrete: p.frete.preco,
-    observacoes: `Pedido ${p.numero} do site. ${pagamento} Entrega: ${`${p.frete.empresa} ${p.frete.nome}`.trim()}.${p.observacao ? ` Recado do cliente: ${p.observacao}` : ''}`,
+    ...(p.desconto && p.desconto > 0 ? { valorDesconto: p.desconto } : {}),
+    observacoes: `Pedido ${p.numero} do site. ${pagamento} Entrega: ${`${p.frete.empresa} ${p.frete.nome}`.trim()}.${p.desconto ? ` Cupom ${p.cupom}: desconto de R$ ${p.desconto.toFixed(2).replace('.', ',')}.` : ''}${p.observacao ? ` Recado do cliente: ${p.observacao}` : ''}`,
     ...(config.tinyEcommerceId ? { ecommerce: { id: Number(config.tinyEcommerceId), numeroPedidoEcommerce: p.numero } } : {}),
     enderecoEntrega: {
       endereco: p.endereco.rua,

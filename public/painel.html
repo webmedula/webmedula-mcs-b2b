@@ -28,6 +28,7 @@
         <button role="tab" data-aba="produtos" aria-selected="false">Produtos</button>
         <button role="tab" data-aba="planilha" aria-selected="false">Planilha</button>
         <button role="tab" data-aba="escolher" aria-selected="false">Escolher produtos</button>
+        <button role="tab" data-aba="precos" aria-selected="false">Preços e descontos</button>
         <button role="tab" data-aba="pedidos" aria-selected="false">Pedidos <span id="n-ped"></span></button>
         <button role="tab" data-aba="abandonados" aria-selected="false">Carrinhos abandonados <span id="n-aba"></span></button>
         <button role="tab" data-aba="encomendas" aria-selected="false">Encomendas <span id="n-enc"></span></button>
@@ -84,6 +85,10 @@
         <div id="esc-aviso"></div>
         <div style="overflow-x:auto"><table class="tabela"><thead><tr><th style="width:36px"><input type="checkbox" id="esc-todos" aria-label="Marcar todos desta página"></th><th>Código</th><th>Produto</th><th>Tipo</th><th>Situação no site</th><th>Departamento</th></tr></thead><tbody id="esc-lista"></tbody></table></div>
         <div class="esc-barra" id="esc-pag" style="justify-content:center"></div>
+      </section>
+      <section data-painel="precos" hidden>
+        <div class="pre-grade" id="pre"></div>
+        <div class="pre-salvar"><button class="btn btn-faixa" id="pre-salvar">Salvar preços e descontos</button><span id="pre-msg" class="muted"></span></div>
       </section>
       <section data-painel="pedidos" hidden>
         <p class="muted">Pedidos feitos no site. O pago entra sozinho no Tiny; se o Tiny recusar, o motivo aparece aqui e dá para enviar de novo.</p>

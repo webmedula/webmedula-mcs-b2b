@@ -17,7 +17,7 @@
   const itens = carrinho.ler();
   if (!itens.length) { location.replace('/carrinho'); return; }
   try {
-    c = await api('/api/carrinho', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itens }) });
+    c = await api('/api/carrinho', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itens, cupom: carrinho.cupom() }) });
   } catch (e) {
     msg('erro', esc(e.message));
     return;
@@ -26,13 +26,15 @@
 
   function resumo() {
     const f = opcoes.find((o) => o.id === freteId);
+    const desconto = c.cupom && c.cupom.ok ? c.cupom.desconto : 0;
     $('resumo').innerHTML = `
       <h2>Seu pedido</h2>
       <ul class="resumo-itens">${c.itens.map((i) => `<li><span>${i.quantidade} x ${esc(i.nome)}</span><strong>${dinheiro(i.total)}</strong></li>`).join('')}</ul>
       <dl>
         <div><dt>Produtos</dt><dd>${dinheiro(c.subtotal)}</dd></div>
+        ${desconto ? `<div class="linha-cupom"><dt>Cupom ${esc(c.cupom.codigo)}</dt><dd>− ${dinheiro(desconto)}</dd></div>` : ''}
         <div><dt>Frete</dt><dd>${f ? dinheiro(f.preco) : 'Informe o CEP'}</dd></div>
-        <div class="total"><dt>Total</dt><dd>${dinheiro(c.subtotal + (f ? f.preco : 0))}</dd></div>
+        <div class="total"><dt>Total</dt><dd>${dinheiro(c.subtotal - desconto + (f ? f.preco : 0))}</dd></div>
       </dl>
       <button class="btn btn-faixa btn-grande" style="width:100%" type="submit" form="form" id="pagar"${f && !enviando ? '' : ' disabled'}>${enviando ? 'Abrindo o pagamento…' : 'Ir para o pagamento'}</button>
       <p class="resumo-nota">${ic('shield-check')}Você paga na página do Mercado Pago, com Pix, cartão ou boleto. A MCS não vê os dados do seu cartão.</p>
@@ -129,6 +131,7 @@
           itens: carrinho.ler(),
           freteId,
           observacao: f.observacao,
+          cupom: c.cupom && c.cupom.ok ? c.cupom.codigo : '',
           rascunho,
           site: f.site,
         }),

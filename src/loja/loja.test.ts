@@ -249,3 +249,50 @@ describe('contato repetido no Tiny (v23)', () => {
     expect(contatoExistente(new Error('idContatoExistente: 123456'))).toBeNull();
   });
 });
+
+describe('cupom e promocao no pedido (v26)', () => {
+  it('cupom reduz o total, vai para o Mercado Pago e o Tiny, e o uso so conta quando o pedido e pago', async () => {
+    const precos = await import('../core/precos');
+    const itens = [{ codigo: 'DEMO-1001', quantidade: 2 }];
+    const semCupom = m.carrinho.montarCarrinho(itens);
+    precos.salvarRegras(precos.normalizarRegras({ cupons: [{ codigo: 'DEZ', tipo: 'pct', valor: 10, limite: 1 }] }));
+    try {
+      const linhas = semCupom.linhas;
+      const [frete] = await m.frete.cotarFrete('74000000', linhas);
+      await expect(m.pedidos.criarPedido({ cliente, endereco, itens, freteId: frete.id, cupom: 'NAOEXISTE' })).rejects.toThrow(/Cupom/);
+      const p = await m.pedidos.criarPedido({ cliente, endereco, itens, freteId: frete.id, cupom: 'dez' });
+      const desconto = Math.round(semCupom.subtotal * 10) / 100;
+      expect(p).toMatchObject({ cupom: 'DEZ', desconto, subtotal: semCupom.subtotal });
+      expect(p.total).toBeCloseTo(semCupom.subtotal - desconto + frete.preco, 2);
+      // Mercado Pago: produtos numa linha so, ja com o desconto; a soma bate com o total
+      const pref = m.mp.corpoPreferencia(p);
+      expect(pref.items).toHaveLength(frete.preco > 0 ? 2 : 1);
+      expect(pref.items.reduce((s: number, i: any) => s + i.unit_price * i.quantity, 0)).toBeCloseTo(p.total, 2);
+      expect(m.tiny.corpoPedido(p, '1')).toMatchObject({ valorDesconto: desconto });
+      expect(m.pedidos.pedidoParaCliente(p)).toMatchObject({ desconto, cupom: 'DEZ' });
+      // uso contado so no pagamento, e uma vez
+      expect(precos.lerRegras().cupons[0].usos).toBe(0);
+      await m.pedidos.aplicarPagamento({ id: '900', referencia: p.numero, status: 'approved', valor: p.total, aprovadoEm: null }, async () => ({ id: '1', numero: '1' }));
+      await m.pedidos.aplicarPagamento({ id: '900', referencia: p.numero, status: 'approved', valor: p.total, aprovadoEm: null }, async () => ({ id: '1', numero: '1' }));
+      expect(precos.lerRegras().cupons[0].usos).toBe(1);
+      // limite de 1 uso atingido
+      await expect(m.pedidos.criarPedido({ cliente, endereco, itens, freteId: frete.id, cupom: 'DEZ' })).rejects.toThrow(/máximo/);
+    } finally {
+      precos.salvarRegras(precos.normalizarRegras({}));
+    }
+  });
+
+  it('promocao muda o preco do carrinho e a vitrine mostra o preco cheio riscado', async () => {
+    const precos = await import('../core/precos');
+    const antes = m.carrinho.montarCarrinho([{ codigo: 'DEMO-1001', quantidade: 1 }]).linhas[0].precoUnitario;
+    precos.salvarRegras(precos.normalizarRegras({ promocoes: [{ nome: 'Queima', pct: 20, inicio: '2020-01-01', fim: '2099-12-31' }] }));
+    try {
+      const depois = m.carrinho.montarCarrinho([{ codigo: 'DEMO-1001', quantidade: 1 }]).linhas[0].precoUnitario;
+      expect(depois).toBeCloseTo(antes * 0.8, 2);
+      const r = await app.inject({ method: 'GET', url: '/api/produtos/DEMO-1001' });
+      expect(r.json().produto).toMatchObject({ preco: depois, precoDe: antes, seloPreco: 'Queima' });
+    } finally {
+      precos.salvarRegras(precos.normalizarRegras({}));
+    }
+  });
+});

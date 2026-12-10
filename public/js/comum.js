@@ -42,7 +42,15 @@
     mudar(codigo, quantidade) {
       carrinho.gravar(carrinho.ler().map((i) => (i.codigo === codigo ? { codigo, quantidade } : i)).filter((i) => i.quantidade > 0));
     },
-    limpar() { carrinho.gravar([]); },
+    limpar() { carrinho.gravar([]); carrinho.cupom(''); },
+    // Cupom digitado no carrinho: só o código fica guardado; quem confere e calcula é o servidor.
+    cupom(novo) {
+      try {
+        if (novo === undefined) return localStorage.getItem('mcs-cupom') || '';
+        if (novo) localStorage.setItem('mcs-cupom', novo); else localStorage.removeItem('mcs-cupom');
+      } catch { /* sem armazenamento */ }
+      return novo || '';
+    },
     total() { return carrinho.ler().reduce((s, i) => s + i.quantidade, 0); },
     pintar() {
       const n = carrinho.total();
@@ -168,7 +176,7 @@
     const d = p.disponibilidade;
     return `
       <a class="produto" href="/produto/${encodeURIComponent(p.codigo)}">
-        ${p.lancamento ? '<span class="selo">Novo</span>' : ''}
+        ${p.seloPreco && p.preco != null && p.compravel ? `<span class="selo selo-oferta">${esc(p.seloPreco)}</span>` : p.lancamento ? '<span class="selo">Novo</span>' : ''}
         <div class="produto-foto">${foto}</div>
         <div class="produto-corpo">
           <span class="produto-linha">${esc(p.linha)}</span>
@@ -176,7 +184,7 @@
           <span class="produto-codigo">Cód. ${esc(p.codigo)}</span>
           <div class="produto-rodape">
             <span class="disp disp-${d.faixa}">${esc(d.rotulo)}${d.quantidade != null ? ` (${d.quantidade})` : ''}</span>
-            ${p.preco != null && p.compravel ? `<span class="produto-preco">${dinheiro(p.preco)}</span>` : `<span class="preco-fechado">Ver produto${ic('arrow-right')}</span>`}
+            ${p.preco != null && p.compravel ? `<span class="produto-preco">${p.precoDe ? `<s>${dinheiro(p.precoDe)}</s>` : ''}${dinheiro(p.preco)}</span>` : `<span class="preco-fechado">Ver produto${ic('arrow-right')}</span>`}
           </div>
         </div>
       </a>`;

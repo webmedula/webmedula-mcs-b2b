@@ -53,6 +53,7 @@
     if (aba === 'abandonados') abandonados();
     if (aba === 'visitas') visitas();
     if (aba === 'escolher') escolherAba();
+    if (aba === 'precos') precosAba();
   }
 
   function abrir() {
@@ -88,7 +89,7 @@
       <div class="form-caixa" style="display:grid;gap:10px;margin-bottom:16px">
         <div><strong>Venda pelo site</strong>: ${s.loja.ligada ? '<span class="tag tag-ok">ligada</span>' : '<span class="tag tag-nao">desligada</span>'} ${s.loja.ligada ? '' : 'O site segue só como catálogo, sem preço e sem carrinho.'}</div>
         ${s.loja.falta.length && !s.demo ? `<div>Falta configurar no Easypanel: <ul style="margin:6px 0 0">${s.loja.falta.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
-        <div>Preço: <strong>${s.loja.desconto}%</strong> abaixo do anúncio do Mercado Livre. <strong>${s.totais.comPreco}</strong> de ${s.totais.visiveis} produtos do site já têm preço${s.totais.comPreco === 0 && !s.demo ? ' (o preço chega pelo analytics, na próxima sincronização)' : ''}.</div>
+        <div>Preço: ${s.loja.precoBase === 'tiny' ? 'preço de venda do cadastro do Tiny' : `<strong>${s.loja.desconto}%</strong> abaixo do anúncio do Mercado Livre; produto sem anúncio usa o preço do Tiny`}. <strong>${s.totais.comPreco}</strong> de ${s.totais.visiveis} produtos do site têm preço (${s.totais.comPrecoMl} com anúncio no Mercado Livre). Descontos e cupons ficam na aba Preços e descontos.</div>
         <div>Pedido pago no Tiny: ${s.loja.tinyPedidos ? `entra sozinho, ${s.loja.tinySituacao === 3 ? 'como aprovado' : 'em aberto'}${s.loja.tinyCanal ? ', no canal do site' : ' <span style="color:var(--alerta)">sem canal de venda (falta TINY_ECOMMERCE_ID)</span>'}` : 'desligado (TINY_PEDIDOS=false), lance à mão'}.</div>
         <div><strong>${s.totais.pedidosPagos}</strong> pedido(s) pago(s)${s.totais.pedidosForaDoTiny ? `, <strong style="color:var(--alerta)">${s.totais.pedidosForaDoTiny} ainda fora do Tiny</strong>` : ''} · <strong>${s.totais.encomendasNovas}</strong> pedido(s) de encomenda esperando retorno.</div>
       </div>
@@ -318,7 +319,7 @@
         <td><a href="${esc(p.link)}" target="_blank"><strong>${esc(p.numero)}</strong></a><br><span class="muted" style="font-size:.85rem">${quando(p.criadoEm)}</span></td>
         <td><strong>${esc(p.cliente.nome)}</strong><br>${esc(p.cliente.documento)}<br>${esc(p.cliente.telefone)}<br><a href="mailto:${esc(p.cliente.email)}">${esc(p.cliente.email)}</a><br><span class="muted" style="font-size:.85rem">${esc(`${p.endereco.rua}, ${p.endereco.numero}${p.endereco.complemento ? ` ${p.endereco.complemento}` : ''}, ${p.endereco.bairro}, ${p.endereco.cidade}/${p.endereco.uf}, ${p.endereco.cep}`)}</span></td>
         <td>${p.itens.map((i) => `${i.quantidade} x ${esc(i.codigo)}<br><span class="muted" style="font-size:.85rem">${esc(i.nome)}</span>`).join('<br>')}${p.observacao ? `<br><em class="muted">${esc(p.observacao)}</em>` : ''}</td>
-        <td style="white-space:nowrap"><strong>${reais(p.total)}</strong><br><span class="muted" style="font-size:.85rem">frete ${reais(p.frete.preco)}<br>${esc(`${p.frete.empresa} ${p.frete.nome}`.trim())}</span></td>
+        <td style="white-space:nowrap"><strong>${reais(p.total)}</strong><br><span class="muted" style="font-size:.85rem">${p.desconto ? `cupom ${esc(p.cupom || '')}: − ${reais(p.desconto)}<br>` : ''}frete ${reais(p.frete.preco)}<br>${esc(`${p.frete.empresa} ${p.frete.nome}`.trim())}</span></td>
         <td><span class="tag ${cor}">${rot}</span>${p.mp.status && p.situacao !== 'pago' ? `<br><span class="muted" style="font-size:.82rem">MP: ${esc(p.mp.status)}</span>` : ''}${p.mp.pagamentoId ? `<br><span class="muted" style="font-size:.82rem">nº ${esc(p.mp.pagamentoId)}</span>` : ''}</td>
         <td>${tiny}</td>
         <td style="white-space:nowrap">
@@ -336,6 +337,109 @@
       await api(`/api/painel/pedidos/${b.dataset.p}/${b.dataset.a}`, { method: 'POST' });
     } catch (err) { aviso('erro', esc(err.message)); }
     pedidos();
+  });
+
+  // ---------- Preços e descontos ----------
+  let pre = null;
+  const numero = (v) => (v === '' || v == null ? '' : String(v).replace('.', ','));
+  const lerNumero = (v) => Number(String(v || '').replace(',', '.')) || 0;
+  function pintarPrecos() {
+    const r = pre.regras;
+    const linhaPromo = (p, i) => `<div class="pre-linha" data-promo="${i}">
+      <input type="text" class="largo" data-k="nome" placeholder="Nome (ex.: Natal)" maxlength="40" value="${esc(p.nome || '')}" aria-label="Nome da promoção">
+      <input type="number" data-k="pct" min="1" max="90" step="0.5" placeholder="%" value="${p.pct || ''}" aria-label="Desconto em %"> %
+      de <input type="date" data-k="inicio" value="${esc(p.inicio || '')}" aria-label="Começa em"> até <input type="date" data-k="fim" value="${esc(p.fim || '')}" aria-label="Termina em">
+      <select data-k="dep" aria-label="Onde vale"><option value="">Todos os departamentos</option>${pre.departamentos.map((d) => `<option value="${esc(d.slug)}" ${p.departamentos && p.departamentos[0] === d.slug ? 'selected' : ''}>Só ${esc(d.nome)}</option>`).join('')}${p.departamentos && p.departamentos[0] && !pre.departamentos.some((d) => d.slug === p.departamentos[0]) ? `<option value="${esc(p.departamentos[0])}" selected>Só ${esc(p.departamentos[0])} (sem produtos agora)</option>` : ''}</select>
+      <label class="esc-check"><input type="checkbox" data-k="ativa" ${p.ativa === false ? '' : 'checked'}> ligada</label>
+      <span class="tag ${p.ativa === false ? 'tag-nao' : p.inicio && p.fim && pre.hoje >= p.inicio && pre.hoje <= p.fim ? 'tag-ok' : 'tag-esp'}">${p.ativa === false ? 'desligada' : !p.inicio || !p.fim ? 'incompleta' : pre.hoje < p.inicio ? 'agendada' : pre.hoje > p.fim ? 'encerrada' : 'valendo'}</span>
+      <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-tirar-promo="${i}">Apagar</button></div>`;
+    const linhaCupom = (c, i) => `<div class="pre-linha" data-cupom="${i}">
+      <input type="text" data-k="codigo" placeholder="CÓDIGO" maxlength="24" style="width:150px;text-transform:uppercase" value="${esc(c.codigo || '')}" aria-label="Código do cupom">
+      <input type="number" data-k="valor" min="0" step="0.5" value="${c.valor || ''}" aria-label="Valor do desconto">
+      <select data-k="tipo" aria-label="Tipo"><option value="pct" ${c.tipo === 'valor' ? '' : 'selected'}>% de desconto</option><option value="valor" ${c.tipo === 'valor' ? 'selected' : ''}>reais de desconto</option></select>
+      compra mínima R$ <input type="number" data-k="minimo" min="0" step="1" value="${c.minimo || ''}" aria-label="Compra mínima">
+      vale até <input type="date" data-k="fim" value="${esc(c.fim || '')}" aria-label="Vale até">
+      limite <input type="number" data-k="limite" min="0" step="1" placeholder="sem" value="${c.limite || ''}" aria-label="Limite de usos"> usos
+      <label class="esc-check"><input type="checkbox" data-k="ativo" ${c.ativo === false ? '' : 'checked'}> ligado</label>
+      <span class="muted" style="font-size:.88rem">${c.usos || 0} uso(s)</span>
+      <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-tirar-cupom="${i}">Apagar</button></div>`;
+    $('pre').innerHTML = `
+      <div class="form-caixa">
+        <h3>De onde vem o preço</h3>
+        <p class="muted">Vale para os ${pre.produtos} produtos do site. Os descontos abaixo são aplicados em cima deste preço.</p>
+        <label class="pre-radio"><input type="radio" name="pre-base" value="tiny" ${r.base === 'tiny' ? 'checked' : ''}><span><strong>Preço de venda do cadastro do Tiny</strong><br><span class="muted">Você muda o preço no Tiny e o site acompanha na próxima sincronização. ${pre.semPrecoTiny ? `${pre.semPrecoTiny} produto(s) do site estão sem preço de venda no Tiny e usariam o do Mercado Livre.` : 'Todos os produtos do site têm preço no Tiny.'}</span></span></label>
+        <label class="pre-radio"><input type="radio" name="pre-base" value="ml" ${r.base === 'tiny' ? '' : 'checked'}><span><strong>Preço do anúncio do Mercado Livre, com <input type="number" id="pre-ml" min="0" max="90" step="0.5" value="${r.descontoMl}" aria-label="Desconto sobre o Mercado Livre"> % a menos</strong><br><span class="muted">${pre.semPrecoMl} produto(s) do site não têm anúncio casado e usam o preço do Tiny.</span></span></label>
+      </div>
+      <div class="form-caixa">
+        <h3>Desconto por departamento</h3>
+        <p class="muted">Desconto fixo, sem data para acabar. Deixe em branco onde não quer desconto.</p>
+        ${pre.departamentos.map((d) => `<div class="pre-linha"><span>${esc(d.nome)} <span class="muted">(${d.produtos} produto${d.produtos === 1 ? '' : 's'})</span></span><input type="number" min="0" max="90" step="0.5" data-dep="${esc(d.slug)}" value="${r.departamentos[d.slug] || ''}" aria-label="Desconto em ${esc(d.nome)}"> %</div>`).join('') || '<p class="muted">Ainda não há departamentos com produtos no site.</p>'}
+      </div>
+      <div class="form-caixa">
+        <h3>Promoções com data</h3>
+        <p class="muted">Para Natal, Black Friday, queima de estoque. Começa e termina sozinha nas datas. Se o produto já tem desconto de departamento, vale o maior dos dois (não somam). O nome aparece como selo no produto.</p>
+        ${r.promocoes.map(linhaPromo).join('')}
+        <div style="margin-top:12px"><button class="btn btn-escuro btn-pequeno" id="pre-nova-promo">Nova promoção</button></div>
+      </div>
+      <div class="form-caixa">
+        <h3>Cupons</h3>
+        <p class="muted">O cliente digita o código no carrinho. O desconto vale sobre os produtos (não sobre o frete) e soma com promoção e desconto de departamento. Um cupom por pedido. O uso é contado quando o pedido é pago.</p>
+        ${r.cupons.map(linhaCupom).join('')}
+        <div style="margin-top:12px"><button class="btn btn-escuro btn-pequeno" id="pre-novo-cupom">Novo cupom</button></div>
+      </div>`;
+  }
+  // Lê o que está na tela de volta para o objeto (antes de redesenhar ou salvar).
+  function colherPrecos() {
+    if (!pre) return;
+    const r = pre.regras;
+    const base = document.querySelector('input[name="pre-base"]:checked');
+    if (base) r.base = base.value;
+    if ($('pre-ml')) r.descontoMl = lerNumero($('pre-ml').value);
+    document.querySelectorAll('[data-dep]').forEach((i) => { const v = lerNumero(i.value); if (v > 0) r.departamentos[i.dataset.dep] = v; else delete r.departamentos[i.dataset.dep]; });
+    const campo = (linha, k) => linha.querySelector(`[data-k="${k}"]`);
+    document.querySelectorAll('[data-promo]').forEach((l) => {
+      const p = r.promocoes[Number(l.dataset.promo)];
+      if (!p) return;
+      Object.assign(p, { nome: campo(l, 'nome').value.trim(), pct: lerNumero(campo(l, 'pct').value), inicio: campo(l, 'inicio').value, fim: campo(l, 'fim').value, departamentos: campo(l, 'dep').value ? [campo(l, 'dep').value] : [], ativa: campo(l, 'ativa').checked });
+    });
+    document.querySelectorAll('[data-cupom]').forEach((l) => {
+      const c = r.cupons[Number(l.dataset.cupom)];
+      if (!c) return;
+      Object.assign(c, { codigo: campo(l, 'codigo').value.trim().toUpperCase(), valor: lerNumero(campo(l, 'valor').value), tipo: campo(l, 'tipo').value, minimo: lerNumero(campo(l, 'minimo').value), fim: campo(l, 'fim').value || null, limite: lerNumero(campo(l, 'limite').value) || null, ativo: campo(l, 'ativo').checked });
+    });
+  }
+  async function precosAba() {
+    const r = await api('/api/painel/precos').catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    pre = r;
+    $('pre-msg').textContent = '';
+    pintarPrecos();
+  }
+  $('pre').addEventListener('click', (e) => {
+    const alvo = e.target.closest('#pre-nova-promo, #pre-novo-cupom, [data-tirar-promo], [data-tirar-cupom]');
+    if (!alvo) return;
+    colherPrecos();
+    if (alvo.id === 'pre-nova-promo') pre.regras.promocoes.push({ nome: '', pct: 0, inicio: pre.hoje, fim: '', departamentos: [], ativa: true });
+    else if (alvo.id === 'pre-novo-cupom') pre.regras.cupons.push({ codigo: '', tipo: 'pct', valor: 0, minimo: 0, fim: null, limite: null, usos: 0, ativo: true });
+    else if (alvo.dataset.tirarPromo !== undefined) pre.regras.promocoes.splice(Number(alvo.dataset.tirarPromo), 1);
+    else pre.regras.cupons.splice(Number(alvo.dataset.tirarCupom), 1);
+    $('pre-msg').textContent = 'Alterações ainda não salvas.';
+    pintarPrecos();
+  });
+  $('pre').addEventListener('input', () => { $('pre-msg').textContent = 'Alterações ainda não salvas.'; });
+  $('pre-salvar').addEventListener('click', async () => {
+    colherPrecos();
+    const r = pre.regras;
+    const promoRuim = r.promocoes.find((p) => !p.nome || !(p.pct > 0) || !p.inicio || !p.fim || p.fim < p.inicio);
+    if (promoRuim) { $('pre-msg').textContent = 'Há promoção incompleta: preencha nome, desconto e as duas datas (a final depois da inicial), ou apague a linha.'; return; }
+    const cupomRuim = r.cupons.find((c) => (c.codigo || '').replace(/[^A-Z0-9_-]/g, '').length < 3 || !(c.valor > 0));
+    if (cupomRuim) { $('pre-msg').textContent = 'Há cupom incompleto: o código precisa de 3 letras ou números e o desconto de um valor, ou apague a linha.'; return; }
+    try {
+      const resp = await api('/api/painel/precos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) });
+      pre.regras = resp.regras;
+      pintarPrecos();
+      $('pre-msg').textContent = 'Salvo. Os preços do site já mudaram.';
+    } catch (err) { $('pre-msg').textContent = err.message; }
   });
 
   // ---------- Escolher produtos ----------

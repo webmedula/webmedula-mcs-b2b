@@ -41,7 +41,7 @@ export function vitrine(): Array<{ pub: ProdutoPublico; criadoEm: string }> {
     .filter((p) => estaVisivel(p, conteudo[p.codigo.toUpperCase()]))
     .map((p) => {
       const pub = paraPublico(p, conteudo[p.codigo.toUpperCase()], agora);
-      return { pub: ligada ? pub : { ...pub, preco: null, compravel: false }, criadoEm: p.criadoEm };
+      return { pub: ligada ? pub : { ...pub, preco: null, precoDe: null, seloPreco: null, compravel: false }, criadoEm: p.criadoEm };
     });
 }
 

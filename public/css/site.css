@@ -749,3 +749,27 @@ dl.ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .esc-acoes { position: sticky; top: 0; z-index: 5; background: var(--papel); padding: 10px 0; border-bottom: 1px solid var(--borda); }
 #esc-lista tr.marcado { background: var(--faixa-fundo); }
 #esc-lista td:first-child, #esc-lista + * { vertical-align: middle; }
+
+/* v26: preço "de/por", selo de oferta, cupom no carrinho e aba Preços e descontos do painel */
+.produto-preco s { display: block; font-family: var(--texto); font-weight: 400; font-size: .78rem; color: var(--tinta-3); text-align: right; }
+.selo.selo-oferta { background: var(--faixa); color: #fff; max-width: calc(100% - 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.preco-de { color: var(--tinta-2); font-size: .95rem; margin-bottom: 4px; }
+.preco-de s { color: var(--tinta-3); }
+.tag-oferta { display: inline-block; background: var(--faixa); color: #fff; font-weight: 700; font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; border-radius: 999px; padding: .25em .7em; margin-right: 6px; }
+.linha-cupom dt, .linha-cupom dd { color: #145c33; }
+.cupom-msg { margin: 8px 0 0; font-size: .88rem; }
+.cupom-msg.ok { color: #145c33; }
+.cupom-msg.erro { color: #8e1b14; }
+.link-botao { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.pre-grade { display: grid; gap: 16px; }
+.pre-grade h3 { margin: 0 0 4px; font-size: 1.08rem; }
+.pre-grade .form-caixa > p { margin: 0 0 14px; }
+.pre-linha { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-top: 1px solid var(--borda); }
+.pre-linha:first-of-type { border-top: 0; }
+.pre-linha > span:first-child { flex: 1 1 200px; min-width: 0; }
+.pre-grade input[type="text"], .pre-grade input[type="number"], .pre-grade input[type="date"], .pre-grade select { padding: .5em .7em; border: 1px solid var(--borda); border-radius: 10px; font: inherit; background: #fff; min-width: 0; }
+.pre-grade input[type="number"] { width: 92px; }
+.pre-grade input.largo { flex: 1 1 160px; }
+.pre-radio { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; }
+.pre-radio input { margin-top: 5px; }
+.pre-salvar { position: sticky; bottom: 0; background: var(--papel); border-top: 1px solid var(--borda); padding: 12px 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; z-index: 5; }
