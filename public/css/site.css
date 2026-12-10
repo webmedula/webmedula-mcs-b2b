@@ -739,3 +739,13 @@ dl.ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .vis-linha i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--faixa-fundo); display: block; overflow: hidden; }
 .vis-linha i b { display: block; height: 100%; background: var(--faixa); border-radius: 3px; }
 @media (max-width: 800px) { .vis-grade { grid-template-columns: minmax(0, 1fr); } }
+
+/* v25: aba Escolher produtos do painel */
+.esc-barra { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 0 0 12px; }
+.esc-barra input[type="search"], .esc-barra input[list], .esc-barra select { padding: .55em .8em; border: 1px solid var(--borda); border-radius: 10px; font: inherit; background: #fff; min-width: 0; }
+.esc-barra input[type="search"] { flex: 1 1 240px; }
+.esc-barra input[list] { flex: 0 1 240px; }
+.esc-check { display: inline-flex; gap: 6px; align-items: center; font-size: .92rem; color: var(--tinta-2); }
+.esc-acoes { position: sticky; top: 0; z-index: 5; background: var(--papel); padding: 10px 0; border-bottom: 1px solid var(--borda); }
+#esc-lista tr.marcado { background: var(--faixa-fundo); }
+#esc-lista td:first-child, #esc-lista + * { vertical-align: middle; }

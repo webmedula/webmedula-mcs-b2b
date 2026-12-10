@@ -22,6 +22,7 @@ import { acharPedido, cancelarPedido, conferirPagamento, criarEncomenda, criarPe
 import { ErroLoja } from './loja/tipos';
 import { listarEncomendas, listarPedidos } from './core/store';
 import { registrarVisita, resumoVisitas } from './core/visitas';
+import { escolher, listaParaEscolher } from './core/escolher';
 import { apagarAbandonado, fecharRascunho, listaDeAbandonados, marcarAbandonado, registrarRascunho } from './loja/abandonados';
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -548,6 +549,18 @@ export async function buildServer() {
       } catch (err) {
         return erroLoja(err, reply, 'painel pedidos');
       }
+    });
+
+    // v25: escolher no painel quais produtos do Tiny entram no site e em qual departamento.
+    painel.get('/api/painel/escolher', async (req) => {
+      const q = req.query as Record<string, string | undefined>;
+      return { ...listaParaEscolher({ busca: q.q, filtro: q.filtro, pagina: Number(q.pagina) || 1, ocultos: q.ocultos === '1' }), sincronizando: !!lerEstado().rodando, tiny: tinyConectado() };
+    });
+
+    painel.post('/api/painel/escolher', async (req, reply) => {
+      const b = (req.body || {}) as { ids?: unknown; acao?: string; departamento?: unknown };
+      if (!['colocar', 'tirar', 'automatico'].includes(String(b.acao))) return reply.code(400).send({ erro: 'Ação inválida.' });
+      return { ok: true, mudou: escolher(b.ids, String(b.acao), b.departamento) };
     });
 
     painel.get('/api/painel/visitas', async (req) => ({

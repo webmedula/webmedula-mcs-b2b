@@ -52,6 +52,7 @@
     if (aba === 'encomendas') encomendas();
     if (aba === 'abandonados') abandonados();
     if (aba === 'visitas') visitas();
+    if (aba === 'escolher') escolherAba();
   }
 
   function abrir() {
@@ -335,6 +336,86 @@
       await api(`/api/painel/pedidos/${b.dataset.p}/${b.dataset.a}`, { method: 'POST' });
     } catch (err) { aviso('erro', esc(err.message)); }
     pedidos();
+  });
+
+  // ---------- Escolher produtos ----------
+  const esc$ = { pagina: 1, marcados: new Set(), espera: 0 };
+  const tipos = { S: 'simples', K: 'kit', V: 'com variações', F: 'fabricado', M: 'matéria-prima' };
+  function pintarMarcados() {
+    const n = esc$.marcados.size;
+    $('esc-n').textContent = `${n} marcado${n === 1 ? '' : 's'}`;
+    document.querySelectorAll('[data-esc]').forEach((b) => (b.disabled = !n));
+  }
+  async function escolherAba() {
+    const p = new URLSearchParams({ q: $('esc-busca').value, filtro: $('esc-filtro').value, pagina: String(esc$.pagina), ocultos: $('esc-ocultos').checked ? '1' : '' });
+    const r = await api(`/api/painel/escolher?${p}`).catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    esc$.pagina = r.pagina;
+    $('esc-texto').innerHTML = r.listaLida
+      ? `Marque os produtos do Tiny que devem aparecer no site e diga o departamento. Nada é alterado no Tiny. "Colocar no site" vale depois da próxima sincronização; "Tirar do site" vale na hora. Hoje: <strong>${r.colocados}</strong> colocado(s) por você, <strong>${r.tirados}</strong> tirado(s)${r.escondidosPelasRegras ? `, e ${r.escondidosPelasRegras} kits e duplicados de marketplace escondidos desta lista` : ''}.`
+      : 'A lista do Tiny ainda não foi lida nesta versão. Clique em "Sincronizar agora" e volte aqui quando terminar.';
+    $('esc-deps').innerHTML = r.departamentos.map((d) => `<option value="${esc(d)}">`).join('');
+    $('esc-sync').disabled = r.sincronizando || !r.tiny;
+    $('esc-sync').textContent = r.sincronizando ? 'Sincronizando…' : 'Sincronizar agora';
+    const tag = { no_site: ['no site', 'tag-ok'], entra_na_proxima: ['entra na próxima sincronização', 'tag-esp'], tirado: ['tirado por você', 'tag-nao'], fora: ['fora', ''] };
+    $('esc-lista').innerHTML = r.itens.map((i) => {
+      const [rot, cor] = tag[i.estado];
+      const on = esc$.marcados.has(i.id);
+      return `<tr class="${on ? 'marcado' : ''}">
+        <td><input type="checkbox" data-id="${esc(i.id)}" ${on ? 'checked' : ''} aria-label="Marcar ${esc(i.codigo)}"></td>
+        <td><strong>${esc(i.codigo || 'sem código')}</strong></td>
+        <td>${esc(i.nome)}</td>
+        <td class="muted">${esc(tipos[i.tipo] || i.tipo || '')}</td>
+        <td>${cor ? `<span class="tag ${cor}">${rot}</span>` : `<span class="muted">${rot}</span>`}${i.escolha === 'colocado' && i.estado === 'no_site' ? '<br><span class="muted" style="font-size:.82rem">colocado por você</span>' : ''}</td>
+        <td>${esc(i.departamento)}</td></tr>`;
+    }).join('') || `<tr><td colspan="6" class="muted">${r.listaLida ? 'Nenhum produto com esse filtro.' : 'Sem lista do Tiny ainda.'}</td></tr>`;
+    $('esc-todos').checked = r.itens.length > 0 && r.itens.every((i) => esc$.marcados.has(i.id));
+    $('esc-pag').innerHTML = r.paginas > 1
+      ? `<button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-pg="${r.pagina - 1}" ${r.pagina <= 1 ? 'disabled' : ''}>Anterior</button><span class="muted">Página ${r.pagina} de ${r.paginas} · ${r.total} produtos</span><button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-pg="${r.pagina + 1}" ${r.pagina >= r.paginas ? 'disabled' : ''}>Próxima</button>`
+      : `<span class="muted">${r.total} produto(s)</span>`;
+    pintarMarcados();
+  }
+  const escRecarregar = () => { esc$.pagina = 1; escolherAba(); };
+  $('esc-busca').addEventListener('input', () => { clearTimeout(esc$.espera); esc$.espera = setTimeout(escRecarregar, 300); });
+  $('esc-filtro').addEventListener('change', escRecarregar);
+  $('esc-ocultos').addEventListener('change', escRecarregar);
+  $('esc-pag').addEventListener('click', (e) => { const b = e.target.closest('[data-pg]'); if (b) { esc$.pagina = Number(b.dataset.pg); escolherAba(); } });
+  $('esc-lista').addEventListener('change', (e) => {
+    const c = e.target.closest('[data-id]');
+    if (!c) return;
+    if (c.checked) esc$.marcados.add(c.dataset.id); else esc$.marcados.delete(c.dataset.id);
+    c.closest('tr').classList.toggle('marcado', c.checked);
+    pintarMarcados();
+  });
+  $('esc-todos').addEventListener('change', (e) => {
+    document.querySelectorAll('#esc-lista [data-id]').forEach((c) => {
+      c.checked = e.target.checked;
+      if (c.checked) esc$.marcados.add(c.dataset.id); else esc$.marcados.delete(c.dataset.id);
+      c.closest('tr').classList.toggle('marcado', c.checked);
+    });
+    pintarMarcados();
+  });
+  const escAviso = (tipo, html) => { $('esc-aviso').innerHTML = html ? `<div class="msg msg-${tipo}" style="margin:0 0 12px">${html}</div>` : ''; };
+  document.querySelector('.esc-acoes').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-esc]');
+    if (!b) return;
+    const acao = b.dataset.esc;
+    const departamento = $('esc-dep').value.trim();
+    if (acao === 'colocar' && !departamento) { escAviso('erro', 'Diga o departamento em que esses produtos vão aparecer no site.'); $('esc-dep').focus(); return; }
+    try {
+      const r = await api('/api/painel/escolher', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [...esc$.marcados], acao, departamento }) });
+      esc$.marcados.clear();
+      escAviso('ok', acao === 'colocar' ? `${r.mudou} produto(s) marcados para o departamento <strong>${esc(departamento)}</strong>. Clique em "Sincronizar agora" para eles aparecerem no site.`
+        : acao === 'tirar' ? `${r.mudou} produto(s) tirados do site.` : `${r.mudou} produto(s) voltaram às regras automáticas. Vale na próxima sincronização.`);
+      escolherAba();
+    } catch (err) { escAviso('erro', esc(err.message)); }
+  });
+  $('esc-sync').addEventListener('click', async () => {
+    try {
+      await api('/api/painel/sync/catalogo', { method: 'POST' });
+      escAviso('ok', 'Sincronização iniciada. Acompanhe na Visão geral; quando terminar, os produtos colocados aparecem no site.');
+      escolherAba();
+    } catch (err) { escAviso('erro', esc(err.message)); }
   });
 
   // ---------- Visitas ----------
