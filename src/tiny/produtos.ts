@@ -23,6 +23,9 @@ export interface ProdutoTinyDetalhe extends ProdutoTinyResumo {
   ncm: string | null;
   marca: string | null;
   categoria: string | null;
+  categoriaId: string | null;
+  /** Preco de venda (o promocional quando existe e e menor). Nunca o custo. */
+  preco: number | null;
   pesoBruto: number | null;
   pesoLiquido: number | null;
   altura: number | null;
@@ -100,6 +103,40 @@ export function extrairImagens(p: any): string[] {
   return urls;
 }
 
+/** Preco de venda do cadastro: o promocional quando existe e e menor que o normal. */
+export function precoDeVenda(p: any): number | null {
+  const pr = p?.precos ?? p ?? {};
+  const normal = num(pr.preco ?? pr.precoVenda);
+  const promo = num(pr.precoPromocional ?? pr.preco_promocional);
+  const v = promo != null && promo > 0 && (normal == null || promo < normal) ? promo : normal;
+  return v != null && v > 0 ? v : null;
+}
+
+/**
+ * Arvore de categorias do Tiny como mapa id -> caminho ("Site MCS > Iluminacao"). Serve para saber em que
+ * categoria-mae o produto esta quando o detalhe do produto so traz o nome da ultima categoria.
+ */
+export function caminhosDaArvore(resposta: any): Map<string, string> {
+  const mapa = new Map<string, string>();
+  const raiz = Array.isArray(resposta) ? resposta : resposta?.itens ?? resposta?.categorias ?? resposta?.data ?? [];
+  const andar = (nos: any, pai: string, fundo: number) => {
+    if (!Array.isArray(nos) || fundo > 8) return;
+    for (const n of nos) {
+      const nome = txt(n?.descricao ?? n?.nome);
+      if (!nome) continue;
+      const caminho = pai ? `${pai} > ${nome}` : nome;
+      if (n.id != null) mapa.set(String(n.id), caminho);
+      andar(n.filhas ?? n.filhos ?? n.nodes ?? n.children, caminho, fundo + 1);
+    }
+  };
+  andar(raiz, '', 0);
+  return mapa;
+}
+
+export async function lerArvoreCategorias(): Promise<Map<string, string>> {
+  return caminhosDaArvore(await tinyRequest<any>('GET', '/categorias/todas'));
+}
+
 export function normalizarDetalhe(bruto: any): ProdutoTinyDetalhe {
   const p = bruto?.produto ?? bruto ?? {};
   const base = normalizarResumo(p);
@@ -115,6 +152,8 @@ export function normalizarDetalhe(bruto: any): ProdutoTinyDetalhe {
     ncm: txt(p.ncm ?? p.tributacao?.ncm),
     marca,
     categoria,
+    categoriaId: cat && typeof cat === 'object' ? txt(cat.id) : null,
+    preco: precoDeVenda(p),
     pesoBruto: num(dims.pesoBruto ?? p.pesoBruto ?? p.peso_bruto),
     pesoLiquido: num(dims.pesoLiquido ?? p.pesoLiquido ?? p.peso_liquido),
     altura: num(dims.altura ?? p.altura),

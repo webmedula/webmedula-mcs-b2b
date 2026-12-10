@@ -34,3 +34,27 @@ describe('extrairImagens', () => {
     expect(extrairImagens({ anexos: [{ url: 'https://loja/wp-content/uploads/woocommerce-placeholder.png' }, { url: 'https://a/5.jpg' }] })).toEqual(['https://a/5.jpg']);
   });
 });
+
+import { caminhosDaArvore, normalizarDetalhe as nd, precoDeVenda } from './produtos';
+import { describe as d2, expect as e2, it as i2 } from 'vitest';
+
+d2('categoria e preco do cadastro', () => {
+  i2('monta o caminho de cada categoria da arvore', () => {
+    const m = caminhosDaArvore([
+      { id: 1, descricao: 'Site MCS', filhas: [{ id: 2, descricao: 'Pet', filhas: [{ id: 3, descricao: 'Tapetes' }] }, { id: 4, descricao: 'Iluminação' }] },
+      { id: 9, descricao: 'Interno' },
+    ]);
+    e2(m.get('3')).toBe('Site MCS > Pet > Tapetes');
+    e2(m.get('4')).toBe('Site MCS > Iluminação');
+    e2(m.get('9')).toBe('Interno');
+    e2(caminhosDaArvore({ erro: 'x' }).size).toBe(0);
+  });
+
+  i2('le id da categoria e preco de venda, nunca o custo', () => {
+    const p = nd({ id: 7, sku: 'X1', descricao: 'Produto', categoria: { id: 4, nome: 'Iluminação' }, precos: { preco: 100, precoPromocional: 0, precoCusto: 40 } });
+    e2(p.categoriaId).toBe('4');
+    e2(p.preco).toBe(100);
+    e2(precoDeVenda({ precos: { preco: 100, precoPromocional: 89.9 } })).toBe(89.9);
+    e2(precoDeVenda({ precos: { precoCusto: 40 } })).toBeNull();
+  });
+});

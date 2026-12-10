@@ -4,8 +4,8 @@ import { config } from '../config';
 import { logger } from '../logger';
 import { loadToken } from '../oauth/tokenStore';
 import { anunciosLigados, lerAnuncios, lerDescricao, type AnuncioDoSku } from '../ml/anuncios';
-import { lerDetalhe, lerEstoque, listarProdutos, type ProdutoTinyDetalhe } from '../tiny/produtos';
-import { estaVisivel, foraDoPortal, slugify } from './catalogo';
+import { lerArvoreCategorias, lerDetalhe, lerEstoque, listarProdutos, type ProdutoTinyDetalhe } from '../tiny/produtos';
+import { dentroDaCategoriaSite, estaVisivel, foraDoPortal, slugify } from './catalogo';
 import { conteudoDe, lerEstado, salvarEstado, salvarProdutos, todosProdutos } from './store';
 import type { ProdutoSync } from './tipos';
 
@@ -17,7 +17,7 @@ import type { ProdutoSync } from './tipos';
 
 const MAX_IMAGENS = 6;
 /** Aumente quando mudar a leitura do detalhe: os produtos gravados por versao antiga sao lidos de novo. */
-export const DETALHE_VERSAO = 3;
+export const DETALHE_VERSAO = 4;
 const MAX_BYTES_IMAGEM = 6 * 1024 * 1024;
 
 function agoraIso(): string {
@@ -67,6 +67,7 @@ function mesclar(antigo: ProdutoSync | undefined, d: ProdutoTinyDetalhe): Produt
     ncm: d.ncm,
     marca: d.marca,
     categoria: d.categoria,
+    precoTiny: d.preco,
     pesoBruto: d.pesoBruto,
     altura: d.altura,
     largura: d.largura,
@@ -170,7 +171,7 @@ export function tinyConectado(): boolean {
   return !!loadToken();
 }
 
-export async function sincronizarCatalogo(): Promise<void> {
+export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
   const est = lerEstado();
   if (est.rodando) throw new Error(`Ja existe uma sincronizacao rodando (${est.rodando}).`);
   if (!tinyConectado()) throw new Error('Tiny nao conectado. Entre no painel e clique em Conectar Tiny.');
@@ -189,18 +190,32 @@ export async function sincronizarCatalogo(): Promise<void> {
     let falhasSeguidas = 0;
 
     let ignorados = 0;
-    const regra = JSON.stringify([config.tiposOcultos, config.nomesOcultos, config.codigosPermitidos]);
+    const regra = JSON.stringify([config.tiposOcultos, config.nomesOcultos, config.codigosPermitidos, config.categoriaSite]);
+    // Categoria do site: a arvore do Tiny da o caminho completo de cada categoria pelo id.
+    let arvore: Map<string, string> | null = null;
+    if (config.categoriaSite) {
+      try {
+        arvore = await lerArvoreCategorias();
+      } catch (err) {
+        logger.warn(`[SYNC] Arvore de categorias nao veio (${(err as Error).message}); usando o caminho que vem no produto.`);
+      }
+    }
+    let foraCategoria = 0;
+    // Quem esta fora da categoria e lembrado para nao reler o detalhe toda vez; uma vez por dia (ou pelo
+    // botao do painel) a memoria e refeita, caso o Tiny nao mude a data do produto ao trocar a categoria.
+    const memoriaVelha = !est.foraCategoriaEm || Date.now() - new Date(est.foraCategoriaEm).getTime() > 24 * 60 * 60 * 1000;
+    const esquecerCategoria = !!config.categoriaSite && (relerTudo || memoriaVelha);
     // Com B2B_SO_COM_ANUNCIO, os anuncios sao lidos ANTES: produto sem anuncio nem tem o detalhe lido.
     // Se o analytics falhar aqui, a sincronizacao para sem mexer em nada (melhor do que esvaziar o site).
     let anuncios: Map<string, AnuncioDoSku> | null = null;
-    if (config.soComAnuncio && anunciosLigados()) {
+    if (config.soComAnuncio && !config.categoriaSite && anunciosLigados()) {
       salvarEstado({ fase: 'anuncios' });
       anuncios = await lerAnuncios();
       if (anuncios.size === 0) throw new Error('O analytics nao devolveu nenhum anuncio; nada foi alterado.');
       salvarEstado({ fase: null });
     }
     let semAnuncio = 0;
-    const foraAntes = est.foraRegra === regra ? est.foraIds ?? {} : {};
+    const foraAntes = est.foraRegra === regra && !relerTudo ? est.foraIds ?? {} : {};
     const foraIds: Record<string, string> = {};
     const apagarFotos = (p: ProdutoSync | undefined) => {
       for (const nome of [...(p?.imagens ?? []), ...(p?.imagensMl ?? [])]) fs.rmSync(path.join(config.mediaDir, nome), { force: true });
@@ -210,6 +225,12 @@ export async function sincronizarCatalogo(): Promise<void> {
       if (pararPedido) throw new SyncInterrompida();
       if (!r.id) continue;
       // Fora das regras do portal (tipo ou comeco do nome): nao le detalhe, nao baixa foto, nao guarda.
+      // Fora da categoria do site, ja conferido numa rodada anterior e sem alteracao desde entao.
+      if (!esquecerCategoria && foraAntes[r.id] === `C|${r.dataAlteracao ?? ''}`) {
+        foraIds[r.id] = foraAntes[r.id];
+        if (r.situacao === 'A') foraCategoria++;
+        continue;
+      }
       const jaConferido = foraAntes[r.id] !== undefined && foraAntes[r.id] === (r.dataAlteracao ?? '');
       if (jaConferido || foraDoPortal(r.tipo, r.descricao, r.codigo)) {
         foraIds[r.id] = r.dataAlteracao ?? '';
@@ -228,7 +249,7 @@ export async function sincronizarCatalogo(): Promise<void> {
       const antigo = atuais.get(r.id);
       // Compara com a data que veio na lista da vez anterior; o detalhe pode trazer a mesma data em outro formato.
       const dataAntes = antigo?.listaAlteracao !== undefined ? antigo.listaAlteracao : antigo?.dataAlteracao;
-      const mudou = !antigo || !antigo.detalheEm || antigo.detalheVersao !== DETALHE_VERSAO || (!!r.dataAlteracao && r.dataAlteracao !== dataAntes);
+      const mudou = esquecerCategoria || !antigo || !antigo.detalheEm || antigo.detalheVersao !== DETALHE_VERSAO || (!!r.dataAlteracao && r.dataAlteracao !== dataAntes);
       if (r.situacao !== 'A' && !antigo) continue; // inativo que nunca entrou: ignora
       if (!mudou && antigo) {
         let atual = antigo.situacao !== r.situacao ? { ...antigo, situacao: r.situacao } : antigo;
@@ -266,6 +287,20 @@ export async function sincronizarCatalogo(): Promise<void> {
         vistos.delete(r.id);
         continue;
       }
+      // Categoria do site: quem nao esta nela (ou numa subcategoria) nao entra e nao e guardado.
+      if (config.categoriaSite) {
+        const caminho = (d.categoriaId && arvore?.get(d.categoriaId)) || d.categoria;
+        if (!dentroDaCategoriaSite(caminho)) {
+          foraIds[r.id] = `C|${r.dataAlteracao ?? ''}`;
+          if (d.situacao === 'A') foraCategoria++;
+          if (detalhes % 25 === 0) salvarEstado({ detalhesLidos: detalhes, foraCategoria });
+          apagarFotos(antigo);
+          atuais.delete(r.id);
+          vistos.delete(r.id);
+          continue;
+        }
+        d.categoria = caminho;
+      }
       const novo = mesclar(antigo, d);
       novo.listaAlteracao = r.dataAlteracao;
       if (d.imagens.length && (!antigo || !iguais(antigo.imagensTiny, d.imagens) || !antigo.imagens.length)) {
@@ -279,7 +314,7 @@ export async function sincronizarCatalogo(): Promise<void> {
       atuais.set(r.id, novo);
       if (detalhes % 25 === 0) {
         salvarProdutos([...atuais.values()]);
-        salvarEstado({ detalhesLidos: detalhes, imagensBaixadas: fotos, ignorados });
+        salvarEstado({ detalhesLidos: detalhes, imagensBaixadas: fotos, ignorados, foraCategoria });
       }
     }
 
@@ -318,6 +353,8 @@ export async function sincronizarCatalogo(): Promise<void> {
       foraRegra: regra,
       foraIds,
       semAnuncio,
+      foraCategoria,
+      foraCategoriaEm: esquecerCategoria || !est.foraCategoriaEm ? agoraIso() : est.foraCategoriaEm,
       fase: null,
     });
     if (falhas) salvarEstado({ ultimoErro: `catalogo: ${falhas} produto(s) nao responderam e ficam para a proxima sincronizacao` });

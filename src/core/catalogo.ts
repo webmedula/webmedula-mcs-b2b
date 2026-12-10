@@ -36,7 +36,24 @@ export function fotosDoProduto(p: ProdutoSync): string[] {
 
 /** Categoria do produto: a do Tiny e, na falta dela, a do anuncio. */
 export function categoriaDoProduto(p: ProdutoSync): string | null {
-  return p.categoria || p.ml?.categoria || null;
+  // A categoria que escolhe os produtos do site ("Site MCS") nao e departamento: sai da frente do caminho.
+  const tiny = config.categoriaSite ? dentroDaCategoriaSite(p.categoria)?.resto ?? p.categoria : p.categoria;
+  return tiny || p.ml?.categoria || null;
+}
+
+const niveis = (categoria: string | null | undefined) =>
+  (categoria || '').split(/\s*-?>+\s*/).map((s) => s.trim()).filter(Boolean);
+
+/**
+ * O produto esta na categoria do site (B2B_CATEGORIA_SITE) ou numa subcategoria dela?
+ * Devolve o que sobra do caminho depois dela ("Site MCS > Pet > Tapetes" -> "Pet > Tapetes"), ou null se esta fora.
+ */
+export function dentroDaCategoriaSite(categoria: string | null | undefined): { resto: string } | null {
+  const alvo = semAcento(config.categoriaSite).trim();
+  if (!alvo) return { resto: categoria || '' };
+  const partes = niveis(categoria);
+  const i = partes.findIndex((n) => semAcento(n) === alvo);
+  return i < 0 ? null : { resto: partes.slice(i + 1).join(' > ') };
 }
 
 /** Descricao do anuncio, quando o uso esta ligado. */
@@ -123,11 +140,13 @@ export function montarFicha(p: ProdutoSync, c: ConteudoProduto | undefined): Ite
   return f;
 }
 
-/** Preco de venda no site: o do anuncio do Mercado Livre menos o desconto configurado. */
+/** Preco de venda no site: o do anuncio do Mercado Livre menos o desconto; sem anuncio, o preco do Tiny. */
 export function precoDoSite(p: ProdutoSync): number | null {
   const ml = p.ml?.preco;
-  if (typeof ml !== 'number' || !(ml > 0)) return null;
-  return Math.round(ml * (100 - config.descontoMl)) / 100;
+  if (typeof ml === 'number' && ml > 0) return Math.round(ml * (100 - config.descontoMl)) / 100;
+  // Sem anuncio no Mercado Livre: vale o preco de venda do cadastro do Tiny, sem desconto.
+  const tiny = p.precoTiny;
+  return typeof tiny === 'number' && tiny > 0 ? Math.round(tiny * 100) / 100 : null;
 }
 
 /** Quantas unidades podem ser compradas agora (0 = sem preco ou sem estoque). Fica so no servidor. */

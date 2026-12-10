@@ -378,7 +378,8 @@ export async function buildServer() {
           tiposOcultos: config.tiposOcultos,
           nomesOcultos: config.nomesOcultos,
           codigosPermitidos: config.codigosPermitidos,
-          soComAnuncio: config.soComAnuncio,
+          soComAnuncio: config.soComAnuncio && !config.categoriaSite,
+          categoriaSite: config.categoriaSite,
           soComFoto: config.soComFoto,
           syncProdutosHoras: config.syncProdutosHoras,
           syncEstoqueMinutos: config.syncEstoqueMinutos,
@@ -391,7 +392,7 @@ export async function buildServer() {
       if (tipo === 'parar') return { ok: true, parando: pedirParada() };
       if (lerEstado().rodando) return reply.code(409).send({ erro: `Já está sincronizando (${lerEstado().rodando}).` });
       if (!tinyConectado()) return reply.code(400).send({ erro: 'Conecte o Tiny primeiro.' });
-      const job = tipo === 'estoque' ? sincronizarEstoque() : sincronizarCatalogo().then(() => sincronizarEstoque());
+      const job = tipo === 'estoque' ? sincronizarEstoque() : sincronizarCatalogo(tipo === 'completo').then(() => sincronizarEstoque());
       job.catch((e) => logger.warn('[SYNC]', (e as Error).message));
       return { ok: true, iniciado: tipo === 'estoque' ? 'estoque' : 'catalogo' };
     });
