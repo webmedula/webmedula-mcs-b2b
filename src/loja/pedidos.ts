@@ -10,6 +10,7 @@ import { avisarEquipe, reais } from './aviso';
 import { lojaLigada, montarCarrinho } from './carrinho';
 import { cotarFrete } from './frete';
 import { criarPreferencia, lerPagamento, pagamentosDoPedido, type PagamentoMp } from './mercadoPago';
+import { aplicarCupom, contarUsoDoCupom, lerRegras } from '../core/precos';
 import { ErroLoja, type ClientePedido, type Encomenda, type EnderecoPedido, type Pedido } from './tipos';
 
 function limpa(v: unknown, max = 200): string {
@@ -71,6 +72,11 @@ export async function criarPedido(b: any): Promise<Pedido> {
   const frete = opcoes.find((o) => o.id === String(b?.freteId ?? ''));
   if (!frete) throw new ErroLoja('Escolha uma forma de entrega. Se o frete mudou, calcule de novo.', 409);
 
+  // Cupom: conferido de novo aqui; se deixou de valer, o cliente ve antes de pagar.
+  const cupom = aplicarCupom(b?.cupom, carrinho.subtotal, lerRegras());
+  if (cupom && !cupom.ok) throw new ErroLoja(`${cupom.mensagem} Tire o cupom no carrinho e tente de novo.`, 409);
+  const desconto = cupom?.desconto ?? 0;
+
   const lista = listarPedidos();
   const pedido: Pedido = {
     numero: proximoNumero(lista),
@@ -82,7 +88,9 @@ export async function criarPedido(b: any): Promise<Pedido> {
     itens: carrinho.linhas.map(({ codigo, idTiny, nome, quantidade, precoUnitario }) => ({ codigo, idTiny, nome, quantidade, precoUnitario })),
     frete,
     subtotal: carrinho.subtotal,
-    total: Math.round((carrinho.subtotal + frete.preco) * 100) / 100,
+    desconto,
+    cupom: cupom?.codigo ?? null,
+    total: Math.round((carrinho.subtotal - desconto + frete.preco) * 100) / 100,
     observacao: limpa(b?.observacao, 500) || null,
     mp: { preferenciaId: null, linkPagamento: null, pagamentoId: null, status: null, pagoEm: null },
     tiny: { pedidoId: null, numero: null, erro: null, enviadoEm: null },
@@ -123,6 +131,8 @@ export function pedidoParaCliente(p: Pedido) {
     itens: p.itens.map(({ codigo, nome, quantidade, precoUnitario }) => ({ codigo, nome, quantidade, precoUnitario })),
     frete: p.frete,
     subtotal: p.subtotal,
+    desconto: p.desconto ?? 0,
+    cupom: p.cupom ?? null,
     total: p.total,
     nome: p.cliente.nome,
     cidade: `${p.endereco.cidade}/${p.endereco.uf}`,
@@ -186,6 +196,11 @@ export async function aplicarPagamento(pg: PagamentoMp, criar = criarPedidoNoTin
     gravar(p);
   }
 
+  if (antes !== 'pago' && p.situacao === 'pago' && p.cupom && !p.cupomContado) {
+    p.cupomContado = true;
+    gravar(p);
+    contarUsoDoCupom(p.cupom);
+  }
   if (antes !== 'pago' && p.situacao === 'pago') {
     const itens = p.itens.map((i) => `${i.quantidade} x ${i.codigo}`).join(', ');
     let tiny = '';
@@ -193,7 +208,7 @@ export async function aplicarPagamento(pg: PagamentoMp, criar = criarPedidoNoTin
       const depois = await enviarAoTiny(p.numero, criar);
       tiny = depois.tiny.pedidoId ? `\nNo Tiny: pedido ${depois.tiny.numero ?? depois.tiny.pedidoId}` : `\nNÃO entrou no Tiny: ${depois.tiny.erro}`;
     }
-    await avisarEquipe(`Pedido pago no site: ${p.numero}\n${p.cliente.nome} · ${p.endereco.cidade}/${p.endereco.uf}\n${itens}\nTotal ${reais(p.total)} (frete ${reais(p.frete.preco)}, ${`${p.frete.empresa} ${p.frete.nome}`.trim()})${tiny}\n${config.publicUrl}/painel#pedidos`);
+    await avisarEquipe(`Pedido pago no site: ${p.numero}\n${p.cliente.nome} · ${p.endereco.cidade}/${p.endereco.uf}\n${itens}\nTotal ${reais(p.total)}${p.desconto ? ` (cupom ${p.cupom}: -${reais(p.desconto)})` : ''} (frete ${reais(p.frete.preco)}, ${`${p.frete.empresa} ${p.frete.nome}`.trim()})${tiny}\n${config.publicUrl}/painel#pedidos`);
   }
   return acharPedido(p.numero) ?? p;
 }

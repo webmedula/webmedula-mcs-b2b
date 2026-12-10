@@ -1,5 +1,6 @@
 import { config } from '../config';
 import { lerEscolhas } from './store';
+import { calcularPreco, lerRegras, type PrecoCalculado } from './precos';
 import type { ConteudoProduto, FaixaEstoque, ItemFicha, ProdutoPublico, ProdutoSync } from './tipos';
 
 export function slugify(s: string): string {
@@ -161,31 +162,38 @@ export function montarFicha(p: ProdutoSync, c: ConteudoProduto | undefined): Ite
   return f;
 }
 
-/** Preco de venda no site: o do anuncio do Mercado Livre menos o desconto; sem anuncio, o preco do Tiny. */
-export function precoDoSite(p: ProdutoSync): number | null {
-  const ml = p.ml?.preco;
-  if (typeof ml === 'number' && ml > 0) return Math.round(ml * (100 - config.descontoMl)) / 100;
-  // Sem anuncio no Mercado Livre: vale o preco de venda do cadastro do Tiny, sem desconto.
-  const tiny = p.precoTiny;
-  return typeof tiny === 'number' && tiny > 0 ? Math.round(tiny * 100) / 100 : null;
+/** Departamento em que o produto aparece no site. */
+export function departamentoDe(p: ProdutoSync, c?: ConteudoProduto): string {
+  return c?.linha?.trim() || linhaDaCategoria(categoriaDoProduto(p));
+}
+
+/** v26: preco do site com as regras do painel (base, desconto por departamento e promocao com data). */
+export function precoCompleto(p: ProdutoSync, c?: ConteudoProduto, agora = Date.now()): PrecoCalculado | null {
+  return calcularPreco(p.ml?.preco, p.precoTiny, departamentoDe(p, c), lerRegras(), agora);
+}
+
+/** Preco de venda no site (ja com desconto de departamento ou promocao). null = sem preco. */
+export function precoDoSite(p: ProdutoSync, c?: ConteudoProduto): number | null {
+  return precoCompleto(p, c)?.preco ?? null;
 }
 
 /** Quantas unidades podem ser compradas agora (0 = sem preco ou sem estoque). Fica so no servidor. */
 export function maximoCompravel(p: ProdutoSync, c: ConteudoProduto | undefined): number {
   const disponivel = p.estoque?.disponivel ?? 0;
   const multiplo = Math.max(1, c?.multiploVenda ?? 1);
-  return precoDoSite(p) != null && disponivel > 0 ? Math.floor(disponivel / multiplo) * multiplo : 0;
+  return precoDoSite(p, c) != null && disponivel > 0 ? Math.floor(disponivel / multiplo) * multiplo : 0;
 }
 
 export function paraPublico(p: ProdutoSync, c: ConteudoProduto | undefined, agora = Date.now()): ProdutoPublico {
-  const linha = c?.linha?.trim() || linhaDaCategoria(categoriaDoProduto(p));
+  const linha = departamentoDe(p, c);
   const disponivel = p.estoque?.disponivel ?? null;
   const faixa = faixaEstoque(disponivel);
   const velho =
     !p.estoqueEm || agora - new Date(p.estoqueEm).getTime() > config.estoqueVelhoMinutos * 60 * 1000;
   const imagens = (c?.imagens?.length ? c.imagens : fotosDoProduto(p)).map((f) => (f.startsWith('/') ? f : `/media/${f}`));
   const trintaDias = 30 * 24 * 60 * 60 * 1000;
-  const preco = precoDoSite(p);
+  const calculado = precoCompleto(p, c, agora);
+  const preco = calculado?.preco ?? null;
   const multiplo = Math.max(1, c?.multiploVenda ?? 1);
   return {
     codigo: p.codigo,
@@ -211,6 +219,8 @@ export function paraPublico(p: ProdutoSync, c: ConteudoProduto | undefined, agor
     lancamento: c?.lancamento ?? agora - new Date(p.criadoEm).getTime() < trintaDias,
     multiploVenda: multiplo,
     preco,
+    precoDe: calculado?.precoDe ?? null,
+    seloPreco: calculado?.selo ?? null,
     compravel: maximoCompravel(p, c) > 0,
   };
 }

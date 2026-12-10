@@ -48,13 +48,22 @@ export function corpoPreferencia(p: Pedido) {
   const volta = `${config.publicUrl}/pedido/${p.numero}?chave=${p.chave}`;
   return {
     items: [
-      ...p.itens.map((i) => ({
-        id: i.codigo,
-        title: i.nome.slice(0, 250),
-        quantity: i.quantidade,
-        unit_price: i.precoUnitario,
-        currency_id: 'BRL',
-      })),
+      // Com cupom, os produtos vao numa linha so ja com o desconto: o Checkout Pro nao aceita linha negativa.
+      ...(p.desconto && p.desconto > 0
+        ? [{
+            id: p.numero,
+            title: `Pedido ${p.numero}: ${p.itens.map((i) => `${i.quantidade} x ${i.nome}`).join(', ')}`.slice(0, 250),
+            quantity: 1,
+            unit_price: Math.round((p.subtotal - p.desconto) * 100) / 100,
+            currency_id: 'BRL',
+          }]
+        : p.itens.map((i) => ({
+            id: i.codigo,
+            title: i.nome.slice(0, 250),
+            quantity: i.quantidade,
+            unit_price: i.precoUnitario,
+            currency_id: 'BRL',
+          }))),
       ...(p.frete.preco > 0
         ? [{ id: 'FRETE', title: `Frete ${p.frete.empresa} ${p.frete.nome}`.trim().slice(0, 250), quantity: 1, unit_price: p.frete.preco, currency_id: 'BRL' }]
         : []),

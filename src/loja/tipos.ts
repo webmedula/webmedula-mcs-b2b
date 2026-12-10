@@ -52,6 +52,10 @@ export interface Pedido {
   itens: ItemPedido[];
   frete: OpcaoFrete;
   subtotal: number;
+  /** v26: desconto do cupom sobre os produtos (0 ou ausente = sem cupom). total = subtotal - desconto + frete. */
+  desconto?: number;
+  cupom?: string | null;
+  cupomContado?: boolean;
   total: number;
   observacao: string | null;
   mp: {

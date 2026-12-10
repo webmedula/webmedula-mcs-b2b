@@ -17,7 +17,7 @@
     if (!itens.length) return vazio();
     let c;
     try {
-      c = await api('/api/carrinho', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itens }) });
+      c = await api('/api/carrinho', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itens, cupom: carrinho.cupom() }) });
     } catch (e) {
       alvo.innerHTML = `<div class="msg msg-erro" style="grid-column:1/-1;margin:32px 0">${esc(e.message)}</div>`;
       return;
@@ -49,7 +49,15 @@
       </div>
       <aside class="resumo">
         <h2>Resumo</h2>
-        <dl><div><dt>Produtos</dt><dd>${dinheiro(c.subtotal)}</dd></div></dl>
+        <dl>
+          <div><dt>Produtos</dt><dd>${dinheiro(c.subtotal)}</dd></div>
+          ${c.cupom && c.cupom.ok ? `<div class="linha-cupom"><dt>Cupom ${esc(c.cupom.codigo)}</dt><dd>− ${dinheiro(c.cupom.desconto)}</dd></div><div class="total"><dt>Produtos com desconto</dt><dd>${dinheiro(c.subtotal - c.cupom.desconto)}</dd></div>` : ''}
+        </dl>
+        <form id="cupom-form" class="cep-form">
+          <label for="cupom">Cupom de desconto</label>
+          <div><input id="cupom" placeholder="Digite o código" maxlength="24" autocapitalize="characters" autocomplete="off" value="${esc(c.cupom ? c.cupom.codigo : '')}"><button class="btn btn-escuro btn-pequeno" type="submit">${c.cupom && c.cupom.ok ? 'Trocar' : 'Aplicar'}</button></div>
+          ${c.cupom ? `<p class="cupom-msg ${c.cupom.ok ? 'ok' : 'erro'}">${esc(c.cupom.mensagem)}${c.cupom.ok ? ' <button type="button" class="link-botao" id="cupom-tirar">Tirar</button>' : ''}</p>` : ''}
+        </form>
         <form id="cep-form" class="cep-form">
           <label for="cep">Calcular frete</label>
           <div><input id="cep" inputmode="numeric" placeholder="Seu CEP" maxlength="9" value="${esc(cepSalvo())}"><button class="btn btn-escuro btn-pequeno" type="submit">Calcular</button></div>
@@ -95,7 +103,18 @@
     fretes = null;
     pintar();
   });
+  alvo.addEventListener('click', (e) => {
+    if (e.target.id !== 'cupom-tirar') return;
+    carrinho.cupom('');
+    pintar();
+  });
   alvo.addEventListener('submit', (e) => {
+    if (e.target.id === 'cupom-form') {
+      e.preventDefault();
+      carrinho.cupom(document.getElementById('cupom').value.trim().toUpperCase());
+      pintar();
+      return;
+    }
     if (e.target.id !== 'cep-form') return;
     e.preventDefault();
     calcular(document.getElementById('cep').value);

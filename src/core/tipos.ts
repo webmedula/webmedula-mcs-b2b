@@ -109,6 +109,9 @@ export interface ProdutoPublico {
   multiploVenda: number;
   /** Preco de venda no site (ja com o desconto sobre o Mercado Livre). null = sob consulta. */
   preco: number | null;
+  /** v26: preco cheio (riscado) e texto do selo, quando ha desconto de departamento ou promocao. */
+  precoDe: number | null;
+  seloPreco: string | null;
   /** Pode ir para o carrinho: tem preco e estoque. */
   compravel: boolean;
   /** Texto completo (so na pagina do produto). */
