@@ -62,6 +62,8 @@ export interface Pedido {
     pagoEm: string | null;
     conferidoEm?: string | null;
   };
+  /** v22: marca da equipe na aba Carrinhos abandonados, enquanto o pedido espera pagamento. */
+  recuperacao?: 'aberto' | 'contatado' | 'descartado';
   tiny: {
     pedidoId: string | null;
     numero: string | null;
@@ -82,6 +84,20 @@ export interface Encomenda {
   email: string | null;
   cep: string | null;
   mensagem: string | null;
+}
+
+/** v22: fechamento de compra que o cliente comecou a preencher e nao concluiu. */
+export interface CarrinhoAbandonado {
+  id: string;
+  criadoEm: string;
+  atualizadoEm: string;
+  situacao: 'aberto' | 'contatado' | 'descartado';
+  nome: string;
+  telefone: string;
+  email: string;
+  cep: string | null;
+  itens: Array<{ codigo: string; nome: string; quantidade: number; precoUnitario: number }>;
+  subtotal: number;
 }
 
 export class ErroLoja extends Error {

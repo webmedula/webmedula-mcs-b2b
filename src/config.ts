@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v21 (2026-12-10)',
+  appVersion: 'v22 (2026-12-10)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -124,6 +124,10 @@ export const config = {
   cadastrosPath: path.join(dataDir, 'cadastros.json'),
   pedidosPath: path.join(dataDir, 'pedidos.json'),
   encomendasPath: path.join(dataDir, 'encomendas.json'),
+  abandonadosPath: path.join(dataDir, 'abandonados.json'),
+  /** v22: carrinho parado ha mais que isto aparece no painel; rascunho mais velho que os dias e apagado. */
+  abandonoMinutos: Math.max(1, Number(process.env.ABANDONO_MINUTOS) || 30),
+  abandonoDias: Math.max(1, Number(process.env.ABANDONO_DIAS) || 30),
   syncStatePath: path.join(dataDir, 'sync.json'),
   mediaDir: path.join(dataDir, 'media'),
 };

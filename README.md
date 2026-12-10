@@ -60,6 +60,8 @@ No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam 
 | `TINY_ECOMMERCE_ID` | Id do canal de venda do site no Tiny (em branco, o pedido entra sem canal) |
 | `TINY_SITUACAO_PEDIDO` | Situação do pedido pago no Tiny: `0` em aberto (padrão) ou `3` aprovado |
 | `TINY_PEDIDOS` | `false` desliga o lançamento automático do pedido no Tiny |
+| `ABANDONO_MINUTOS` | Carrinho parado há mais que isto aparece na aba Carrinhos abandonados do painel (padrão 30) |
+| `ABANDONO_DIAS` | Depois destes dias o contato de quem não comprou é apagado sozinho (padrão 30) |
 | `FRETE_PESO_PADRAO`, `FRETE_ALTURA_PADRAO`, `FRETE_LARGURA_PADRAO`, `FRETE_COMPRIMENTO_PADRAO` | Medidas usadas no frete quando o produto não tem peso ou tamanho no Tiny (kg e cm; padrão 0,5 / 10 / 15 / 20) |
 | `B2B_ML_DESCRICAO` | `false` para não usar a descrição do anúncio (padrão: usa) |
 | `B2B_SO_COM_ANUNCIO` | `true` para sincronizar só produtos que têm anúncio ativo no ML com o mesmo SKU (os outros nem têm o detalhe lido) |

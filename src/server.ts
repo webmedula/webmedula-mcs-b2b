@@ -21,6 +21,7 @@ import { cotarFrete } from './loja/frete';
 import { acharPedido, cancelarPedido, conferirPagamento, criarEncomenda, criarPedido, enviarAoTiny, marcarEncomenda, pedidoParaCliente, receberAvisoMp } from './loja/pedidos';
 import { ErroLoja } from './loja/tipos';
 import { listarEncomendas, listarPedidos } from './core/store';
+import { apagarAbandonado, fecharRascunho, listaDeAbandonados, marcarAbandonado, registrarRascunho } from './loja/abandonados';
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
@@ -268,6 +269,7 @@ export async function buildServer() {
     if (b.site) return reply.code(200).send({ ok: true }); // campo-isca contra robo
     try {
       const p = await criarPedido(b);
+      try { fecharRascunho(b.rascunho, p.cliente); } catch { /* o pedido ja foi criado */ }
       return { ok: true, numero: p.numero, chave: p.chave, total: p.total, pagar: p.mp.linkPagamento };
     } catch (err) {
       return erroLoja(err, reply, 'pedido');
@@ -296,6 +298,19 @@ export async function buildServer() {
       receberAvisoMp(id).catch((e) => logger.warn('[LOJA] aviso do Mercado Pago:', (e as Error).message));
     }
     return reply.code(200).send({ ok: true });
+  });
+
+  // v22: guarda o contato e o carrinho de quem esta preenchendo o fechamento (carrinho abandonado).
+  app.post('/api/rascunho', async (req, reply) => {
+    if (!limitar(req, 60)) return reply.code(429).send({ erro: 'Muitas tentativas.' });
+    const b = (req.body || {}) as Record<string, unknown>;
+    if (b.site || !lojaLigada()) return { ok: true, id: null };
+    try {
+      return { ok: true, id: registrarRascunho(b) };
+    } catch (err) {
+      logger.warn('[LOJA] rascunho:', (err as Error).message);
+      return { ok: true, id: null };
+    }
   });
 
   app.post('/api/encomendas', async (req, reply) => {
@@ -362,6 +377,7 @@ export async function buildServer() {
           pedidosPagos: listarPedidos().filter((p) => p.situacao === 'pago').length,
           pedidosForaDoTiny: listarPedidos().filter((p) => p.situacao === 'pago' && !p.tiny.pedidoId).length,
           encomendasNovas: listarEncomendas().filter((e) => e.situacao === 'nova').length,
+          abandonadosAbertos: listaDeAbandonados().filter((a) => a.situacao === 'aberto').length,
         },
         loja: {
           ligada: lojaLigada(),
@@ -507,6 +523,20 @@ export async function buildServer() {
         return reply.code(400).send({ erro: 'Ação inválida.' });
       } catch (err) {
         return erroLoja(err, reply, 'painel pedidos');
+      }
+    });
+
+    painel.get('/api/painel/abandonados', async () => ({ itens: listaDeAbandonados().slice(0, 300), minutos: config.abandonoMinutos, dias: config.abandonoDias }));
+
+    painel.post('/api/painel/abandonados', async (req, reply) => {
+      const b = (req.body || {}) as { id?: string; situacao?: string; apagar?: boolean };
+      const id = String(b.id ?? '');
+      try {
+        if (b.apagar) apagarAbandonado(id);
+        else marcarAbandonado(id, b.situacao === 'contatado' ? 'contatado' : b.situacao === 'descartado' ? 'descartado' : 'aberto');
+        return { ok: true };
+      } catch (err) {
+        return erroLoja(err, reply, 'painel abandonados');
       }
     });
 
