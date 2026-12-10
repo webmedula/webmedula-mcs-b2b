@@ -236,3 +236,16 @@ describe('carrinhos abandonados (v22)', () => {
     expect(lista[0].link).toBe('https://loja.teste/pedido/S1001?chave=k');
   });
 });
+
+describe('contato repetido no Tiny (v23)', () => {
+  it('aproveita o id que o Tiny devolve no erro 409', async () => {
+    const { TinyApiError } = await import('../tiny/httpClient');
+    const { contatoExistente } = await import('../tiny/pedidos');
+    const msg = "Contato com CPF '751.726.581-49' já existe";
+    expect(contatoExistente(new TinyApiError(409, msg, [{ campo: 'cpfCnpj', mensagem: msg }, { campo: 'idContatoExistente', mensagem: '752410812' }]))).toBe('752410812');
+    expect(contatoExistente(new TinyApiError(409, msg, { idContatoExistente: 752410812 }))).toBe('752410812');
+    expect(contatoExistente(new TinyApiError(409, `${msg} (idContatoExistente: 752410812)`))).toBe('752410812');
+    expect(contatoExistente(new TinyApiError(409, msg, [{ campo: 'cpfCnpj', mensagem: msg }]))).toBeNull();
+    expect(contatoExistente(new Error('idContatoExistente: 123456'))).toBeNull();
+  });
+});

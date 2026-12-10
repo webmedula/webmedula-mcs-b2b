@@ -71,14 +71,41 @@ export function textoErroTiny(err: unknown): string {
   return (err as Error)?.message || 'Erro desconhecido ao falar com o Tiny.';
 }
 
+/**
+ * v23: o Tiny recusa criar contato com CPF/CNPJ repetido (HTTP 409) e devolve o id do que ja existe
+ * em "idContatoExistente". A busca por cpfCnpj nem sempre acha o contato, entao esse id e aproveitado.
+ */
+export function contatoExistente(err: unknown): string | null {
+  if (!(err instanceof TinyApiError)) return null;
+  let bruto = '';
+  try {
+    bruto = `${JSON.stringify(err.details ?? '')} ${err.message}`;
+  } catch {
+    bruto = err.message;
+  }
+  const m = /idContatoExistente\W{0,12}(?:mensagem\W{0,6})?(\d{3,})/i.exec(bruto);
+  return m ? m[1] : null;
+}
+
+async function buscarContato(cpfCnpj: string): Promise<string | null> {
+  const r = await tinyRequest<{ itens?: Array<{ id?: number | string }> }>('GET', '/contatos', { query: { cpfCnpj, limit: 1 } });
+  const achado = r?.itens?.[0]?.id;
+  return achado != null ? String(achado) : null;
+}
+
 async function acharOuCriarContato(p: Pedido): Promise<string> {
   const doc = soDigitos(p.cliente.documento);
-  const r = await tinyRequest<{ itens?: Array<{ id?: number | string }> }>('GET', '/contatos', { query: { cpfCnpj: doc, limit: 1 } });
-  const achado = r?.itens?.[0]?.id;
-  if (achado != null) return String(achado);
-  const novo = await tinyRequest<{ id?: number | string }>('POST', '/contatos', { body: corpoContato(p) });
-  if (novo?.id == null) throw new Error('O Tiny não devolveu o número do contato criado.');
-  return String(novo.id);
+  const achado = (await buscarContato(doc)) ?? (await buscarContato(p.cliente.documento).catch(() => null));
+  if (achado) return achado;
+  try {
+    const novo = await tinyRequest<{ id?: number | string }>('POST', '/contatos', { body: corpoContato(p) });
+    if (novo?.id == null) throw new Error('O Tiny não devolveu o número do contato criado.');
+    return String(novo.id);
+  } catch (err) {
+    const existente = contatoExistente(err);
+    if (existente) return existente;
+    throw err;
+  }
 }
 
 export async function criarPedidoNoTiny(p: Pedido): Promise<{ id: string; numero: string | null }> {
