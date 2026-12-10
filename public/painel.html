@@ -11,11 +11,11 @@
   <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
-  <header class="topo"><div class="wrap topo-linha">
+  <header class="topo topo-painel"><div class="wrap wrap-largo topo-linha">
     <a class="marca" href="/painel"><img class="marca-logo" src="/img/logo-mcs.png" width="152" height="38" alt="MCS"><span class="marca-sub">Painel do site</span></a>
     <div class="topo-acoes"><a class="btn btn-linha btn-pequeno" href="/" target="_blank">Ver o site</a><button class="btn btn-faixa btn-pequeno" id="sair" hidden>Sair</button></div>
   </div></header>
-  <main class="wrap painel">
+  <main class="wrap wrap-largo painel">
     <form id="entrar" class="form-caixa" style="max-width:420px;margin:40px auto">
       <h1 style="font-size:1.4rem;margin-bottom:16px">Entrar no painel</h1>
       <div id="entrar-msg"></div>
@@ -23,18 +23,23 @@
       <button class="btn btn-escuro" type="submit">Entrar</button>
     </form>
     <div id="app" hidden>
-      <div class="abas" role="tablist">
-        <button role="tab" data-aba="geral" aria-selected="true">Visão geral</button>
-        <button role="tab" data-aba="produtos" aria-selected="false">Produtos</button>
-        <button role="tab" data-aba="planilha" aria-selected="false">Planilha</button>
-        <button role="tab" data-aba="escolher" aria-selected="false">Escolher produtos</button>
-        <button role="tab" data-aba="precos" aria-selected="false">Preços e descontos</button>
-        <button role="tab" data-aba="pedidos" aria-selected="false">Pedidos <span id="n-ped"></span></button>
-        <button role="tab" data-aba="abandonados" aria-selected="false">Carrinhos abandonados <span id="n-aba"></span></button>
-        <button role="tab" data-aba="encomendas" aria-selected="false">Encomendas <span id="n-enc"></span></button>
-        <button role="tab" data-aba="visitas" aria-selected="false">Visitas</button>
-        <button role="tab" data-aba="cadastros" aria-selected="false">Cadastros <span id="n-pend"></span></button>
+      <button type="button" class="menu-lado-abrir" id="menu-abrir" aria-expanded="false" aria-controls="menu-lado"><svg class="ic" aria-hidden="true"><use href="/img/icones.svg#list"/></svg><span>Menu</span><strong id="menu-atual">Visão geral</strong></button>
+      <div class="abas menu-lado" id="menu-lado" role="navigation" aria-label="Menu do painel">
+        <p class="menu-lado-grupo">Loja</p>
+        <button type="button" data-aba="geral" aria-selected="true">Visão geral</button>
+        <button type="button" data-aba="pedidos" aria-selected="false">Pedidos <span id="n-ped"></span></button>
+        <button type="button" data-aba="abandonados" aria-selected="false">Carrinhos abandonados <span id="n-aba"></span></button>
+        <button type="button" data-aba="encomendas" aria-selected="false">Encomendas <span id="n-enc"></span></button>
+        <p class="menu-lado-grupo">Catálogo</p>
+        <button type="button" data-aba="produtos" aria-selected="false">Produtos</button>
+        <button type="button" data-aba="escolher" aria-selected="false">Escolher produtos</button>
+        <button type="button" data-aba="precos" aria-selected="false">Preços e descontos</button>
+        <button type="button" data-aba="planilha" aria-selected="false">Planilha</button>
+        <p class="menu-lado-grupo">Clientes</p>
+        <button type="button" data-aba="cadastros" aria-selected="false">Cadastros <span id="n-pend"></span></button>
+        <button type="button" data-aba="visitas" aria-selected="false">Visitas</button>
       </div>
+      <div class="painel-conteudo">
       <div id="aviso"></div>
       <section data-painel="geral"></section>
       <section data-painel="produtos" hidden>
@@ -114,6 +119,7 @@
       <section data-painel="cadastros" hidden>
         <div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Data</th><th>Cliente</th><th>Contato</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody id="c-lista"></tbody></table></div>
       </section>
+    </div>
     </div>
   </main>
 
