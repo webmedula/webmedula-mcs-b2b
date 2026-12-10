@@ -39,10 +39,21 @@
   // ---------- Abas ----------
   document.querySelector('.abas').addEventListener('click', (e) => {
     const b = e.target.closest('[data-aba]');
-    if (b) mostrar(b.dataset.aba);
+    if (b) { mostrar(b.dataset.aba); menuCelular(false); window.scrollTo(0, 0); }
   });
+  // No celular o menu lateral fica recolhido atrás do botão "Menu".
+  function menuCelular(aberto) {
+    $('menu-lado').classList.toggle('aberto', aberto);
+    $('menu-abrir').setAttribute('aria-expanded', String(aberto));
+  }
+  $('menu-abrir').addEventListener('click', () => menuCelular(!$('menu-lado').classList.contains('aberto')));
   function mostrar(aba) {
-    document.querySelectorAll('[data-aba]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.aba === aba)));
+    if (!document.querySelector(`[data-painel="${CSS.escape(aba)}"]`)) aba = 'geral';
+    document.querySelectorAll('[data-aba]').forEach((b) => {
+      const ativo = b.dataset.aba === aba;
+      b.setAttribute('aria-selected', String(ativo));
+      if (ativo) { b.setAttribute('aria-current', 'page'); $('menu-atual').textContent = b.firstChild.textContent.trim(); } else b.removeAttribute('aria-current');
+    });
     document.querySelectorAll('[data-painel]').forEach((s) => (s.hidden = s.dataset.painel !== aba));
     history.replaceState(null, '', `#${aba}`);
     if (aba === 'geral') geral();
@@ -68,10 +79,10 @@
   async function geral() {
     const s = await api('/api/painel/status').catch((e) => (aviso('erro', esc(e.message)), null));
     if (!s) return;
-    $('n-pend').textContent = s.totais.cadastrosPendentes ? `(${s.totais.cadastrosPendentes})` : '';
-    $('n-ped').textContent = s.totais.pedidosForaDoTiny ? `(${s.totais.pedidosForaDoTiny})` : '';
-    $('n-aba').textContent = s.totais.abandonadosAbertos ? `(${s.totais.abandonadosAbertos})` : '';
-    $('n-enc').textContent = s.totais.encomendasNovas ? `(${s.totais.encomendasNovas})` : '';
+    $('n-pend').textContent = s.totais.cadastrosPendentes ? String(s.totais.cadastrosPendentes) : '';
+    $('n-ped').textContent = s.totais.pedidosForaDoTiny ? String(s.totais.pedidosForaDoTiny) : '';
+    $('n-aba').textContent = s.totais.abandonadosAbertos ? String(s.totais.abandonadosAbertos) : '';
+    $('n-enc').textContent = s.totais.encomendasNovas ? String(s.totais.encomendasNovas) : '';
     // O servidor foi atualizado com esta aba aberta: recarrega para pegar a tela nova.
     if (versaoDaTela && s.versao !== versaoDaTela) { location.reload(); return; }
     versaoDaTela = s.versao;
@@ -284,7 +295,7 @@
     const r = await api('/api/painel/cadastros').catch((e) => (aviso('erro', esc(e.message)), null));
     if (!r) return;
     const tag = { pendente: 'tag-esp', aprovado: 'tag-ok', recusado: 'tag-nao' };
-    $('n-pend').textContent = (() => { const n = r.itens.filter((c) => c.situacao === 'pendente').length; return n ? `(${n})` : ''; })();
+    $('n-pend').textContent = (() => { const n = r.itens.filter((c) => c.situacao === 'pendente').length; return n ? String(n) : ''; })();
     $('c-lista').innerHTML = r.itens.map((c) => `<tr>
       <td>${quando(c.criadoEm)}</td>
       <td><strong>${esc(c.razaoSocial)}</strong><br>${c.tipoPessoa === 'PF' ? 'CPF' : 'CNPJ'} ${esc(c.cnpj)}<br><span class="muted" style="font-size:.85rem">${esc([c.cidade, c.uf].filter(Boolean).join('/'))}${c.situacaoReceita ? `, Receita: ${esc(c.situacaoReceita)}` : ''}${c.cnae ? `<br>${esc(c.cnae)}` : ''}</span></td>
