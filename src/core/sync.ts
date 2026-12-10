@@ -194,7 +194,7 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
     let falhasSeguidas = 0;
 
     let ignorados = 0;
-    const regra = JSON.stringify([config.tiposOcultos, config.nomesOcultos, config.codigosPermitidos, config.categoriaSite]);
+    const regra = JSON.stringify([config.tiposOcultos, config.nomesOcultos, config.codigosPermitidos, config.categoriaSite, config.soComAnuncio]);
     // Categoria do site: a arvore do Tiny da o caminho completo de cada categoria pelo id.
     let arvore: Map<string, string> | null = null;
     if (config.categoriaSite) {
@@ -210,15 +210,17 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
     const memoriaVelha = !est.foraCategoriaEm || Date.now() - new Date(est.foraCategoriaEm).getTime() > 24 * 60 * 60 * 1000;
     const esquecerCategoria = !!config.categoriaSite && (relerTudo || memoriaVelha);
     // Com B2B_SO_COM_ANUNCIO, os anuncios sao lidos ANTES: produto sem anuncio nem tem o detalhe lido.
+    // v28: junto com B2B_CATEGORIA_SITE as duas regras somam: entra quem tem anuncio OU esta na categoria.
     // Se o analytics falhar aqui, a sincronizacao para sem mexer em nada (melhor do que esvaziar o site).
     let anuncios: Map<string, AnuncioDoSku> | null = null;
-    if (config.soComAnuncio && !config.categoriaSite && anunciosLigados()) {
+    if (config.soComAnuncio && anunciosLigados()) {
       salvarEstado({ fase: 'anuncios' });
       anuncios = await lerAnuncios();
       if (anuncios.size === 0) throw new Error('O analytics nao devolveu nenhum anuncio; nada foi alterado.');
       salvarEstado({ fase: null });
     }
     let semAnuncio = 0;
+    const temAnuncio = (codigo: string | null | undefined) => !!anuncios && anuncios.has((codigo || '').trim().toUpperCase());
     const foraAntes = est.foraRegra === regra && !relerTudo ? est.foraIds ?? {} : {};
     const foraIds: Record<string, string> = {};
     const apagarFotos = (p: ProdutoSync | undefined) => {
@@ -239,20 +241,21 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
       const escolhido = !!escolha;
       // Fora das regras do portal (tipo ou comeco do nome): nao le detalhe, nao baixa foto, nao guarda.
       // Fora da categoria do site, ja conferido numa rodada anterior e sem alteracao desde entao.
-      if (!escolhido && !esquecerCategoria && foraAntes[r.id] === `C|${r.dataAlteracao ?? ''}`) {
+      if (!escolhido && !esquecerCategoria && !temAnuncio(r.codigo) && foraAntes[r.id] === `C|${r.dataAlteracao ?? ''}`) {
         foraIds[r.id] = foraAntes[r.id];
         if (r.situacao === 'A') foraCategoria++;
         continue;
       }
-      const jaConferido = foraAntes[r.id] !== undefined && foraAntes[r.id] === (r.dataAlteracao ?? '');
-      if (!escolhido && (jaConferido || foraDoPortal(r.tipo, r.descricao, r.codigo))) {
+      const comAnuncio = temAnuncio(r.codigo);
+      const jaConferido = !comAnuncio && foraAntes[r.id] !== undefined && foraAntes[r.id] === (r.dataAlteracao ?? '');
+      if (!escolhido && (jaConferido || foraDoPortal(r.tipo, r.descricao, r.codigo, comAnuncio))) {
         foraIds[r.id] = r.dataAlteracao ?? '';
         if (r.situacao === 'A') ignorados++;
         apagarFotos(atuais.get(r.id));
         atuais.delete(r.id);
         continue;
       }
-      if (!escolhido && anuncios && !anuncios.has((r.codigo || '').trim().toUpperCase())) {
+      if (!escolhido && anuncios && !config.categoriaSite && !comAnuncio) {
         if (r.situacao === 'A') semAnuncio++;
         apagarFotos(atuais.get(r.id));
         atuais.delete(r.id);
@@ -264,6 +267,15 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
       const dataAntes = antigo?.listaAlteracao !== undefined ? antigo.listaAlteracao : antigo?.dataAlteracao;
       const mudou = esquecerCategoria || !antigo || !antigo.detalheEm || antigo.detalheVersao !== DETALHE_VERSAO || (!!r.dataAlteracao && r.dataAlteracao !== dataAntes);
       if (r.situacao !== 'A' && !antigo) continue; // inativo que nunca entrou: ignora
+      // v28: entrou pelo anuncio, nao tem categoria do site e o anuncio acabou: sai, mesmo sem mudanca no Tiny.
+      if (!escolhido && antigo && anuncios && config.categoriaSite && !comAnuncio && !dentroDaCategoriaSite(antigo.categoria)) {
+        foraIds[r.id] = `C|${r.dataAlteracao ?? ''}`;
+        if (r.situacao === 'A') foraCategoria++;
+        apagarFotos(antigo);
+        atuais.delete(r.id);
+        vistos.delete(r.id);
+        continue;
+      }
       if (!mudou && antigo) {
         let atual = antigo.situacao !== r.situacao ? { ...antigo, situacao: r.situacao } : antigo;
         if (atual.listaAlteracao === undefined) atual = { ...atual, listaAlteracao: r.dataAlteracao };
@@ -292,7 +304,7 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
       }
       detalhes++;
       // A lista nem sempre traz o tipo: confere de novo com o detalhe antes de baixar fotos.
-      if (!escolhido && foraDoPortal(d.tipo, d.descricao, d.codigo)) {
+      if (!escolhido && foraDoPortal(d.tipo, d.descricao, d.codigo, comAnuncio)) {
         foraIds[r.id] = r.dataAlteracao ?? '';
         if (d.situacao === 'A') ignorados++;
         apagarFotos(antigo);
@@ -303,7 +315,7 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
       // Categoria do site: quem nao esta nela (ou numa subcategoria) nao entra e nao e guardado.
       if (config.categoriaSite) {
         const caminho = (d.categoriaId && arvore?.get(d.categoriaId)) || d.categoria;
-        if (!escolhido && !dentroDaCategoriaSite(caminho)) {
+        if (!escolhido && !comAnuncio && !dentroDaCategoriaSite(caminho)) {
           foraIds[r.id] = `C|${r.dataAlteracao ?? ''}`;
           if (d.situacao === 'A') foraCategoria++;
           if (detalhes % 25 === 0) salvarEstado({ detalhesLidos: detalhes, foraCategoria });
