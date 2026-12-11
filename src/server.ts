@@ -26,6 +26,7 @@ import { escolher, listaParaEscolher } from './core/escolher';
 import { aplicarCupom, hojeBr, lerRegras, normalizarRegras, salvarRegras, slugDep } from './core/precos';
 import { departamentoDe, precoDoSite } from './core/catalogo';
 import { anunciosFora } from './core/anunciosFora';
+import { alterarUsuario, apagarUsuario, criarUsuario, entrar, ErroUsuario, listarUsuarios, quemE, sairDaSessao, type QuemEntrou } from './core/usuarios';
 import { anunciosLigados, lerAnunciosCompleto } from './ml/anuncios';
 import { apagarAbandonado, fecharRascunho, listaDeAbandonados, marcarAbandonado, registrarRascunho } from './loja/abandonados';
 
@@ -38,11 +39,28 @@ function senhaConfere(recebida: string | undefined): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-async function exigirAdmin(req: FastifyRequest, reply: FastifyReply) {
+const quemPorPedido = new WeakMap<FastifyRequest, QuemEntrou>();
+const DONO: QuemEntrou = { id: null, nome: 'Senha principal', papel: 'admin' };
+
+/** Quem esta usando o painel: a senha principal (dono) ou a sessao de um usuario (v30). */
+function quemEntrou(req: FastifyRequest): QuemEntrou | null {
   const chave = req.headers['x-admin-key'];
-  if (!senhaConfere(typeof chave === 'string' ? chave : undefined)) {
-    return reply.code(401).send({ erro: config.adminPassword ? 'Senha do painel incorreta.' : 'Defina ADMIN_PASSWORD no servidor para usar o painel.' });
+  const valor = typeof chave === 'string' ? chave : undefined;
+  if (senhaConfere(valor)) return DONO;
+  return quemE(valor);
+}
+
+async function exigirAdmin(req: FastifyRequest, reply: FastifyReply) {
+  const quem = quemEntrou(req);
+  if (!quem) {
+    return reply.code(401).send({ erro: config.adminPassword ? 'Usuário ou senha incorretos, ou o acesso expirou. Entre de novo.' : 'Defina ADMIN_PASSWORD no servidor para usar o painel.' });
   }
+  quemPorPedido.set(req, quem);
+}
+
+/** Telas que so o administrador usa (usuarios do painel). */
+async function exigirGerente(req: FastifyRequest, reply: FastifyReply) {
+  if (quemPorPedido.get(req)?.papel !== 'admin') return reply.code(403).send({ erro: 'Só um administrador pode fazer isso.' });
 }
 
 /** Limite simples por IP para as rotas publicas que chamam servico externo (CNPJ, cadastro). */
@@ -378,9 +396,52 @@ export async function buildServer() {
     }
   });
 
+  // v30: login de usuario do painel. Devolve o token da sessao, que o painel manda nas chamadas seguintes.
+  app.post('/api/painel/entrar', async (req, reply) => {
+    if (!limitar(req, 10, 15 * 60 * 1000)) return reply.code(429).send({ erro: 'Muitas tentativas. Espere 15 minutos e tente de novo.' });
+    const b = (req.body || {}) as { usuario?: unknown; senha?: unknown };
+    const r = entrar(b.usuario, b.senha);
+    if (!r) return reply.code(401).send({ erro: 'Usuário ou senha incorretos.' });
+    return { token: r.token, nome: r.quem.nome, papel: r.quem.papel };
+  });
+
   // ---------------- Painel interno ----------------
   app.register(async (painel) => {
     painel.addHook('preHandler', exigirAdmin);
+
+    painel.post('/api/painel/sair', async (req) => {
+      const chave = req.headers['x-admin-key'];
+      sairDaSessao(typeof chave === 'string' ? chave : undefined);
+      return { ok: true };
+    });
+
+    painel.get('/api/painel/usuarios', { preHandler: exigirGerente }, async () => ({ itens: listarUsuarios() }));
+    painel.post('/api/painel/usuarios', { preHandler: exigirGerente }, async (req, reply) => {
+      try {
+        return { ok: true, usuario: criarUsuario((req.body || {}) as Record<string, unknown>) };
+      } catch (err) {
+        if (err instanceof ErroUsuario) return reply.code(400).send({ erro: err.message });
+        throw err;
+      }
+    });
+    painel.put('/api/painel/usuarios/:id', { preHandler: exigirGerente }, async (req, reply) => {
+      try {
+        alterarUsuario((req.params as { id: string }).id, (req.body || {}) as Record<string, unknown>);
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ErroUsuario) return reply.code(400).send({ erro: err.message });
+        throw err;
+      }
+    });
+    painel.delete('/api/painel/usuarios/:id', { preHandler: exigirGerente }, async (req, reply) => {
+      try {
+        apagarUsuario((req.params as { id: string }).id);
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ErroUsuario) return reply.code(400).send({ erro: err.message });
+        throw err;
+      }
+    });
 
     painel.get('/api/painel/raiox', async () => ({
       ...raioX(todosProdutos()),
@@ -397,11 +458,13 @@ export async function buildServer() {
       }
     });
 
-    painel.get('/api/painel/status', async () => {
+    painel.get('/api/painel/status', async (req) => {
       const { produtos, conteudo, demo } = fonte();
       const visiveis = produtos.filter((p) => estaVisivel(p, conteudo[p.codigo.toUpperCase()]));
+      const eu = quemPorPedido.get(req) ?? DONO;
       return {
         versao: config.appVersion,
+        eu: { nome: eu.nome, papel: eu.papel, principal: eu.id === null },
         tiny: getAuthStatus(),
         sync: { ...lerEstado(), foraIds: undefined },
         demo,

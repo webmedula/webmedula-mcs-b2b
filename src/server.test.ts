@@ -94,3 +94,50 @@ describe('rotas', () => {
     }
   });
 });
+
+describe('usuarios do painel (v30)', () => {
+  const dono = { 'x-admin-key': 'segredo' };
+  it('administrador cria usuario; usuario entra com a propria senha; equipe nao mexe em usuarios', async () => {
+    const { buildServer } = await import('./server');
+    const app = await buildServer();
+    try {
+      expect((await app.inject({ method: 'POST', url: '/api/painel/usuarios', headers: dono, payload: { nome: 'Maria', usuario: 'Maria', senha: 'curta' } })).statusCode).toBe(400);
+      const criado = await app.inject({ method: 'POST', url: '/api/painel/usuarios', headers: dono, payload: { nome: 'Maria', usuario: 'Maria', senha: 'senha-da-maria' } });
+      expect(criado.statusCode).toBe(200);
+      expect(JSON.stringify(criado.json())).not.toContain('scrypt');
+      const id = criado.json().usuario.id;
+      expect((await app.inject({ method: 'POST', url: '/api/painel/usuarios', headers: dono, payload: { nome: 'Outra', usuario: 'maria', senha: 'senha-da-outra' } })).statusCode).toBe(400);
+
+      expect((await app.inject({ method: 'POST', url: '/api/painel/entrar', payload: { usuario: 'maria', senha: 'errada-errada' } })).statusCode).toBe(401);
+      expect((await app.inject({ method: 'POST', url: '/api/painel/entrar', payload: { usuario: 'ninguem', senha: 'senha-da-maria' } })).statusCode).toBe(401);
+      const login = await app.inject({ method: 'POST', url: '/api/painel/entrar', payload: { usuario: 'MARIA', senha: 'senha-da-maria' } });
+      expect(login.statusCode).toBe(200);
+      const maria = { 'x-admin-key': login.json().token };
+      const status = await app.inject({ url: '/api/painel/status', headers: maria });
+      expect(status.json().eu).toEqual({ nome: 'Maria', papel: 'equipe', principal: false });
+      expect((await app.inject({ url: '/api/painel/usuarios', headers: maria })).statusCode).toBe(403);
+      expect((await app.inject({ method: 'POST', url: '/api/painel/usuarios', headers: maria, payload: { nome: 'X', usuario: 'xis', senha: 'senha-do-xis' } })).statusCode).toBe(403);
+      expect((await app.inject({ url: '/api/painel/usuarios', headers: dono })).json().itens[0].senhaHash).toBeUndefined();
+
+      // Desligar o acesso derruba quem estava dentro e impede novo login.
+      expect((await app.inject({ method: 'PUT', url: `/api/painel/usuarios/${id}`, headers: dono, payload: { ativo: false } })).statusCode).toBe(200);
+      expect((await app.inject({ url: '/api/painel/status', headers: maria })).statusCode).toBe(401);
+      expect((await app.inject({ method: 'POST', url: '/api/painel/entrar', payload: { usuario: 'maria', senha: 'senha-da-maria' } })).statusCode).toBe(401);
+
+      // Religa, troca a senha: a antiga para de valer.
+      await app.inject({ method: 'PUT', url: `/api/painel/usuarios/${id}`, headers: dono, payload: { ativo: true, senha: 'senha-nova-123', papel: 'admin' } });
+      expect((await app.inject({ method: 'POST', url: '/api/painel/entrar', payload: { usuario: 'maria', senha: 'senha-da-maria' } })).statusCode).toBe(401);
+      const novo = await app.inject({ method: 'POST', url: '/api/painel/entrar', payload: { usuario: 'maria', senha: 'senha-nova-123' } });
+      const admin = { 'x-admin-key': novo.json().token };
+      expect((await app.inject({ url: '/api/painel/usuarios', headers: admin })).statusCode).toBe(200);
+      await app.inject({ method: 'POST', url: '/api/painel/sair', headers: admin });
+      expect((await app.inject({ url: '/api/painel/status', headers: admin })).statusCode).toBe(401);
+
+      expect((await app.inject({ method: 'DELETE', url: `/api/painel/usuarios/${id}`, headers: dono })).statusCode).toBe(200);
+      expect((await app.inject({ url: '/api/painel/usuarios', headers: dono })).json().itens).toEqual([]);
+      expect((await app.inject({ url: '/api/painel/status', headers: dono })).json().eu.principal).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+});
