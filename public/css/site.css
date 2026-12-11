@@ -799,3 +799,7 @@ dl.ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
   .abas.menu-lado { display: none; position: static; max-height: none; margin-bottom: 16px; padding: 10px; border: 1px solid var(--borda); border-radius: 12px; background: var(--papel); }
   .abas.menu-lado.aberto { display: flex; }
 }
+
+/* v30: usuarios do painel */
+.u-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 16px; }
+[data-so-admin][hidden] { display: none !important; }

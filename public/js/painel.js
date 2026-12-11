@@ -18,7 +18,9 @@
   const aviso = (tipo, texto) => { $('aviso').innerHTML = texto ? `<div class="msg msg-${tipo}">${texto}</div>` : ''; };
 
   function sair() {
+    if (senha.startsWith('s_')) fetch('/api/painel/sair', { method: 'POST', headers: { 'x-admin-key': senha } }).catch(() => {});
     senha = '';
+    $('quem').hidden = true;
     try { sessionStorage.removeItem(CHAVE); } catch {}
     $('app').hidden = true; $('entrar').hidden = false; $('sair').hidden = true;
   }
@@ -26,11 +28,18 @@
 
   $('entrar').addEventListener('submit', async (e) => {
     e.preventDefault();
-    senha = $('senha').value;
+    const usuario = $('usuario').value.trim();
     try {
-      await api('/api/painel/status');
+      if (usuario) {
+        const res = await fetch('/api/painel/entrar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ usuario, senha: $('senha').value }) });
+        const dados = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(dados.erro || `Erro ${res.status}`);
+        senha = dados.token;
+      } else senha = $('senha').value;
+      $('senha').value = '';
+      const s = await api('/api/painel/status');
       try { sessionStorage.setItem(CHAVE, senha); } catch {}
-      abrir();
+      abrir(s);
     } catch (err) {
       $('entrar-msg').innerHTML = `<div class="msg msg-erro">${esc(err.message)}</div>`;
     }
@@ -48,7 +57,7 @@
   }
   $('menu-abrir').addEventListener('click', () => menuCelular(!$('menu-lado').classList.contains('aberto')));
   function mostrar(aba) {
-    if (!document.querySelector(`[data-painel="${CSS.escape(aba)}"]`)) aba = 'geral';
+    if (!document.querySelector(`[data-painel="${CSS.escape(aba)}"]`) || (aba === 'usuarios' && !souAdmin)) aba = 'geral';
     document.querySelectorAll('[data-aba]').forEach((b) => {
       const ativo = b.dataset.aba === aba;
       b.setAttribute('aria-selected', String(ativo));
@@ -65,9 +74,14 @@
     if (aba === 'visitas') visitas();
     if (aba === 'escolher') escolherAba();
     if (aba === 'precos') precosAba();
+    if (aba === 'usuarios') usuariosAba();
   }
 
-  function abrir() {
+  let souAdmin = false;
+  function abrir(s) {
+    souAdmin = s?.eu?.papel === 'admin';
+    document.querySelectorAll('[data-so-admin]').forEach((el) => (el.hidden = !souAdmin));
+    if (s?.eu) { $('quem').textContent = s.eu.nome; $('quem').hidden = false; }
     $('entrar').hidden = true; $('app').hidden = false; $('sair').hidden = false;
     if (new URLSearchParams(location.search).get('tiny') === 'ok') aviso('ok', 'Tiny conectado. A primeira sincronização começou e pode levar alguns minutos.');
     mostrar((location.hash || '#geral').slice(1) || 'geral');
@@ -318,6 +332,58 @@
       <td style="white-space:nowrap">${c.situacao !== 'aprovado' ? `<button class="btn btn-faixa btn-pequeno" data-c="${c.id}" data-s="aprovado">Aprovar</button>` : ''}
           ${c.situacao !== 'recusado' ? `<button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-c="${c.id}" data-s="recusado">Recusar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum cadastro ainda.</td></tr>';
   }
+  // ---------- Usuários (v30) ----------
+  async function usuariosAba() {
+    const r = await api('/api/painel/usuarios').catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    $('u-lista').innerHTML = r.itens.map((u) => `<tr>
+      <td><strong>${esc(u.nome)}</strong></td>
+      <td>${esc(u.usuario)}</td>
+      <td><select data-u="${u.id}" data-campo="papel" style="padding:.4em;border:1px solid var(--borda);border-radius:6px"><option value="equipe" ${u.papel === 'equipe' ? 'selected' : ''}>Equipe</option><option value="admin" ${u.papel === 'admin' ? 'selected' : ''}>Administrador</option></select></td>
+      <td><span class="tag ${u.ativo ? 'tag-ok' : 'tag-nao'}">${u.ativo ? 'ativo' : 'desligado'}</span></td>
+      <td>${quando(u.ultimoAcesso)}</td>
+      <td style="white-space:nowrap"><button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-u="${u.id}" data-acao="senha">Trocar senha</button>
+        <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-u="${u.id}" data-acao="${u.ativo ? 'desligar' : 'ligar'}">${u.ativo ? 'Desligar acesso' : 'Ligar acesso'}</button>
+        <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-u="${u.id}" data-acao="apagar" data-nome="${esc(u.nome)}">Apagar</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum usuário ainda. Por enquanto só a senha principal entra no painel.</td></tr>';
+  }
+  $('u-novo').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await api('/api/painel/usuarios', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ nome: $('u-nome').value, usuario: $('u-usuario').value, senha: $('u-senha').value, papel: $('u-papel').value }) });
+      $('u-msg').innerHTML = `<div class="msg msg-ok">Usuário criado. Passe o usuário e a senha para a pessoa.</div>`;
+      e.target.reset();
+      usuariosAba();
+    } catch (err) { $('u-msg').innerHTML = `<div class="msg msg-erro">${esc(err.message)}</div>`; }
+  });
+  const mudarUsuario = async (id, corpo, metodo = 'PUT') => {
+    try { await api(`/api/painel/usuarios/${encodeURIComponent(id)}`, { method: metodo, headers: corpo ? { 'content-type': 'application/json' } : {}, body: corpo ? JSON.stringify(corpo) : undefined }); aviso('ok', 'Feito.'); } catch (err) { aviso('erro', esc(err.message)); }
+    usuariosAba();
+  };
+  $('u-lista').addEventListener('change', (e) => {
+    const el = e.target.closest('[data-campo="papel"]');
+    if (el) mudarUsuario(el.dataset.u, { papel: el.value });
+  });
+  let apagarArmado = null;
+  $('u-lista').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-acao]');
+    if (!b) return;
+    const id = b.dataset.u;
+    if (b.dataset.acao === 'desligar') mudarUsuario(id, { ativo: false });
+    if (b.dataset.acao === 'ligar') mudarUsuario(id, { ativo: true });
+    if (b.dataset.acao === 'apagar') {
+      // Dois cliques em vez de janela de confirmacao.
+      if (apagarArmado !== id) { apagarArmado = id; b.textContent = 'Clique de novo para apagar'; return; }
+      apagarArmado = null;
+      mudarUsuario(id, null, 'DELETE');
+    }
+    if (b.dataset.acao === 'senha') {
+      const td = b.closest('td');
+      td.innerHTML = `<form style="display:flex;gap:6px;flex-wrap:wrap"><input type="password" minlength="8" required placeholder="Nova senha (mín. 8)" autocomplete="new-password" style="padding:.45em .6em;border:1px solid var(--borda);border-radius:6px"><button class="btn btn-faixa btn-pequeno">Salvar</button><button type="button" class="btn btn-linha btn-pequeno" style="color:var(--tinta)">Cancelar</button></form>`;
+      td.querySelector('form').onsubmit = (ev) => { ev.preventDefault(); mudarUsuario(id, { senha: td.querySelector('input').value }); };
+      td.querySelector('button[type=button]').onclick = usuariosAba;
+    }
+  });
+
   $('c-lista').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-c]');
     if (!b) return;
