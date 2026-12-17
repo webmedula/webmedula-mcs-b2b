@@ -9,7 +9,7 @@ import { criarPedidoNoTiny, textoErroTiny } from '../tiny/pedidos';
 import { avisarEquipe, reais } from './aviso';
 import { lojaLigada, montarCarrinho } from './carrinho';
 import { cotarFrete } from './frete';
-import { criarPreferencia, lerPagamento, pagamentosDoPedido, type PagamentoMp } from './mercadoPago';
+import { checkoutTransparente, criarPagamento, criarPreferencia, lerPagamento, pagamentosDoPedido, type PagamentoMp } from './mercadoPago';
 import { aplicarCupom, contarUsoDoCupom, lerRegras } from '../core/precos';
 import { ErroLoja, type ClientePedido, type Encomenda, type EnderecoPedido, type Pedido } from './tipos';
 
@@ -139,7 +139,76 @@ export function pedidoParaCliente(p: Pedido) {
     linkPagamento: p.situacao === 'aguardando_pagamento' ? p.mp.linkPagamento : null,
     statusPagamento: p.mp.status,
     demo: fonte().demo && !config.mpAccessToken,
+    ...dadosParaPagarNoSite(p),
   };
+}
+
+/** v33: o que a pagina do pedido precisa para mostrar o formulario de pagamento do Mercado Pago. */
+function dadosParaPagarNoSite(p: Pedido) {
+  if (!checkoutTransparente()) return { transparente: false };
+  const aguardando = p.situacao === 'aguardando_pagamento';
+  const [nome, ...resto] = p.cliente.nome.trim().split(/\s+/);
+  return {
+    transparente: true,
+    mpPublicKey: config.mpPublicKey,
+    parcelasMax: config.mpParcelasMax,
+    preferenciaId: aguardando ? p.mp.preferenciaId : null,
+    detalhePagamento: p.mp.detalhe ?? null,
+    pix: aguardando ? p.mp.pix ?? null : null,
+    boleto: aguardando ? p.mp.boleto ?? null : null,
+    // Preenche o formulario (o boleto pede nome, documento e endereco).
+    pagador: aguardando
+      ? {
+          email: p.cliente.email,
+          nome,
+          sobrenome: resto.join(' ') || nome,
+          tipoDocumento: p.cliente.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF',
+          documento: soDigitos(p.cliente.documento),
+          cep: soDigitos(p.endereco.cep),
+          uf: p.endereco.uf,
+          cidade: p.endereco.cidade,
+          bairro: p.endereco.bairro,
+          rua: p.endereco.rua,
+          numero: p.endereco.numero,
+          complemento: p.endereco.complemento,
+        }
+      : null,
+  };
+}
+
+const pagando = new Set<string>();
+
+/**
+ * v33: pagamento dentro do site. Recebe o que o formulario do Mercado Pago devolveu (token do cartao,
+ * ou Pix/boleto), cria o pagamento com o valor do pedido guardado e aplica o resultado.
+ */
+export async function pagarNoSite(numero: string, form: unknown, criar = criarPagamento): Promise<Pedido> {
+  const p = acharPedido(numero);
+  if (!p) throw new ErroLoja('Pedido não encontrado.', 404);
+  if (p.situacao !== 'aguardando_pagamento') throw new ErroLoja(p.situacao === 'pago' ? 'Este pedido já está pago.' : 'Este pedido não aceita mais pagamento.', 409);
+  if (pagando.has(p.numero)) throw new ErroLoja('O pagamento deste pedido já está sendo processado. Aguarde um instante.', 409);
+  pagando.add(p.numero);
+  try {
+    let r;
+    try {
+      r = await criar(p, form);
+    } catch (err) {
+      logger.warn(`[LOJA] Pagamento no site do pedido ${p.numero} falhou: ${(err as Error).message}`);
+      throw new ErroLoja('Não conseguimos processar o pagamento. Confira os dados ou tente outra forma de pagamento.', 502);
+    }
+    const atual = acharPedido(p.numero) ?? p;
+    atual.mp = {
+      ...atual.mp,
+      detalhe: r.detalhe,
+      pix: r.pix ?? (r.boleto ? null : atual.mp.pix ?? null),
+      boleto: r.boleto ?? (r.pix ? null : atual.mp.boleto ?? null),
+    };
+    gravar(atual);
+    await aplicarPagamento({ ...r, referencia: r.referencia ?? atual.numero });
+    return acharPedido(p.numero) ?? atual;
+  } finally {
+    pagando.delete(p.numero);
+  }
 }
 
 const enviando = new Set<string>();

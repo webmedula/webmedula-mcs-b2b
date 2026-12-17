@@ -37,7 +37,7 @@
         <div class="total"><dt>Total</dt><dd>${dinheiro(c.subtotal - desconto + (f ? f.preco : 0))}</dd></div>
       </dl>
       <button class="btn btn-faixa btn-grande" style="width:100%" type="submit" form="form" id="pagar"${f && !enviando ? '' : ' disabled'}>${enviando ? 'Abrindo o pagamento…' : 'Ir para o pagamento'}</button>
-      <p class="resumo-nota">${ic('shield-check')}Você paga na página do Mercado Pago, com Pix, cartão ou boleto. A MCS não vê os dados do seu cartão.</p>
+      <p class="resumo-nota">${ic('shield-check')}O pagamento é processado pelo Mercado Pago, com Pix, cartão ou boleto. A MCS não vê os dados do seu cartão.</p>
       <a href="/carrinho" class="link-mais">Voltar ao carrinho</a>`;
   }
 

@@ -719,6 +719,16 @@ dl.ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .linha-pedido { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; }
 .linha-pedido .disp { padding: .35em .8em; border-radius: 999px; font-size: .88rem; background: #e9f6ee; }
 .linha-pedido .disp-ultimas { background: #fdf1df; } .linha-pedido .disp-consulta { background: var(--concreto); }
+/* v33: pagamento dentro do site */
+.pagar-site, .pagar-pix { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--borda); }
+.pagar-site h2, .pagar-pix h2 { font-size: 1.15rem; margin: 0 0 6px; }
+.pagar-site > .muted, .pagar-pix > .muted { margin: 0 0 14px; font-size: .92rem; }
+#mp-brick { min-height: 120px; }
+.pagar-reserva { font-size: .86rem; margin: 12px 0 0; }
+.pix-qr { display: block; margin: 8px auto 14px; width: 220px; height: 220px; image-rendering: pixelated; border: 1px solid var(--borda); border-radius: 12px; padding: 8px; background: #fff; }
+.pix-codigo { display: grid; gap: 6px; font-size: .88rem; font-weight: 600; }
+.pix-codigo textarea { width: 100%; resize: none; font: 500 .82rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--concreto); word-break: break-all; }
+.pagar-acoes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
 .etiqueta { display: inline-block; padding: .2em .65em; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--concreto); white-space: nowrap; }
 .etiqueta-ok { background: #e7f5ec; color: #145c33; } .etiqueta-alerta { background: #fdf1df; color: #7a4a05; } .etiqueta-erro { background: #fdecea; color: #8e1b14; }
 

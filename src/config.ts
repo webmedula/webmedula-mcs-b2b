@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v32 (2026-12-17)',
+  appVersion: 'v33 (2026-12-17)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -95,8 +95,15 @@ export const config = {
   // ---------------- Loja (venda direta no site) ----------------
   /** Preco do site = preco do anuncio no Mercado Livre menos este desconto (em %). */
   descontoMl: Math.min(90, Math.max(0, Number(process.env.B2B_DESCONTO_ML ?? 10) || 0)),
-  /** Mercado Pago (Checkout Pro): Access Token de producao da aplicacao. Sem ele o site nao vende, so mostra. */
+  /** Mercado Pago: Access Token de producao da aplicacao. Sem ele o site nao vende, so mostra. */
   mpAccessToken: process.env.MP_ACCESS_TOKEN || '',
+  /**
+   * v33: Public Key de producao da mesma aplicacao. Com ela (e o Access Token) o cliente paga DENTRO do site
+   * (Checkout Transparente: cartao, Pix e boleto). Sem ela, continua o Checkout Pro (tela do Mercado Pago).
+   */
+  mpPublicKey: (process.env.MP_PUBLIC_KEY || '').trim(),
+  /** Maximo de parcelas no cartao (1 a 12). */
+  mpParcelasMax: Math.min(12, Math.max(1, Math.floor(Number(process.env.MP_PARCELAS_MAX ?? 12)) || 12)),
   /** Melhor Envio: token de acesso e CEP de onde os pedidos saem. */
   melhorEnvioToken: process.env.MELHOR_ENVIO_TOKEN || '',
   melhorEnvioUrl: (process.env.MELHOR_ENVIO_SANDBOX || '').toLowerCase() === 'true' ? 'https://sandbox.melhorenvio.com.br' : 'https://melhorenvio.com.br',

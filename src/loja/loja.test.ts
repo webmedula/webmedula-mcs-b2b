@@ -296,3 +296,74 @@ describe('cupom e promocao no pedido (v26)', () => {
     }
   });
 });
+
+describe('pagamento dentro do site (v33)', () => {
+  it('corpo do pagamento usa o total do servidor, o token do cartao e o endereco do pedido', async () => {
+    const p = await novoPedido();
+    const c: any = m.mp.corpoPagamento(p, { token: 'tok123', payment_method_id: 'master', installments: 40, issuer_id: '24', transaction_amount: 0.01, payer: { email: 'Dono@Cartao.com', identification: { type: 'CPF', number: '111.444.777-35' } } });
+    expect(c.transaction_amount).toBe(p.total);
+    expect(c).toMatchObject({ token: 'tok123', payment_method_id: 'master', installments: 12, issuer_id: '24', external_reference: p.numero });
+    expect(c.payer).toMatchObject({ email: 'dono@cartao.com', identification: { type: 'CPF', number: '11144477735' }, first_name: 'Maria', last_name: 'da Silva', address: { zip_code: '74000000', federal_unit: 'GO' } });
+    const pix: any = m.mp.corpoPagamento(p, { payment_method_id: 'pix', payer: { email: 'x' } });
+    expect(pix.token).toBeUndefined();
+    expect(pix.payer).toMatchObject({ email: 'maria@exemplo.com', identification: { type: 'CPF', number: '52998224725' } });
+    expect(pix.date_of_expiration).toMatch(/-00:00$/);
+    expect(() => m.mp.corpoPagamento(p, { payment_method_id: 'pix"; x' })).toThrow();
+  });
+
+  it('le o Pix e o boleto da resposta do Mercado Pago', () => {
+    const pix = m.mp.lerResultado({ id: 9, status: 'pending', status_detail: 'pending_waiting_transfer', external_reference: 'S1', transaction_amount: 10, date_of_expiration: '2026-12-17T12:30:00.000-03:00', point_of_interaction: { transaction_data: { qr_code: '000201pix', qr_code_base64: 'iVBORw0KGgo=', ticket_url: 'https://www.mercadopago.com.br/payments/9/ticket' } } });
+    expect(pix).toMatchObject({ id: '9', status: 'pending', detalhe: 'pending_waiting_transfer', pix: { codigo: '000201pix', imagem: 'iVBORw0KGgo=' }, boleto: null });
+    const bol = m.mp.lerResultado({ id: 10, status: 'pending', transaction_amount: 10, transaction_details: { external_resource_url: 'https://www.mercadopago.com.br/boleto/10' }, barcode: { content: '2379' } });
+    expect(bol).toMatchObject({ pix: null, boleto: { link: 'https://www.mercadopago.com.br/boleto/10', codigoBarras: '2379' } });
+    expect(m.mp.lerResultado({ id: 11, status: 'pending', point_of_interaction: { transaction_data: { qr_code: 'x', qr_code_base64: '<script>' } } })!.pix!.imagem).toBeNull();
+  });
+
+  it('cartao recusado guarda o motivo; Pix fica na tela; aprovado marca pago; pago nao aceita de novo', async () => {
+    const p = await novoPedido();
+    const resp = (extra: object) => async () => ({ id: '1', referencia: p.numero, valor: p.total, aprovadoEm: null, detalhe: null, pix: null, boleto: null, status: 'pending', ...extra });
+    let d = await m.pedidos.pagarNoSite(p.numero, {}, resp({ status: 'rejected', detalhe: 'cc_rejected_insufficient_amount' }));
+    expect(d).toMatchObject({ situacao: 'aguardando_pagamento', mp: { status: 'rejected', detalhe: 'cc_rejected_insufficient_amount' } });
+    d = await m.pedidos.pagarNoSite(p.numero, {}, resp({ id: '2', pix: { codigo: 'pix', imagem: null, link: null, expiraEm: null } }));
+    expect(d.mp.pix).toMatchObject({ codigo: 'pix' });
+    await expect(m.pedidos.pagarNoSite(p.numero, {}, async () => { throw new Error('400 bad'); })).rejects.toThrow(/processar/);
+    d = await m.pedidos.pagarNoSite(p.numero, {}, resp({ id: '3', status: 'approved', aprovadoEm: '2026-12-17T10:00:00Z' }));
+    expect(d).toMatchObject({ situacao: 'pago', mp: { pagamentoId: '3' } });
+    await expect(m.pedidos.pagarNoSite(p.numero, {}, resp({ status: 'approved' }))).rejects.toThrow(/já está pago/);
+  });
+
+  it('rota de pagar: so com a chave e com o pagamento no site ligado; com as chaves o cliente fica no site', async () => {
+    const { config } = await import('../config');
+    const p = await novoPedido();
+    const url = `/api/pedidos/${p.numero}/pagar?chave=${p.chave}`;
+    expect((await app.inject({ method: 'POST', url: `/api/pedidos/${p.numero}/pagar?chave=errada`, payload: {} })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url, payload: {} })).statusCode).toBe(503);
+    const antes = { token: config.mpAccessToken, chave: config.mpPublicKey };
+    const fetchOriginal = globalThis.fetch;
+    const enviados: any[] = [];
+    globalThis.fetch = (async (alvo: any, op: any) => {
+      const u = String(alvo);
+      if (u.includes('/v1/payments/search')) return new Response(JSON.stringify({ results: [] }), { status: 200 });
+      if (u.endsWith('/v1/payments')) {
+        enviados.push({ corpo: JSON.parse(op.body), idem: op.headers['X-Idempotency-Key'] });
+        return new Response(JSON.stringify({ id: 88, status: 'approved', external_reference: p.numero, transaction_amount: p.total, date_approved: '2026-12-17T10:00:00Z' }), { status: 201 });
+      }
+      return fetchOriginal(alvo, op);
+    }) as typeof fetch;
+    try {
+      config.mpAccessToken = 'TEST-token';
+      config.mpPublicKey = 'TEST-public';
+      const visto = (await app.inject(`/api/pedidos/${p.numero}?chave=${p.chave}`)).json();
+      expect(visto).toMatchObject({ transparente: true, mpPublicKey: 'TEST-public', pagador: { documento: '52998224725', uf: 'GO' } });
+      const r = await app.inject({ method: 'POST', url, payload: { formData: { token: 'tok', payment_method_id: 'visa', installments: 1, transaction_amount: 1 } } });
+      expect(r.statusCode).toBe(200);
+      expect(r.json()).toMatchObject({ situacao: 'pago' });
+      expect(enviados[0].corpo.transaction_amount).toBe(p.total);
+      expect(enviados[0].idem).toMatch(new RegExp(`^pg-${p.numero}-`));
+    } finally {
+      config.mpAccessToken = antes.token;
+      config.mpPublicKey = antes.chave;
+      globalThis.fetch = fetchOriginal;
+    }
+  });
+});
