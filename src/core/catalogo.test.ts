@@ -224,3 +224,16 @@ describe('categoria do site no Tiny', () => {
     expect(precoDoSite(p0)).toBeNull();
   });
 });
+
+describe('nome do produto (v31)', () => {
+  it('usa o titulo do anuncio com a opcao da variacao; sem anuncio, o nome do Tiny', async () => {
+    const { nomeDoProduto } = await import('./catalogo');
+    const base = { descricao: '2,5 x 100 Abracadeira de Nylon - Branco' } as any;
+    expect(nomeDoProduto(base)).toBe('2,5 x 100 Abracadeira de Nylon - Branco');
+    expect(nomeDoProduto({ ...base, ml: { titulo: 'Abraçadeira Nylon 2,5x100mm 100 Unidades', variacao: 'Cor: Branco' } })).toBe('Abraçadeira Nylon 2,5x100mm 100 Unidades - Branco');
+    expect(nomeDoProduto({ ...base, ml: { titulo: 'Fita Isolante Preta', variacao: 'Cor: Preto' } })).toBe('Fita Isolante Preta - Preto');
+    expect(nomeDoProduto({ ...base, ml: { titulo: 'Lanterna LED', variacao: 'Cor: Âmbar, Lado: Direito' } })).toBe('Lanterna LED - Âmbar Direito');
+    expect(nomeDoProduto({ ...base, ml: { titulo: 'Kit Lanterna Ambar', variacao: 'Cor: Âmbar' } })).toBe('Kit Lanterna Ambar');
+    expect(nomeDoProduto({ ...base, ml: { titulo: '  ', variacao: null } })).toBe(base.descricao);
+  });
+});
