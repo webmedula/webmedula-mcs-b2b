@@ -65,6 +65,12 @@ export interface Pedido {
     status: string | null;
     pagoEm: string | null;
     conferidoEm?: string | null;
+    /** v33 (pagamento no site): motivo do Mercado Pago (ex.: cc_rejected_insufficient_amount). */
+    detalhe?: string | null;
+    /** v33: Pix gerado no site (codigo copia e cola, imagem do QR em base64). */
+    pix?: { codigo: string; imagem: string | null; link: string | null; expiraEm: string | null } | null;
+    /** v33: boleto gerado no site. */
+    boleto?: { link: string; codigoBarras: string | null; venceEm: string | null } | null;
   };
   /** v22: marca da equipe na aba Carrinhos abandonados, enquanto o pedido espera pagamento. */
   recuperacao?: 'aberto' | 'contatado' | 'descartado';

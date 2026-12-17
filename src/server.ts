@@ -18,7 +18,8 @@ import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
 import type { ConteudoProduto } from './core/tipos';
 import { faltaParaVender, lojaLigada, montarCarrinho } from './loja/carrinho';
 import { cotarFrete } from './loja/frete';
-import { acharPedido, cancelarPedido, conferirPagamento, criarEncomenda, criarPedido, enviarAoTiny, marcarEncomenda, pedidoParaCliente, receberAvisoMp } from './loja/pedidos';
+import { acharPedido, cancelarPedido, conferirPagamento, criarEncomenda, criarPedido, enviarAoTiny, marcarEncomenda, pagarNoSite, pedidoParaCliente, receberAvisoMp } from './loja/pedidos';
+import { checkoutTransparente } from './loja/mercadoPago';
 import { ErroLoja } from './loja/tipos';
 import { listarEncomendas, listarPedidos } from './core/store';
 import { registrarVisita, resumoVisitas } from './core/visitas';
@@ -297,22 +298,44 @@ export async function buildServer() {
     try {
       const p = await criarPedido(b);
       try { fecharRascunho(b.rascunho, p.cliente); } catch { /* o pedido ja foi criado */ }
-      return { ok: true, numero: p.numero, chave: p.chave, total: p.total, pagar: p.mp.linkPagamento };
+      // v33: com o pagamento no site, o cliente vai para a pagina do pedido e paga ali mesmo.
+      const pagar = checkoutTransparente() ? `/pedido/${p.numero}?chave=${p.chave}` : p.mp.linkPagamento;
+      return { ok: true, numero: p.numero, chave: p.chave, total: p.total, pagar };
     } catch (err) {
       return erroLoja(err, reply, 'pedido');
     }
   });
 
-  app.get('/api/pedidos/:numero', async (req, reply) => {
+  /** Pedido pelo numero, so com a chave certa. Mesma resposta para pedido inexistente e chave errada. */
+  function pedidoDaChave(req: FastifyRequest) {
     const { numero } = req.params as { numero: string };
     const chave = String((req.query as Record<string, string | undefined>).chave ?? '');
-    let p = acharPedido(numero);
+    const p = acharPedido(numero);
+    if (!p || chave.length !== p.chave.length || !crypto.timingSafeEqual(Buffer.from(chave), Buffer.from(p.chave))) return null;
+    return p;
+  }
+
+  app.get('/api/pedidos/:numero', async (req, reply) => {
+    let p = pedidoDaChave(req);
     // Mesma resposta para pedido inexistente e chave errada, para ninguem descobrir numeros validos.
-    if (!p || chave.length !== p.chave.length || !crypto.timingSafeEqual(Buffer.from(chave), Buffer.from(p.chave))) {
-      return reply.code(404).send({ erro: 'Pedido não encontrado. Confira o link que você recebeu.' });
-    }
+    if (!p) return reply.code(404).send({ erro: 'Pedido não encontrado. Confira o link que você recebeu.' });
     if (p.situacao === 'aguardando_pagamento') p = (await conferirPagamento(p.numero)) ?? p;
     return pedidoParaCliente(p);
+  });
+
+  /** v33: pagamento dentro do site (Checkout Transparente). O formulario do Mercado Pago manda o token aqui. */
+  app.post('/api/pedidos/:numero/pagar', async (req, reply) => {
+    if (!limitar(req, 30)) return reply.code(429).send({ erro: 'Muitas tentativas de pagamento. Tente de novo mais tarde ou fale com o nosso atendimento.' });
+    const p = pedidoDaChave(req);
+    if (!p) return reply.code(404).send({ erro: 'Pedido não encontrado. Confira o link que você recebeu.' });
+    if (!checkoutTransparente()) return reply.code(503).send({ erro: 'O pagamento no site não está ligado. Use o botão Pagar agora.' });
+    try {
+      const b = (req.body || {}) as Record<string, unknown>;
+      const depois = await pagarNoSite(p.numero, b.formData ?? b);
+      return pedidoParaCliente(depois);
+    } catch (err) {
+      return erroLoja(err, reply, 'pagar no site');
+    }
   });
 
   /** Aviso do Mercado Pago. Responde rapido e confere o pagamento direto no Mercado Pago depois. */
@@ -614,7 +637,7 @@ export async function buildServer() {
       }
     });
 
-    painel.get('/api/painel/pedidos', async () => ({ itens: listarPedidos().slice(0, 300).map(({ chave, ...p }) => ({ ...p, link: `/pedido/${p.numero}?chave=${chave}` })) }));
+    painel.get('/api/painel/pedidos', async () => ({ itens: listarPedidos().slice(0, 300).map(({ chave, ...p }) => ({ ...p, mp: { ...p.mp, pix: p.mp.pix ? { ...p.mp.pix, imagem: null } : p.mp.pix }, link: `/pedido/${p.numero}?chave=${chave}` })) }));
 
     painel.post('/api/painel/pedidos/:numero/:acao', async (req, reply) => {
       const { numero, acao } = req.params as { numero: string; acao: string };

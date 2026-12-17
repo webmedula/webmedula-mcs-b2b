@@ -1,10 +1,13 @@
 import { config } from '../config';
+import crypto from 'node:crypto';
 import { soDigitos } from '../core/cnpj';
 import type { Pedido } from './tipos';
 
 /**
- * Mercado Pago, Checkout Pro: o cliente paga na tela do proprio Mercado Pago (Pix, cartao, boleto).
- * O site nunca ve dado de cartao.
+ * Mercado Pago.
+ * - Checkout Pro: o cliente paga na tela do proprio Mercado Pago (Pix, cartao, boleto).
+ * - v33, Checkout Transparente: o cliente paga dentro do site. O formulario do cartao e do proprio
+ *   Mercado Pago (Payment Brick) e devolve so um token; o site nunca ve numero de cartao.
  */
 
 const BASE = 'https://api.mercadopago.com';
@@ -111,4 +114,117 @@ export async function lerPagamento(id: string): Promise<PagamentoMp | null> {
 export async function pagamentosDoPedido(numero: string): Promise<PagamentoMp[]> {
   const r = await chamar<{ results?: unknown[] }>('GET', `/v1/payments/search?external_reference=${encodeURIComponent(numero)}&sort=date_created&criteria=desc`);
   return (Array.isArray(r?.results) ? r.results : []).map(ler).filter((x): x is PagamentoMp => !!x);
+}
+
+// ---------------- v33: Checkout Transparente ----------------
+
+/** Pagamento dentro do site: precisa do Access Token e da Public Key. */
+export function checkoutTransparente(): boolean {
+  return !!(config.mpAccessToken && config.mpPublicKey);
+}
+
+export interface ResultadoPagamento extends PagamentoMp {
+  detalhe: string | null;
+  pix: { codigo: string; imagem: string | null; link: string | null; expiraEm: string | null } | null;
+  boleto: { link: string; codigoBarras: string | null; venceEm: string | null } | null;
+}
+
+function nomeSobrenome(nome: string): [string, string] {
+  const [primeiro, ...resto] = nome.trim().split(/\s+/);
+  return [primeiro || nome, resto.join(' ') || primeiro || nome];
+}
+
+/**
+ * Monta o corpo de POST /v1/payments a partir do que o formulario do Mercado Pago devolveu.
+ * O valor SEMPRE sai do pedido guardado no servidor, nunca do navegador.
+ */
+export function corpoPagamento(p: Pedido, form: any) {
+  const metodo = String(form?.payment_method_id ?? '').trim().slice(0, 40);
+  if (!/^[a-z0-9_]+$/i.test(metodo)) throw new Error('Forma de pagamento inválida.');
+  const token = typeof form?.token === 'string' ? form.token.trim().slice(0, 200) : '';
+  const fone = soDigitos(p.cliente.telefone);
+  const [nome, sobrenome] = nomeSobrenome(p.cliente.nome);
+  const tipoDoc = p.cliente.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF';
+  // Para cartao, o documento e o e-mail podem ser os do dono do cartao (digitados no formulario).
+  const idForm = form?.payer?.identification;
+  const docForm = soDigitos(String(idForm?.number ?? ''));
+  const tipoForm = String(idForm?.type ?? '').toUpperCase();
+  const emailForm = String(form?.payer?.email ?? '').trim().toLowerCase().slice(0, 160);
+  const identification = docForm && ['CPF', 'CNPJ'].includes(tipoForm) ? { type: tipoForm, number: docForm } : { type: tipoDoc, number: soDigitos(p.cliente.documento) };
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailForm) ? emailForm : p.cliente.email;
+  const parcelas = Math.floor(Number(form?.installments));
+  const cartao = !!token;
+  const corpo: Record<string, unknown> = {
+    transaction_amount: p.total,
+    description: `Pedido ${p.numero} - ${config.empresaNome}`.slice(0, 200),
+    payment_method_id: metodo,
+    external_reference: p.numero,
+    notification_url: `${config.publicUrl}/api/mp/webhook`,
+    statement_descriptor: config.empresaNome.slice(0, 13),
+    payer: {
+      email,
+      first_name: nome,
+      last_name: sobrenome,
+      identification,
+      address: {
+        zip_code: soDigitos(p.endereco.cep),
+        street_name: p.endereco.rua,
+        street_number: p.endereco.numero,
+        neighborhood: p.endereco.bairro,
+        city: p.endereco.cidade,
+        federal_unit: p.endereco.uf,
+      },
+    },
+    // Dados extras ajudam o antifraude do Mercado Pago a aprovar mais cartoes.
+    additional_info: {
+      items: p.itens.map((i) => ({ id: i.codigo, title: i.nome.slice(0, 250), quantity: i.quantidade, unit_price: i.precoUnitario })),
+      payer: {
+        first_name: nome,
+        last_name: sobrenome,
+        ...(fone.length >= 10 ? { phone: { area_code: fone.slice(0, 2), number: fone.slice(2) } } : {}),
+      },
+      shipments: { receiver_address: { zip_code: soDigitos(p.endereco.cep), street_name: p.endereco.rua, street_number: p.endereco.numero, city_name: p.endereco.cidade, state_name: p.endereco.uf } },
+    },
+  };
+  if (cartao) {
+    corpo.token = token;
+    corpo.installments = parcelas >= 1 ? Math.min(parcelas, config.mpParcelasMax) : 1;
+    if (form?.issuer_id != null && /^\d{1,20}$/.test(String(form.issuer_id))) corpo.issuer_id = String(form.issuer_id);
+  } else if (metodo === 'pix') {
+    // Pix vale por 30 minutos.
+    corpo.date_of_expiration = new Date(Date.now() + 30 * 60 * 1000).toISOString().replace('Z', '-00:00');
+  }
+  return corpo;
+}
+
+/** Le a resposta do Mercado Pago: situacao, motivo da recusa e os dados do Pix ou do boleto. */
+export function lerResultado(r: any): ResultadoPagamento | null {
+  const base = ler(r);
+  if (!base) return null;
+  const td = r?.point_of_interaction?.transaction_data;
+  const pix = typeof td?.qr_code === 'string' && td.qr_code
+    ? {
+        codigo: td.qr_code,
+        imagem: typeof td.qr_code_base64 === 'string' && /^[A-Za-z0-9+/=]+$/.test(td.qr_code_base64) ? td.qr_code_base64 : null,
+        link: typeof td.ticket_url === 'string' && td.ticket_url.startsWith('https://') ? td.ticket_url : null,
+        expiraEm: typeof r.date_of_expiration === 'string' ? r.date_of_expiration : null,
+      }
+    : null;
+  const linkBoleto = r?.transaction_details?.external_resource_url;
+  const boleto = !pix && typeof linkBoleto === 'string' && linkBoleto.startsWith('https://')
+    ? {
+        link: linkBoleto,
+        codigoBarras: typeof r?.barcode?.content === 'string' ? r.barcode.content : (typeof r?.transaction_details?.digitable_line === 'string' ? r.transaction_details.digitable_line : null),
+        venceEm: typeof r.date_of_expiration === 'string' ? r.date_of_expiration : null,
+      }
+    : null;
+  return { ...base, detalhe: r?.status_detail != null ? String(r.status_detail) : null, pix, boleto };
+}
+
+/** Cria o pagamento no Mercado Pago (cartao com token, Pix ou boleto). Cada tentativa tem a sua chave. */
+export async function criarPagamento(p: Pedido, form: any): Promise<ResultadoPagamento> {
+  const r = await chamar<any>('POST', '/v1/payments', corpoPagamento(p, form), `pg-${p.numero}-${crypto.randomUUID()}`);
+  const res = lerResultado(r);
+  if (!res) throw new Error('Mercado Pago não devolveu o pagamento.');
+  return res;
 }

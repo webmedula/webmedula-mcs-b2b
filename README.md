@@ -52,7 +52,9 @@ No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam 
 | --- | --- |
 | `ML_ANALYTICS_URL` | Endereço do analytics, ex.: `https://analytics.mcs.ind.br` |
 | `ML_ANALYTICS_KEY` | A `SERVICE_API_KEY` do analytics |
-| `MP_ACCESS_TOKEN` | Venda pelo site: Access Token de produção da aplicação no Mercado Pago (Checkout Pro) |
+| `MP_ACCESS_TOKEN` | Venda pelo site: Access Token de produção da aplicação no Mercado Pago |
+| `MP_PUBLIC_KEY` | v33: Public Key de produção da mesma aplicação. Com ela, o cliente paga dentro do site (cartão, Pix e boleto, Checkout Transparente). Sem ela, paga na tela do Mercado Pago (Checkout Pro) |
+| `MP_PARCELAS_MAX` | v33: máximo de parcelas no cartão (padrão 12) |
 | `MELHOR_ENVIO_TOKEN` | Token do Melhor Envio para calcular o frete (`MELHOR_ENVIO_SANDBOX=true` usa o ambiente de teste) |
 | `CEP_ORIGEM` | CEP de onde os pedidos saem |
 | `PUBLIC_URL` | Endereço do site com https (ex.: `https://mcs.ind.br`); o Mercado Pago usa para avisar o pagamento |
