@@ -75,6 +75,20 @@ export function dentroDaCategoriaSite(categoria: string | null | undefined): { r
   return { resto: partes.slice(nomes.length === 1 ? i + 1 : i).join(' > ') };
 }
 
+/**
+ * v31: o titulo do anuncio do Mercado Livre e melhor que o nome do Tiny. Quando o produto e uma variacao
+ * (cor, tamanho), a opcao vai no fim: "Abracadeira de Nylon 2,5 x 100 mm - Branco". Nome dado no painel vale mais.
+ */
+export function nomeDoProduto(p: ProdutoSync): string {
+  const titulo = config.tituloMl ? (p.ml?.titulo ?? '').trim() : '';
+  if (!titulo) return p.descricao;
+  const opcoes = (p.ml?.variacao ?? '')
+    .split(',')
+    .map((parte) => parte.split(':').slice(1).join(':').trim() || parte.trim())
+    .filter((v) => v && !semAcento(titulo).includes(semAcento(v)));
+  return opcoes.length ? `${titulo} - ${opcoes.join(' ')}` : titulo;
+}
+
 /** Descricao do anuncio, quando o uso esta ligado. */
 export function descricaoDoAnuncio(p: ProdutoSync): string {
   return config.mlDescricao ? (p.ml?.descricao ?? '').trim() : '';
@@ -199,7 +213,7 @@ export function paraPublico(p: ProdutoSync, c: ConteudoProduto | undefined, agor
   const multiplo = Math.max(1, c?.multiploVenda ?? 1);
   return {
     codigo: p.codigo,
-    nome: c?.nome?.trim() || p.descricao,
+    nome: c?.nome?.trim() || nomeDoProduto(p),
     linha,
     linhaSlug: slugify(linha),
     resumo: c?.resumo?.trim() || p.descricaoComplementar?.replace(/<[^>]+>/g, '').trim() || primeiroParagrafo(descricaoDoAnuncio(p)),

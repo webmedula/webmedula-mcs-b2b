@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v30 (2026-12-10)',
+  appVersion: 'v31 (2026-12-17)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -65,6 +65,8 @@ export const config = {
   soComAnuncio: (process.env.B2B_SO_COM_ANUNCIO || '').toLowerCase() === 'true',
   /** Usar a descricao do anuncio quando o produto nao tem texto proprio. */
   mlDescricao: (process.env.B2B_ML_DESCRICAO || 'true').toLowerCase() !== 'false',
+  /** v31: nome do produto no site = titulo do anuncio do ML (com a cor/opcao da variacao). false volta ao nome do Tiny. */
+  tituloMl: (process.env.B2B_TITULO_ML || 'true').toLowerCase() !== 'false',
   /** Categorias de primeiro nivel grandes demais, que o menu abre no segundo nivel. */
   categoriasAbrir: lista(process.env.B2B_CATEGORIAS_ABRIR || 'Acessórios para Veículos'),
 
