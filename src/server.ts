@@ -13,7 +13,7 @@ import { conteudoParaCsv, linhasParaConteudo } from './core/planilha';
 import { conteudoDe, lerEstado, listarCadastros, salvarConteudo, todosProdutos } from './core/store';
 import { pedirParada, sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
 import { fotosDoProduto, raioX } from './core/catalogo';
-import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio } from './core/vitrine';
+import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio, vitrine } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
 import type { ConteudoProduto } from './core/tipos';
 import { faltaParaVender, lojaLigada, montarCarrinho } from './loja/carrinho';
@@ -157,6 +157,26 @@ export async function buildServer() {
   app.get('/finalizar', pagina('finalizar.html'));
   app.get('/pedido/:numero', pagina('pedido.html'));
   app.get('/painel', pagina('painel.html'));
+
+  // v35: robots.txt e sitemap.xml para o Google (Search Console). So paginas publicas; o endereco vem de PUBLIC_URL.
+  app.get('/robots.txt', async (_req, reply) =>
+    reply.type('text/plain; charset=utf-8').header('cache-control', 'public, max-age=3600').send(
+      ['User-agent: *', 'Allow: /', 'Disallow: /painel', 'Disallow: /api/', 'Disallow: /pedido/', 'Disallow: /carrinho', 'Disallow: /finalizar', '', `Sitemap: ${config.publicUrl}/sitemap.xml`, ''].join('\n'),
+    ),
+  );
+  app.get('/sitemap.xml', async (_req, reply) => {
+    const xml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const dia = (d: string | null | undefined) => (d && !Number.isNaN(new Date(d).getTime()) ? new Date(d).toISOString().slice(0, 10) : null);
+    const url = (caminho: string, quando?: string | null) =>
+      `  <url><loc>${xml(config.publicUrl + caminho)}</loc>${quando ? `<lastmod>${quando}</lastmod>` : ''}</url>`;
+    const linhas = [url('/'), url('/catalogo'), url('/como-comprar'), url('/cadastro')];
+    for (const c of categoriasMenu(100)) linhas.push(url(`/catalogo?linha=${encodeURIComponent(c.slug)}`));
+    for (const { pub, criadoEm } of vitrine()) linhas.push(url(`/produto/${encodeURIComponent(pub.codigo)}`, dia(criadoEm)));
+    return reply
+      .type('application/xml; charset=utf-8')
+      .header('cache-control', 'public, max-age=3600')
+      .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${linhas.join('\n')}\n</urlset>\n`);
+  });
 
   app.get('/health', async () => ({
     status: 'ok',

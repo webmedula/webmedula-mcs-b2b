@@ -141,3 +141,19 @@ describe('usuarios do painel (v30)', () => {
     }
   });
 });
+
+describe('robots.txt e sitemap.xml (v35)', () => {
+  it('sitemap lista inicio, catalogo, departamentos e produtos; robots aponta para ele e fecha o painel', async () => {
+    const robots = await app.inject('/robots.txt');
+    expect(robots.statusCode).toBe(200);
+    expect(robots.body).toMatch(/Disallow: \/painel/);
+    expect(robots.body).toMatch(/Sitemap: .*\/sitemap\.xml/);
+    const sm = await app.inject('/sitemap.xml');
+    expect(sm.statusCode).toBe(200);
+    expect(sm.headers['content-type']).toMatch(/xml/);
+    expect(sm.body).toMatch(/<urlset/);
+    expect(sm.body).toMatch(/\/produto\/DEMO-1001<\/loc>/);
+    expect(sm.body).toMatch(/\/catalogo\?linha=/);
+    expect(sm.body).not.toMatch(/painel|pedido/);
+  });
+});
