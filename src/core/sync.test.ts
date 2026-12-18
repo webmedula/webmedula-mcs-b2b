@@ -17,6 +17,7 @@ const lista = [
   { id: '4', codigo: 'KIT-AD', descricao: 'Kit com anuncio proprio', tipo: 'K' },
   { id: '5', codigo: 'KIT-SEM', descricao: 'Kit sem anuncio', tipo: 'K' },
   { id: '6', codigo: 'SH-AD', descricao: 'SHOPEE - duplicado com anuncio', tipo: 'S' },
+  { id: '7', codigo: 'LAMP', descricao: 'Lampada 1156', tipo: 'V' },
 ].map((r) => ({ ...r, situacao: 'A', gtin: null, unidade: 'UN', dataAlteracao: '2026-12-10 10:00:00' }));
 
 const lerDetalhe = vi.fn(async (id: string) => {
@@ -29,9 +30,18 @@ vi.mock('../tiny/produtos', async (orig) => ({
   lerDetalhe: (id: string) => lerDetalhe(id),
   lerArvoreCategorias: async () => new Map(),
   lerEstoque: async () => null,
+  // v34: o detalhe do pai traz as variacoes com o SKU de cada cor.
+  lerProdutoBruto: async (id: string) => ({
+    ...lista.find((x) => x.id === id),
+    precos: { preco: 30 },
+    variacoes: [
+      { id: '71', sku: '1156 BRANCO', grade: [{ chave: 'Cor', valor: 'Branco' }], precos: { preco: 32 }, estoque: { quantidade: 5 } },
+      { id: '72', sku: '1156 LARANJA', grade: [{ chave: 'Cor', valor: 'Laranja' }] },
+    ],
+  }),
 }));
 const anuncio = (sku: string) => ({ sku, itemId: `MLB-${sku}`, titulo: sku, categoria: 'Acessórios para Veículos > Peças', fotos: [], variacao: null, preco: 100 });
-let anuncios = new Map(['SO-ANUNCIO', 'KIT-AD', 'SH-AD'].map((s) => [s, anuncio(s)]));
+let anuncios = new Map(['SO-ANUNCIO', 'KIT-AD', 'SH-AD', '1156 BRANCO'].map((s) => [s, anuncio(s)]));
 vi.mock('../ml/anuncios', () => ({ anunciosLigados: () => true, lerAnuncios: async () => anuncios, lerDescricao: async () => null }));
 vi.mock('../oauth/tokenStore', () => ({ loadToken: () => ({ access_token: 'x' }) }));
 
@@ -44,8 +54,16 @@ const noSite = () => m.store.todosProdutos().filter((p) => m.cat.estaVisivel(p, 
 describe('sincronizacao: anuncio no ML ou categoria no Tiny', () => {
   it('entra quem tem anuncio (mesmo sem categoria e mesmo kit) e quem tem categoria', async () => {
     await m.sync.sincronizarCatalogo();
-    expect(noSite()).toEqual(['COM-CAT', 'KIT-AD', 'so-anuncio']);
-    expect(lerDetalhe.mock.calls.map((c) => c[0]).sort()).toEqual(['1', '2', '3', '4']);
+    expect(noSite()).toEqual(['1156 BRANCO', 'COM-CAT', 'KIT-AD', 'so-anuncio']);
+    expect(lerDetalhe.mock.calls.map((c) => c[0]).sort()).toEqual(['1', '2', '3', '4', '7']);
+  });
+
+  it('variacao do produto com variacoes entra pelo SKU dela, com nome e preco da variacao (v34)', () => {
+    const v = m.store.todosProdutos().find((p) => p.codigo === '1156 BRANCO')!;
+    expect(v).toMatchObject({ id: '71', paiId: '7', descricao: 'Lampada 1156 - Branco', precoTiny: 32, estoque: { saldo: 5 } });
+    const naLista = m.store.lerListaTiny().filter((r) => r.paiId === '7').map((r) => r.codigo);
+    expect(naLista).toEqual(['1156 BRANCO', '1156 LARANJA']);
+    expect(m.store.lerEstado().variacoesLidas).toBe(2);
   });
 
   it('produto lembrado como fora entra quando ganha anuncio; quem perde o anuncio e nao tem categoria sai', async () => {

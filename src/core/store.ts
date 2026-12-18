@@ -33,6 +33,8 @@ export interface EstadoSync {
   /** Quando a memoria de quem esta fora da categoria foi montada do zero (refeita uma vez por dia). */
   foraCategoriaEm?: string | null;
   anunciosErro?: string | null;
+  /** v34: quantas variacoes (cor, medida) dos produtos com variacoes foram lidas na ultima sincronizacao. */
+  variacoesLidas?: number;
 }
 
 const estadoPadrao: EstadoSync = {
@@ -63,6 +65,8 @@ export interface ItemListaTiny {
   descricao: string;
   tipo: string;
   situacao: string;
+  /** v34: variacao de um produto com variacoes (id do pai). */
+  paiId?: string | null;
 }
 
 /**

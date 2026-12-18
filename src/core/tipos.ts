@@ -35,6 +35,8 @@ export interface ProdutoSync {
   ml?: AnuncioMl | null;
   /** Fotos do anuncio baixadas em data/media. Usadas quando o cadastro do Tiny nao tem foto. */
   imagensMl?: string[];
+  /** v34: id do produto pai quando este produto e uma variacao (cor, medida) de um produto com variacoes no Tiny. */
+  paiId?: string | null;
   /** Primeira vez que o produto apareceu no portal (para "lancamentos"). */
   criadoEm: string;
 }

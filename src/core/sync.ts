@@ -4,7 +4,8 @@ import { config } from '../config';
 import { logger } from '../logger';
 import { loadToken } from '../oauth/tokenStore';
 import { anunciosLigados, lerAnuncios, lerDescricao, type AnuncioDoSku } from '../ml/anuncios';
-import { lerArvoreCategorias, lerDetalhe, lerEstoque, listarProdutos, type ProdutoTinyDetalhe } from '../tiny/produtos';
+import { detalheDaVariacao, extrairVariacoes, lerArvoreCategorias, lerDetalhe, lerEstoque, lerProdutoBruto, listarProdutos, normalizarDetalhe, type ProdutoTinyDetalhe, type ProdutoTinyResumo, type VariacaoTiny } from '../tiny/produtos';
+import { gravarJson, lerJson } from './jsonFile';
 import { dentroDaCategoriaSite, estaVisivel, foraDoPortal, slugify } from './catalogo';
 import { conteudoDe, lerEscolhas, lerEstado, salvarEstado, salvarListaTiny, salvarProdutos, todosProdutos } from './store';
 import type { ProdutoSync } from './tipos';
@@ -167,6 +168,53 @@ export async function aplicarAnuncios(
   return { casados };
 }
 
+/** Aumente quando mudar a leitura das variacoes: o cache e refeito. */
+const VARIACOES_VERSAO = 1;
+type CacheVariacoes = Record<string, { data: string | null; versao: number; pai: ProdutoTinyDetalhe; variacoes: VariacaoTiny[] }>;
+export type LinhaLista = ProdutoTinyResumo & { paiId?: string | null };
+
+/**
+ * v34: a lista do Tiny so traz o produto pai dos produtos com variacoes (tipo V). Aqui o detalhe de cada pai
+ * ativo e lido (so quando ele muda) e cada variacao vira uma linha da lista, com o id e o SKU dela. Assim o
+ * anuncio do Mercado Livre com o SKU da cor ou da medida casa com o produto certo.
+ */
+export async function expandirVariacoes(
+  lista: ProdutoTinyResumo[],
+  ler: (id: string) => Promise<any> = lerProdutoBruto,
+): Promise<{ extras: LinhaLista[]; variacaoDe: Map<string, { pai: ProdutoTinyDetalhe; v: VariacaoTiny }> }> {
+  const cache = lerJson<CacheVariacoes>(config.variacoesPath, {});
+  const novo: CacheVariacoes = {};
+  const extras: LinhaLista[] = [];
+  const variacaoDe = new Map<string, { pai: ProdutoTinyDetalhe; v: VariacaoTiny }>();
+  const jaNaLista = new Set(lista.map((r) => r.id));
+  let falhas = 0;
+  for (const r of lista) {
+    if (pararPedido) throw new SyncInterrompida();
+    if (r.tipo !== 'V' || r.situacao !== 'A' || !r.id) continue;
+    let c = cache[r.id];
+    if (!c || c.versao !== VARIACOES_VERSAO || c.data !== (r.dataAlteracao ?? null)) {
+      try {
+        const bruto = await ler(r.id);
+        c = { data: r.dataAlteracao ?? null, versao: VARIACOES_VERSAO, pai: normalizarDetalhe(bruto), variacoes: extrairVariacoes(bruto) };
+      } catch (err) {
+        falhas++;
+        logger.warn(`[SYNC] Variacoes de ${r.codigo || r.id} falharam: ${(err as Error).message}`);
+        if (falhas >= 8) break;
+        if (!c) continue; // fica com o que foi lido da vez anterior
+      }
+    }
+    novo[r.id] = c;
+    for (const v of c.variacoes) {
+      if (jaNaLista.has(v.id) || variacaoDe.has(v.id)) continue;
+      const d = detalheDaVariacao(c.pai, v);
+      variacaoDe.set(v.id, { pai: c.pai, v });
+      extras.push({ id: v.id, codigo: v.codigo, descricao: d.descricao, situacao: r.situacao, tipo: 'V', gtin: d.gtin, unidade: r.unidade, dataAlteracao: r.dataAlteracao, paiId: r.id });
+    }
+  }
+  gravarJson(config.variacoesPath, novo);
+  return { extras, variacaoDe };
+}
+
 export function tinyConectado(): boolean {
   return !!loadToken();
 }
@@ -180,9 +228,14 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
   salvarEstado({ rodando: 'catalogo', ultimoErro: null, detalhesLidos: 0, imagensBaixadas: 0, ignorados: 0 });
   let parcial: (() => ProdutoSync[]) | null = null;
   try {
-    const lista = await listarProdutos(config.syncLimiteProdutos, (n) => salvarEstado({ lidosNoTiny: n }));
+    const listaDoTiny = await listarProdutos(config.syncLimiteProdutos, (n) => salvarEstado({ lidosNoTiny: n }));
+    // v34: cada variacao (cor, medida) dos produtos com variacoes entra como uma linha propria.
+    salvarEstado({ fase: 'variacoes' });
+    const { extras, variacaoDe } = await expandirVariacoes(listaDoTiny);
+    salvarEstado({ fase: null, variacoesLidas: extras.length });
+    const lista: LinhaLista[] = [...listaDoTiny, ...extras];
     // v25: a lista inteira fica guardada para a tela "Escolher produtos" do painel.
-    if (lista.length) salvarListaTiny(lista.filter((r) => r.id).map((r) => ({ id: r.id, codigo: r.codigo, descricao: r.descricao, tipo: r.tipo, situacao: r.situacao })));
+    if (lista.length) salvarListaTiny(lista.filter((r) => r.id).map((r) => ({ id: r.id, codigo: r.codigo, descricao: r.descricao, tipo: r.tipo, situacao: r.situacao, paiId: r.paiId ?? null })));
     const escolhas = lerEscolhas();
     let tiradosNoPainel = 0;
     const atuais = new Map(todosProdutos().map((p) => [p.id, p]));
@@ -291,8 +344,10 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
         continue;
       }
       let d: ProdutoTinyDetalhe;
+      const daVariacao = variacaoDe.get(r.id);
       try {
-        d = await lerDetalhe(r.id);
+        // v34: a variacao usa o detalhe do pai (ja lido), com o SKU, o nome e o preco dela.
+        d = daVariacao ? detalheDaVariacao(daVariacao.pai, daVariacao.v) : await lerDetalhe(r.id);
         falhasSeguidas = 0;
       } catch (err) {
         // Um produto que nao respondeu nao derruba a sincronizacao: fica para a proxima rodada.
@@ -328,6 +383,8 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
       }
       const novo = mesclar(antigo, d);
       novo.listaAlteracao = r.dataAlteracao;
+      novo.paiId = r.paiId ?? null;
+      if (daVariacao?.v.estoque && !novo.estoqueEm) novo.estoque = daVariacao.v.estoque;
       if (d.imagens.length && (!antigo || !iguais(antigo.imagensTiny, d.imagens) || !antigo.imagens.length)) {
         novo.imagens = await baixarImagens(novo.codigo, d.imagens);
         fotos += novo.imagens.length;
@@ -363,15 +420,24 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
       }
     }
 
+    // v34: produto pai cujas variacoes estao no site sai, para o mesmo produto nao aparecer duas vezes.
+    const paisNoSite = new Set([...atuais.values()].filter((p) => p.paiId && p.situacao === 'A').map((p) => p.paiId as string));
+    for (const id of paisNoSite) {
+      if (escolhas[id] || !atuais.has(id)) continue;
+      apagarFotos(atuais.get(id));
+      atuais.delete(id);
+      vistos.delete(id);
+    }
+
     // Sumiu da lista do Tiny: marca como excluido (sai do site, mas guarda o conteudo do painel).
-    if (lista.length < config.syncLimiteProdutos) {
+    if (listaDoTiny.length < config.syncLimiteProdutos) {
       for (const [id, p] of atuais) if (!vistos.has(id) && p.situacao === 'A') atuais.set(id, { ...p, situacao: 'E' });
     }
 
     salvarProdutos([...atuais.values()]);
     salvarEstado({
       ultimoCatalogo: agoraIso(),
-      lidosNoTiny: lista.length,
+      lidosNoTiny: listaDoTiny.length,
       detalhesLidos: detalhes,
       imagensBaixadas: fotos,
       ignorados,
@@ -383,7 +449,7 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
       fase: null,
     });
     if (falhas) salvarEstado({ ultimoErro: `catalogo: ${falhas} produto(s) nao responderam e ficam para a proxima sincronizacao` });
-    logger.info(`[SYNC] Catalogo: ${lista.length} no Tiny, ${detalhes} detalhe(s) lidos, ${fotos} foto(s), ${falhas} falha(s).`);
+    logger.info(`[SYNC] Catalogo: ${listaDoTiny.length} no Tiny (+${extras.length} variacoes), ${detalhes} detalhe(s) lidos, ${fotos} foto(s), ${falhas} falha(s).`);
   } catch (err) {
     if (parcial) salvarProdutos(parcial());
     if (err instanceof SyncInterrompida) logger.info('[SYNC] Catalogo interrompido pelo painel; o que ja foi lido ficou salvo.');
@@ -393,6 +459,15 @@ export async function sincronizarCatalogo(relerTudo = false): Promise<void> {
     pararPedido = false;
     salvarEstado({ rodando: null, fase: null });
   }
+}
+
+async function estoqueDaVariacao(paiId: string, id: string, paisLidos: Map<string, VariacaoTiny[]>) {
+  let vars = paisLidos.get(paiId);
+  if (!vars) {
+    vars = extrairVariacoes(await lerProdutoBruto(paiId));
+    paisLidos.set(paiId, vars);
+  }
+  return vars.find((v) => v.id === id)?.estoque ?? null;
 }
 
 export async function sincronizarEstoque(): Promise<number> {
@@ -405,10 +480,19 @@ export async function sincronizarEstoque(): Promise<number> {
   try {
     const mapa = new Map(todosProdutos().map((p) => [p.id, p]));
     const alvo = [...mapa.values()].filter((p) => estaVisivel(p, conteudoDe(p.codigo)));
+    const paisLidos = new Map<string, VariacaoTiny[]>();
     for (const p of alvo) {
       if (pararPedido) break;
       try {
-        const e = await lerEstoque(p.id);
+        let e: Awaited<ReturnType<typeof lerEstoque>>;
+        try {
+          e = await lerEstoque(p.id);
+        } catch (err) {
+          // v34: variacao que o estoque do Tiny nao aceita pelo id: usa o saldo que vem no detalhe do pai.
+          if (!p.paiId) throw err;
+          e = await estoqueDaVariacao(p.paiId, p.id, paisLidos);
+          if (!e) throw err;
+        }
         mapa.set(p.id, { ...p, estoque: e, estoqueEm: agoraIso() });
         lidos++;
         if (lidos % 50 === 0) salvarProdutos([...mapa.values()]);
