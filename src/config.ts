@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v33 (2026-12-17)',
+  appVersion: 'v34 (2026-12-18)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -136,6 +136,8 @@ export const config = {
   abandonadosPath: path.join(dataDir, 'abandonados.json'),
   visitasPath: path.join(dataDir, 'visitas.json'),
   listaTinyPath: path.join(dataDir, 'tiny-lista.json'),
+  /** v34: variacoes lidas dos produtos com variacoes (so rele quando o produto pai muda no Tiny). */
+  variacoesPath: path.join(dataDir, 'tiny-variacoes.json'),
   escolhasPath: path.join(dataDir, 'escolhas.json'),
   precosPath: path.join(dataDir, 'precos.json'),
   usuariosPath: path.join(dataDir, 'usuarios.json'),

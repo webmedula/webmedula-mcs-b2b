@@ -35,6 +35,18 @@ export interface ProdutoTinyDetalhe extends ProdutoTinyResumo {
   imagens: string[];
 }
 
+/** v34: variacao (cor, medida) de um produto com variacoes no Tiny. Cada uma tem id e SKU proprios. */
+export interface VariacaoTiny {
+  id: string;
+  codigo: string;
+  /** Valores da grade ("Branco", "12x18"), na ordem em que vieram. */
+  grade: string[];
+  descricao: string | null;
+  preco: number | null;
+  gtin: string | null;
+  estoque: EstoqueTiny | null;
+}
+
 export interface EstoqueTiny {
   saldo: number;
   reservado: number;
@@ -215,4 +227,42 @@ export async function lerDetalhe(id: string): Promise<ProdutoTinyDetalhe> {
 
 export async function lerEstoque(id: string): Promise<EstoqueTiny | null> {
   return normalizarEstoque(await tinyRequest<any>('GET', `/estoque/${encodeURIComponent(id)}`));
+}
+
+/**
+ * v34: variacoes que vem no detalhe de um produto com variacoes (tipo V). A LISTA do Tiny so traz o produto
+ * pai; o SKU de cada cor/medida (o que esta no anuncio do Mercado Livre) so aparece aqui.
+ * Tolera nomes alternativos de campo, como o resto deste arquivo.
+ */
+export function extrairVariacoes(bruto: any): VariacaoTiny[] {
+  const p = bruto?.produto ?? bruto ?? {};
+  const lista = p.variacoes ?? p.variacao ?? p.grade?.variacoes ?? [];
+  if (!Array.isArray(lista)) return [];
+  const out: VariacaoTiny[] = [];
+  for (const bru of lista) {
+    const v = bru?.variacao ?? bru ?? {};
+    const id = txt(v.id ?? v.idProduto ?? v.idVariacao);
+    const codigo = txt(v.sku ?? v.codigo);
+    if (!id || !codigo) continue;
+    const g = v.grade ?? v.atributos ?? v.caracteristicas ?? [];
+    const grade = (Array.isArray(g) ? g : typeof g === 'object' && g ? Object.entries(g).map(([chave, valor]) => ({ chave, valor })) : [])
+      .map((x: any) => txt(x?.valor ?? x?.value ?? x?.opcao))
+      .filter((x: string | null): x is string => !!x);
+    out.push({
+      id,
+      codigo,
+      grade,
+      descricao: txt(v.descricao ?? v.nome),
+      preco: precoDeVenda(v),
+      gtin: txt(v.gtin),
+      estoque: v.estoque != null ? normalizarEstoque(v.estoque) : null,
+    });
+  }
+  return out;
+}
+
+/** v34: detalhe "de produto" para uma variacao: dados do pai com o id, o SKU, o preco e o nome da variacao. */
+export function detalheDaVariacao(pai: ProdutoTinyDetalhe, v: VariacaoTiny): ProdutoTinyDetalhe {
+  const nome = v.descricao && v.descricao !== pai.descricao ? v.descricao : v.grade.length ? `${pai.descricao} - ${v.grade.join(' ')}` : pai.descricao;
+  return { ...pai, id: v.id, codigo: v.codigo, descricao: nome, gtin: v.gtin ?? pai.gtin, preco: v.preco ?? pai.preco };
 }

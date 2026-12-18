@@ -58,3 +58,20 @@ d2('categoria e preco do cadastro', () => {
     e2(precoDeVenda({ precos: { precoCusto: 40 } })).toBeNull();
   });
 });
+
+describe('variacoes (v34)', () => {
+  it('le id, SKU, grade, preco e estoque de cada variacao e monta o detalhe dela a partir do pai', async () => {
+    const { extrairVariacoes, detalheDaVariacao, normalizarDetalhe } = await import('./produtos');
+    const bruto = { id: 9, sku: 'PAI', descricao: 'Garrafa 500ml', tipo: 'V', precos: { preco: 40 }, variacoes: [
+      { id: 91, sku: '0776-PINK', grade: [{ chave: 'Cor', valor: 'Rosa-chiclete' }], precos: { preco: 42 }, estoque: { quantidade: 3 } },
+      { variacao: { id: 92, codigo: '0776-PRETO', grade: { Cor: 'Preto' } } },
+      { id: 93 },
+    ] };
+    const vs = extrairVariacoes(bruto);
+    expect(vs.map((v) => v.codigo)).toEqual(['0776-PINK', '0776-PRETO']);
+    expect(vs[0]).toMatchObject({ id: '91', grade: ['Rosa-chiclete'], preco: 42, estoque: { saldo: 3 } });
+    const d = detalheDaVariacao(normalizarDetalhe(bruto), vs[1]);
+    expect(d).toMatchObject({ id: '92', codigo: '0776-PRETO', descricao: 'Garrafa 500ml - Preto', preco: 40 });
+    expect(extrairVariacoes({ id: 1 })).toEqual([]);
+  });
+});
