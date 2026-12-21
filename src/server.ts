@@ -16,7 +16,7 @@ import { fotosDoProduto, raioX, slugify } from './core/catalogo';
 import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio, vitrine } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
 import type { ConteudoProduto, ProdutoPublico } from './core/tipos';
-import { aplicarMeta, metaCatalogo, metaInicio, metaProduto, type MetaPagina } from './core/seo';
+import { aplicarMeta, escaparHtml, metaCatalogo, metaInicio, metaProduto, type MetaPagina } from './core/seo';
 import { faltaParaVender, lojaLigada, montarCarrinho } from './loja/carrinho';
 import { cotarFrete } from './loja/frete';
 import { acharPedido, cancelarPedido, conferirPagamento, criarEncomenda, criarPedido, enviarAoTiny, marcarEncomenda, pagarNoSite, pedidoParaCliente, receberAvisoMp } from './loja/pedidos';
@@ -183,6 +183,24 @@ export async function buildServer() {
   );
   app.get('/cadastro', pagina('cadastro.html', fixa(`Criar cadastro · ${nome}`, `Cadastre-se na ${nome} com CPF ou CNPJ e compre com condições para você e para a sua empresa.`, '/cadastro')));
   app.get('/como-comprar', pagina('como-comprar.html', fixa(`Como comprar · ${nome}`, `Veja como comprar na ${nome}: pagamento pelo Mercado Pago, frete calculado na hora e atendimento pelo WhatsApp.`, '/como-comprar')));
+  // v40: politicas da loja (exigidas pelo Google Merchant). Os dados da empresa entram no servidor, para o Google ler o texto completo.
+  const politica = (arquivo: string, titulo: string, descricao: string, caminho: string) => async (_req: FastifyRequest, reply: FastifyReply) => {
+    const e = escaparHtml;
+    const troca: Record<string, string> = {
+      RAZAO: e(config.empresaRazao),
+      CNPJ: e(config.empresaCnpj),
+      EMAIL: e(config.emailAtendimento),
+      SEDE: config.empresaEndereco ? `, com sede em ${e(config.empresaEndereco)}` : '',
+      ENDERECO_LINHA: config.empresaEndereco ? `<br>${e(config.empresaEndereco)}` : '',
+      TELEFONE_LINHA: config.telefone ? `<br>Telefone e WhatsApp: ${e(config.telefone)}` : '',
+      TELEFONE_FRASE: config.telefone ? ` ou chame no telefone ou WhatsApp ${e(config.telefone)}` : '',
+    };
+    const html = lerHtml(arquivo).replace(/\{\{([A-Z_]+)\}\}/g, (tudo, chave: string) => troca[chave] ?? tudo);
+    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(aplicarMeta(html, { titulo: `${titulo} · ${nome}`, descricao, caminho }));
+  };
+  app.get('/trocas-e-devolucoes', politica('trocas-e-devolucoes.html', 'Trocas, devoluções e reembolso', `Política de trocas, devoluções e reembolso da ${nome}: 7 dias para desistir da compra, frete de devolução grátis e garantia legal.`, '/trocas-e-devolucoes'));
+  app.get('/politica-de-privacidade', politica('politica-de-privacidade.html', 'Política de privacidade', `Como a ${nome} coleta, usa e protege os seus dados pessoais, conforme a LGPD.`, '/politica-de-privacidade'));
+  app.get('/termos-de-uso', politica('termos-de-uso.html', 'Termos de uso', `Regras para navegar e comprar no site da ${nome}: cadastro, preços, pagamento, entrega e garantia.`, '/termos-de-uso'));
   app.get('/carrinho', pagina('carrinho.html', fixa(`Carrinho · ${nome}`, 'Seu carrinho.', '/carrinho', true)));
   app.get('/finalizar', pagina('finalizar.html', fixa(`Finalizar compra · ${nome}`, 'Finalizar compra.', '/finalizar', true)));
   app.get('/pedido/:numero', pagina('pedido.html', fixa(`Seu pedido · ${nome}`, 'Seu pedido.', '/pedido', true)));
@@ -199,7 +217,7 @@ export async function buildServer() {
     const dia = (d: string | null | undefined) => (d && !Number.isNaN(new Date(d).getTime()) ? new Date(d).toISOString().slice(0, 10) : null);
     const url = (caminho: string, quando?: string | null) =>
       `  <url><loc>${xml(config.publicUrl + caminho)}</loc>${quando ? `<lastmod>${quando}</lastmod>` : ''}</url>`;
-    const linhas = [url('/'), url('/catalogo'), url('/como-comprar'), url('/cadastro')];
+    const linhas = [url('/'), url('/catalogo'), url('/como-comprar'), url('/cadastro'), url('/trocas-e-devolucoes'), url('/politica-de-privacidade'), url('/termos-de-uso')];
     for (const c of categoriasMenu(100)) linhas.push(url(`/catalogo?linha=${encodeURIComponent(c.slug)}`));
     for (const { pub, criadoEm } of vitrine()) linhas.push(url(`/produto/${encodeURIComponent(pub.codigo)}`, dia(criadoEm)));
     return reply

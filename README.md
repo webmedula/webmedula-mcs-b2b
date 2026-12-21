@@ -64,6 +64,7 @@ No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam 
 | `TINY_PEDIDOS` | `false` desliga o lançamento automático do pedido no Tiny |
 | `ABANDONO_MINUTOS` | Carrinho parado há mais que isto aparece na aba Carrinhos abandonados do painel (padrão 30) |
 | `ABANDONO_DIAS` | Depois destes dias o contato de quem não comprou é apagado sozinho (padrão 30) |
+| `EMPRESA_RAZAO_SOCIAL`, `EMPRESA_ENDERECO`, `EMAIL_ATENDIMENTO` | v40: razão social, endereço e e-mail de atendimento que aparecem nas páginas de políticas (`/trocas-e-devolucoes`, `/politica-de-privacidade`, `/termos-de-uso`). Sem a razão social, usa `EMPRESA_NOME`; o e-mail padrão é `atendimento@mcs.ind.br` |
 | `GA4_ID` | Opcional. Id de medição do Google Analytics (ex.: `G-XXXXXXX`). Liga o aviso de cookies; só carrega para quem aceita |
 | `CLARITY_ID` | Opcional. Id do projeto no Microsoft Clarity. Mesmo comportamento |
 | `FRETE_PESO_PADRAO`, `FRETE_ALTURA_PADRAO`, `FRETE_LARGURA_PADRAO`, `FRETE_COMPRIMENTO_PADRAO` | Medidas usadas no frete quando o produto não tem peso ou tamanho no Tiny (kg e cm; padrão 0,5 / 10 / 15 / 20) |
