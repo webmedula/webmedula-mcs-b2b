@@ -100,7 +100,8 @@
     brick = await mp.bricks().create('payment', 'mp-brick', {
       initialization: {
         amount: p.total,
-        ...(p.preferenciaId ? { preferenceId: p.preferenciaId } : {}),
+        // v38: sem preferenceId. Com ele o formulario mostra a opcao "Conta Mercado Pago", que leva o cliente
+        // para fora do site; assim cartao, Pix e boleto ficam todos aqui.
         payer: {
           email: g.email,
           firstName: g.nome,
@@ -115,7 +116,6 @@
           debitCard: 'all',
           ticket: 'all',
           bankTransfer: 'all',
-          ...(p.preferenciaId ? { mercadoPago: 'all' } : {}),
           maxInstallments: p.parcelasMax || 12,
         },
         visual: { style: { customVariables: { baseColor: '#f25c05' } } },
