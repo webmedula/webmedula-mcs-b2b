@@ -30,6 +30,7 @@ import { departamentoDe, precoDoSite } from './core/catalogo';
 import { anunciosFora } from './core/anunciosFora';
 import { alterarUsuario, apagarUsuario, criarUsuario, entrar, ErroUsuario, listarUsuarios, quemE, sairDaSessao, type QuemEntrou } from './core/usuarios';
 import { anunciosLigados, lerAnunciosCompleto } from './ml/anuncios';
+import { chatLigado, perguntarAoBot } from './core/chat';
 import { apagarAbandonado, fecharRascunho, listaDeAbandonados, marcarAbandonado, registrarRascunho } from './loja/abandonados';
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -228,6 +229,7 @@ export async function buildServer() {
     tiposCliente: TIPOS_CLIENTE,
     loja: { ligada: lojaLigada(), desconto: lerRegras().descontoMl, pagamentoNoSite: checkoutTransparente() },
     medicao: { ga4: config.ga4Id, clarity: config.clarityId },
+    chat: chatLigado(),
     demo: fonte().demo,
     categorias: categoriasMenu(12),
   }));
@@ -400,6 +402,37 @@ export async function buildServer() {
   });
 
   // v24: contagem de visitas propria, sem cookies. Nunca devolve erro para nao atrapalhar a pagina.
+  // v39: chat "Tire sua duvida". Quem responde e o mcs-bot; aqui so limita e junta o produto da pagina.
+  const usoChat = new Map<string, { hora: number[]; dia: number[] }>();
+  app.post('/api/chat', async (req, reply) => {
+    if (!chatLigado()) return reply.code(404).send({ erro: 'Chat desligado.' });
+    const agora = Date.now();
+    const u = usoChat.get(req.ip) ?? { hora: [], dia: [] };
+    u.hora = u.hora.filter((t) => agora - t < 3600_000);
+    u.dia = u.dia.filter((t) => agora - t < 86400_000);
+    if (u.hora.length >= config.chatLimiteHora || u.dia.length >= config.chatLimiteDia) {
+      return reply.code(429).send({ erro: 'Muitas perguntas seguidas. Fale com a nossa equipe pelo WhatsApp.' });
+    }
+    const b = (req.body ?? {}) as any;
+    const pergunta = texto(b.pergunta, 600);
+    if (!pergunta) return reply.code(400).send({ erro: 'Escreva a sua dúvida.' });
+    u.hora.push(agora);
+    u.dia.push(agora);
+    usoChat.set(req.ip, u);
+    if (usoChat.size > 5000) for (const [k, v] of usoChat) if (!v.dia.some((t) => agora - t < 86400_000)) usoChat.delete(k);
+    const historico = (Array.isArray(b.historico) ? b.historico : [])
+      .slice(-10)
+      .map((m: any) => ({ de: m?.de === 'ia' ? ('ia' as const) : ('cliente' as const), texto: String(m?.texto ?? '').slice(0, 1200) }))
+      .filter((m: { texto: string }) => m.texto);
+    return perguntarAoBot({
+      pergunta,
+      sessao: String(b.sessao || '').replace(/[^\w-]/g, '').slice(0, 40) || 'sem-sessao',
+      pagina: texto(b.pagina, 200),
+      codigo: texto(b.codigo, 80),
+      historico,
+    });
+  });
+
   app.post('/api/visita', async (req, reply) => {
     if (!limitar(req, 600)) return reply.code(204).send();
     const b = (req.body || {}) as Record<string, unknown>;
