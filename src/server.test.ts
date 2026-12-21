@@ -157,3 +157,25 @@ describe('robots.txt e sitemap.xml (v35)', () => {
     expect(sm.body).not.toMatch(/painel|pedido/);
   });
 });
+
+describe('fotos enviadas pelo painel (v36)', () => {
+  it('aceita JPG/PNG, aparece no site antes das outras, recusa arquivo que nao e foto e tira', async () => {
+    const h = { 'x-admin-key': 'segredo' };
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
+    const ruim = await app.inject({ method: 'POST', url: '/api/painel/produtos/DEMO-1001/fotos', headers: h, payload: { arquivo: Buffer.from('<script>x</script>').toString('base64') } });
+    expect(ruim.statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: '/api/painel/produtos/DEMO-1001/fotos', payload: { arquivo: png.toString('base64') } })).statusCode).toBe(401);
+    const r = await app.inject({ method: 'POST', url: '/api/painel/produtos/DEMO-1001/fotos', headers: h, payload: { arquivo: `data:image/png;base64,${png.toString('base64')}` } });
+    expect(r.statusCode).toBe(200);
+    const nome = r.json().conteudo.imagens[0];
+    expect(nome).toMatch(/^painel-demo-1001-[0-9a-f]{8}\.png$/);
+    expect((await app.inject(`/media/${nome}`)).statusCode).toBe(200);
+    expect((await app.inject('/api/produtos/DEMO-1001')).json().produto.imagens[0]).toBe(`/media/${nome}`);
+    // salvar o resto do produto nao apaga as fotos
+    await app.inject({ method: 'PUT', url: '/api/painel/produtos/DEMO-1001', headers: h, payload: { nome: 'Outro nome' } });
+    expect((await app.inject('/api/produtos/DEMO-1001')).json().produto.imagens[0]).toBe(`/media/${nome}`);
+    const tirar = await app.inject({ method: 'DELETE', url: `/api/painel/produtos/DEMO-1001/fotos/${nome}`, headers: h });
+    expect(tirar.json().conteudo.imagens).toEqual([]);
+    expect((await app.inject(`/media/${nome}`)).statusCode).toBe(404);
+  });
+});

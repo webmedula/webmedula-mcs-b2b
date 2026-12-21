@@ -263,8 +263,46 @@ ${sy.variacoesLidas != null ? `<div>Variações: <strong>${sy.variacoesLidas}</s
     $('e-ficha').innerHTML = '';
     (c.ficha || []).forEach((f) => linhaFicha(f.rotulo, f.valor));
     $('e-msg').textContent = '';
+    mostrarFotos(c.imagens || [], p.foto);
     $('editar').showModal();
   }
+  // v36: fotos enviadas pelo painel.
+  const urlFoto = (n) => (n.startsWith('/') ? n : `/media/${n}`);
+  function mostrarFotos(nomes, fotoAtual) {
+    $('e-fotos').innerHTML = nomes.length
+      ? nomes.map((n) => `<figure><img src="${esc(urlFoto(n))}" alt=""><button type="button" class="btn btn-linha btn-pequeno" data-tirar-foto="${esc(n)}">Tirar</button></figure>`).join('')
+      : `<p class="muted" style="margin:0;font-size:.88rem">${fotoAtual ? 'Nenhuma foto enviada pelo painel; o site usa a do anúncio ou do Tiny.' : 'Este produto está sem foto no site.'}</p>`;
+  }
+  $('e-fotos').addEventListener('click', async (e) => {
+    const nome = e.target.closest('[data-tirar-foto]')?.dataset.tirarFoto;
+    if (!nome) return;
+    try {
+      const r = await api(`/api/painel/produtos/${encodeURIComponent(editando.codigo)}/fotos/${encodeURIComponent(nome)}`, { method: 'DELETE' });
+      editando.conteudo = r.conteudo;
+      mostrarFotos(r.conteudo.imagens || [], null);
+      produtos();
+    } catch (err) {
+      $('e-msg').textContent = err.message;
+    }
+  });
+  $('e-foto').addEventListener('change', async (e) => {
+    const arquivos = [...e.target.files];
+    e.target.value = '';
+    for (const f of arquivos) {
+      $('e-msg').textContent = `Enviando ${f.name}…`;
+      try {
+        const arquivo = await new Promise((ok, falha) => { const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = falha; l.readAsDataURL(f); });
+        const r = await api(`/api/painel/produtos/${encodeURIComponent(editando.codigo)}/fotos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ arquivo }) });
+        editando.conteudo = r.conteudo;
+        mostrarFotos(r.conteudo.imagens || [], null);
+        $('e-msg').textContent = 'Foto enviada.';
+      } catch (err) {
+        $('e-msg').textContent = err.message;
+        return;
+      }
+    }
+    produtos();
+  });
   $('e-salvar').onclick = async () => {
     const corpo = {
       visivel: $('e-visivel').checked,

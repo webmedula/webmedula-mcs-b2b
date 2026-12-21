@@ -11,8 +11,8 @@ import { criarCadastro, decidirCadastro, ErroCadastro, TIPOS_CLIENTE } from './c
 import { estaVisivel } from './core/catalogo';
 import { conteudoParaCsv, linhasParaConteudo } from './core/planilha';
 import { conteudoDe, lerEstado, listarCadastros, salvarConteudo, todosProdutos } from './core/store';
-import { pedirParada, sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
-import { fotosDoProduto, raioX } from './core/catalogo';
+import { formatoImagem, pedirParada, sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
+import { fotosDoProduto, raioX, slugify } from './core/catalogo';
 import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio, vitrine } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
 import type { ConteudoProduto } from './core/tipos';
@@ -578,7 +578,7 @@ export async function buildServer() {
             situacao: p.situacao,
             visivel: estaVisivel(p, c),
             fotos: c?.imagens?.length || fotosDoProduto(p).length,
-            foto: c?.imagens?.[0] ?? (fotosDoProduto(p)[0] ? `/media/${fotosDoProduto(p)[0]}` : null),
+            foto: c?.imagens?.[0] ? (c.imagens[0].startsWith('/') ? c.imagens[0] : `/media/${c.imagens[0]}`) : fotosDoProduto(p)[0] ? `/media/${fotosDoProduto(p)[0]}` : null,
             estoque: p.estoque?.disponivel ?? null,
             estoqueEm: p.estoqueEm,
             conteudo: c ?? {},
@@ -609,6 +609,33 @@ export async function buildServer() {
       const { produtos } = fonte();
       if (!produtos.some((p) => p.codigo.toUpperCase() === codigo.toUpperCase())) return reply.code(404).send({ erro: 'Produto não encontrado.' });
       return { ok: true, conteudo: salvarConteudo(codigo, limparConteudo(req.body || {})) };
+    });
+
+    // v36: fotos enviadas pelo painel (para produto sem foto no Tiny nem anuncio no ML). Valem antes das outras.
+    painel.post('/api/painel/produtos/:codigo/fotos', { bodyLimit: 12 * 1024 * 1024 }, async (req, reply) => {
+      const { codigo } = req.params as { codigo: string };
+      const { produtos } = fonte();
+      if (!produtos.some((p) => p.codigo.toUpperCase() === codigo.toUpperCase())) return reply.code(404).send({ erro: 'Produto não encontrado.' });
+      const b = (req.body || {}) as { arquivo?: unknown };
+      const base64 = String(b.arquivo ?? '').replace(/^data:[^,]*,/, '');
+      const buf = Buffer.from(base64, 'base64');
+      if (!buf.length) return reply.code(400).send({ erro: 'Escolha uma foto.' });
+      if (buf.length > 8 * 1024 * 1024) return reply.code(413).send({ erro: 'Foto grande demais (até 8 MB).' });
+      const formato = formatoImagem(buf);
+      if (!formato || formato === 'gif') return reply.code(400).send({ erro: 'Envie uma foto em JPG, PNG ou WEBP.' });
+      const atual = conteudoDe(codigo)?.imagens ?? [];
+      if (atual.length >= 8) return reply.code(400).send({ erro: 'Este produto já tem 8 fotos. Tire uma antes de enviar outra.' });
+      const nome = `painel-${slugify(codigo) || 'produto'}-${crypto.randomBytes(4).toString('hex')}.${formato}`;
+      fs.writeFileSync(path.join(config.mediaDir, nome), buf);
+      return { ok: true, conteudo: salvarConteudo(codigo, { imagens: [...atual, nome] }) };
+    });
+
+    painel.delete('/api/painel/produtos/:codigo/fotos/:nome', async (req, reply) => {
+      const { codigo, nome } = req.params as { codigo: string; nome: string };
+      const atual = conteudoDe(codigo)?.imagens ?? [];
+      if (!atual.includes(nome)) return reply.code(404).send({ erro: 'Foto não encontrada.' });
+      if (/^painel-[a-z0-9-]+\.(jpg|png|webp)$/.test(nome)) fs.rmSync(path.join(config.mediaDir, nome), { force: true });
+      return { ok: true, conteudo: salvarConteudo(codigo, { imagens: atual.filter((x) => x !== nome) }) };
     });
 
     painel.get('/api/painel/conteudo/exportar', async (_req, reply) => {
