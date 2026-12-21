@@ -813,3 +813,8 @@ dl.ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 /* v30: usuarios do painel */
 .u-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 16px; }
 [data-so-admin][hidden] { display: none !important; }
+
+/* v36: fotos enviadas pelo painel */
+.e-fotos { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+.e-fotos figure { margin: 0; display: grid; gap: 6px; justify-items: center; }
+.e-fotos img { width: 96px; height: 96px; object-fit: contain; border: 1px solid var(--borda); border-radius: 10px; background: #fff; }

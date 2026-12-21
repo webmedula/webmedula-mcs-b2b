@@ -152,6 +152,11 @@
           <span><input type="checkbox" id="e-destaque"> Destaque na página inicial</span>
           <span><input type="checkbox" id="e-lancamento"> Marcar como lançamento</span>
         </label>
+        <div class="campo"><label>Fotos do site</label>
+          <div id="e-fotos" class="e-fotos"></div>
+          <label class="btn btn-linha btn-pequeno" style="width:max-content;cursor:pointer">Enviar foto<input type="file" id="e-foto" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
+          <span class="ajuda" id="e-fotos-ajuda">As fotos enviadas aqui aparecem no site no lugar das do Tiny e do anúncio. JPG, PNG ou WEBP, até 8 MB.</span>
+        </div>
         <div class="campo"><label for="e-nome">Nome no site</label><input id="e-nome" placeholder="Em branco usa o nome do Tiny"></div>
         <div class="duas">
           <div class="campo"><label for="e-linha">Categoria no site</label><input id="e-linha" list="linhas-sugestao" placeholder="Em branco usa a categoria do Tiny"></div>
