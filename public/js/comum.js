@@ -83,7 +83,6 @@
       <div class="faixa-topo"><div class="wrap">
         <span>Vendemos para você e para a sua empresa</span>
         <span class="faixa-links">
-          ${zap ? `<a href="${zap}" target="_blank" rel="noopener">${ic('whatsapp-logo')}${site?.telefone ? esc(site.telefone) : 'WhatsApp'}</a>` : site?.telefone ? `<span>${esc(site.telefone)}</span>` : ''}
           ${site?.email ? `<a class="so-largo" href="mailto:${esc(site.email)}">${ic('envelope-simple')}${esc(site.email)}</a>` : ''}
           <a href="/como-comprar">Como comprar</a>
         </span>
@@ -104,7 +103,7 @@
           </div>
         </div>
         <nav class="menu" aria-label="Principal"><div class="wrap menu-linha">
-          <details class="deptos"${atual === 'inicio' ? ' data-inicio' : ''}>
+          <details class="deptos">
             <summary><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Todos os departamentos</summary>
             <ul>${cats.map((c) => `<li><a href="/catalogo?linha=${encodeURIComponent(c.slug)}"${linhaAtual === c.slug ? ' aria-current="page"' : ''}>${esc(c.nome)}</a></li>`).join('') || '<li><a href="/catalogo">Catálogo completo</a></li>'}</ul>
           </details>
@@ -117,14 +116,13 @@
           </ul>
         </div></nav>
       </header>`;
-    // Na página inicial (tela grande) a lista de departamentos fica aberta ao lado do banner, como numa loja.
+    // v41: a lista de departamentos começa fechada em todas as páginas e fecha sozinha ao clicar fora ou rolar a página.
     const dep = document.querySelector('.deptos');
-    const largo = matchMedia('(min-width: 1000px)');
-    const ajustar = () => { if (dep.hasAttribute('data-inicio')) dep.open = largo.matches; };
-    ajustar();
-    largo.addEventListener('change', ajustar);
     carrinho.pintar();
-    document.addEventListener('click', (e) => { if (dep.open && !dep.contains(e.target) && !(dep.hasAttribute('data-inicio') && largo.matches)) dep.open = false; });
+    document.addEventListener('click', (e) => { if (dep.open && !dep.contains(e.target)) dep.open = false; });
+    let rolagemAoAbrir = 0;
+    dep.addEventListener('toggle', () => { if (dep.open) rolagemAoAbrir = window.scrollY; });
+    window.addEventListener('scroll', () => { if (dep.open && Math.abs(window.scrollY - rolagemAoAbrir) > 40) dep.open = false; }, { passive: true });
   }
 
   function montarRodape() {

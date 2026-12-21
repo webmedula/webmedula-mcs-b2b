@@ -187,6 +187,7 @@ describe('politicas da loja (v40)', () => {
       expect(r.statusCode).toBe(200);
       expect(r.body).toContain('39.501.387/0001-03');
       expect(r.body).toContain('Mcs Comercio de Pecas e Acessorios LTDA');
+      expect(r.body).toContain('74913-122');
       expect(r.body).toContain('atendimento@mcs.ind.br');
       expect(r.body).not.toMatch(/\{\{[A-Z_]+\}\}/);
       expect(r.body).toMatch(new RegExp(`<link rel="canonical" href="[^"]*${caminho}"`));

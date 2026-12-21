@@ -102,8 +102,8 @@ export const config = {
   emailComercial: process.env.EMAIL_COMERCIAL || 'contato@mcs.ind.br',
   empresaNome: process.env.EMPRESA_NOME || 'MCS',
   empresaCnpj: process.env.EMPRESA_CNPJ || '39.501.387/0001-03',
-  empresaEndereco: process.env.EMPRESA_ENDERECO || '',
-  /** v40: razao social e e-mail de atendimento, usados nas paginas de politicas (trocas, privacidade e termos). v41: razao social fixa aqui; a variavel so sobrescreve. */
+  empresaEndereco: process.env.EMPRESA_ENDERECO || 'Av. das Laranjeiras, Vila Alzira, Aparecida de Goiânia - GO, CEP 74913-122',
+  /** v40: razao social e e-mail de atendimento, usados nas paginas de politicas (trocas, privacidade e termos). v41: razao social e endereco fixos aqui; as variaveis so sobrescrevem. */
   empresaRazao: process.env.EMPRESA_RAZAO_SOCIAL || 'Mcs Comercio de Pecas e Acessorios LTDA',
   emailAtendimento: process.env.EMAIL_ATENDIMENTO || 'atendimento@mcs.ind.br',
 
