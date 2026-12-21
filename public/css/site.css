@@ -101,7 +101,6 @@ p { margin: 0 0 1em; }
 .deptos summary::after { content: ''; margin-left: auto; width: 7px; height: 7px; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg) translateY(-2px); transition: transform .2s; }
 .deptos[open] summary::after { transform: rotate(225deg) translateY(-2px); }
 .deptos ul { list-style: none; margin: 0; padding: 0; position: absolute; left: 0; right: 0; top: 100%; background: #fff; border: 1px solid var(--borda); border-top: 0; box-shadow: var(--sombra); z-index: 5; max-height: 470px; overflow: auto; }
-.deptos[data-inicio] ul { box-shadow: none; }
 .deptos li + li { border-top: 1px solid var(--borda); }
 .deptos li a { display: flex; justify-content: space-between; align-items: center; padding: .72em 18px; text-decoration: none; font-weight: 600; font-size: .93rem; transition: color .15s, padding .2s var(--mola); }
 .deptos li a::after { content: '›'; color: var(--tinta-3); }
@@ -125,8 +124,8 @@ p { margin: 0 0 1em; }
 @media (max-width: 560px) { .deptos summary { font-size: 0; gap: 0; } .deptos summary svg { margin-right: 4px; } }
 
 /* ---------- Topo da página inicial: departamentos ao lado + banner ---------- */
-.vitrine-grade { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 20px; padding-top: 28px; }
-.vitrine-lado { min-height: 1px; }
+/* v41: banner na largura toda; os departamentos ficam no botão do menu, fechado ao carregar. */
+.vitrine-grade { display: grid; grid-template-columns: minmax(0, 1fr); padding-top: 28px; }
 .banner { position: relative; border-radius: var(--raio-m); overflow: hidden; min-height: 470px; display: grid; }
 .banner-slide { grid-area: 1 / 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 12px; padding: 44px 72px; opacity: 0; visibility: hidden; transition: opacity .7s var(--mola), visibility .7s; position: relative; }
 .banner-slide.ativo { opacity: 1; visibility: visible; }
@@ -162,8 +161,7 @@ p { margin: 0 0 1em; }
 .banner-pontos button[aria-current]::before { background: var(--tinta); }
 .banner-slide.esqueleto { background: var(--concreto); opacity: 1; visibility: visible; }
 @media (max-width: 999px) {
-  .vitrine-grade { grid-template-columns: 1fr; padding-top: 16px; }
-  .vitrine-lado { display: none; }
+  .vitrine-grade { padding-top: 16px; }
   .banner { min-height: 0; }
   .banner-slide { grid-template-columns: 1fr; padding: 28px 24px 52px; gap: 8px; }
   .banner-foto { height: 190px; order: -1; }
@@ -895,3 +893,17 @@ dl.ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .politica-tabela th { background: var(--concreto); color: inherit; }
 .rodape-politicas { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: .9rem; }
 .rodape-politicas + .rodape-base { margin-top: 18px; }
+
+/* v42: cartão de contato dentro do chat (opcional, depois da primeira resposta) */
+.chat-cartao { align-self: stretch; background: #fff; border: 1px solid var(--borda); border-left: 3px solid var(--faixa); border-radius: 12px; padding: 12px; display: grid; gap: 8px; font-size: .9rem; }
+.chat-cartao-titulo { margin: 0; color: var(--tinta-2); line-height: 1.4; }
+.chat-cartao-titulo b { display: block; color: var(--tinta); }
+.chat-cartao input:not([type="checkbox"]), .chat-cartao select { width: 100%; font: inherit; padding: .55em .7em; border: 1px solid var(--borda); border-radius: 8px; background: #fff; }
+.chat-cartao input:focus, .chat-cartao select:focus { outline: 2px solid var(--faixa); outline-offset: 0; border-color: transparent; }
+.chat-cartao-check { display: flex; gap: 8px; align-items: flex-start; color: var(--tinta-2); line-height: 1.35; cursor: pointer; }
+.chat-cartao-check input { margin-top: 2px; accent-color: var(--faixa); }
+.chat-cartao-empresa { display: grid; gap: 8px; }
+.chat-cartao-empresa small { color: var(--tinta-3); }
+.chat-cartao-erro { margin: 0; color: #8e1b14; font-size: .85rem; }
+.chat-cartao-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.chat-cartao-botoes .btn-linha { color: var(--tinta); }

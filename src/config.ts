@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v40 (2026-12-21)',
+  appVersion: 'v42 (2026-12-21)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -102,9 +102,9 @@ export const config = {
   emailComercial: process.env.EMAIL_COMERCIAL || 'contato@mcs.ind.br',
   empresaNome: process.env.EMPRESA_NOME || 'MCS',
   empresaCnpj: process.env.EMPRESA_CNPJ || '39.501.387/0001-03',
-  empresaEndereco: process.env.EMPRESA_ENDERECO || '',
-  /** v40: razao social e e-mail de atendimento, usados nas paginas de politicas (trocas, privacidade e termos). */
-  empresaRazao: process.env.EMPRESA_RAZAO_SOCIAL || process.env.EMPRESA_NOME || 'MCS',
+  empresaEndereco: process.env.EMPRESA_ENDERECO || 'Av. das Laranjeiras, Vila Alzira, Aparecida de Goiânia - GO, CEP 74913-122',
+  /** v40: razao social e e-mail de atendimento, usados nas paginas de politicas (trocas, privacidade e termos). v41: razao social e endereco fixos aqui; as variaveis so sobrescrevem. */
+  empresaRazao: process.env.EMPRESA_RAZAO_SOCIAL || 'Mcs Comercio de Pecas e Acessorios LTDA',
   emailAtendimento: process.env.EMAIL_ATENDIMENTO || 'atendimento@mcs.ind.br',
 
   // ---------------- Loja (venda direta no site) ----------------
@@ -149,6 +149,8 @@ export const config = {
   pedidosPath: path.join(dataDir, 'pedidos.json'),
   encomendasPath: path.join(dataDir, 'encomendas.json'),
   abandonadosPath: path.join(dataDir, 'abandonados.json'),
+  /** v42: contatos deixados no chat por pessoa fisica (empresa vira cadastro). */
+  contatosChatPath: path.join(dataDir, 'contatos-chat.json'),
   visitasPath: path.join(dataDir, 'visitas.json'),
   listaTinyPath: path.join(dataDir, 'tiny-lista.json'),
   /** v34: variacoes lidas dos produtos com variacoes (so rele quando o produto pai muda no Tiny). */

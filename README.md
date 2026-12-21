@@ -44,6 +44,14 @@ npm test
 - **Entrega 2**: login do cliente aprovado, preço pela lista de preço do Tiny, carrinho, pedido rápido por planilha, fila de conferência e envio do pedido aprovado para o Tiny.
 - **Entrega 3**: área do cliente (histórico, nota, rastreio, repetir pedido, vários usuários por empresa).
 
+## Contato pelo chat (v42)
+
+Depois da primeira resposta da IA, o chat mostra um cartão opcional com nome, WhatsApp e e-mail, e o aceite da política de privacidade. "Agora não" esconde o cartão naquele navegador.
+
+- **Pessoa física:** vira um contato na aba **Contatos do chat** do painel (`data/contatos-chat.json`), com as últimas mensagens da conversa e um botão para chamar no WhatsApp. Apagado sozinho depois de 12 meses parado.
+- **Empresa (marcou "Compro para empresa" e informou o CNPJ):** entra como cadastro pendente na aba **Cadastros**, com a consulta à Receita, igual ao formulário de `/cadastro`.
+- Os dois avisam a equipe no Telegram, se `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` estiverem preenchidos.
+
 ## Anúncios do Mercado Livre (fotos, categoria e descrição)
 
 No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam no anúncio do Mercado Livre, não no cadastro do produto. O portal pede esses dados ao analytics (ml-analytics, rota `/api/vitrine-b2b/anuncios`) e casa pelo SKU.
@@ -64,7 +72,7 @@ No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam 
 | `TINY_PEDIDOS` | `false` desliga o lançamento automático do pedido no Tiny |
 | `ABANDONO_MINUTOS` | Carrinho parado há mais que isto aparece na aba Carrinhos abandonados do painel (padrão 30) |
 | `ABANDONO_DIAS` | Depois destes dias o contato de quem não comprou é apagado sozinho (padrão 30) |
-| `EMPRESA_RAZAO_SOCIAL`, `EMPRESA_ENDERECO`, `EMAIL_ATENDIMENTO` | v40: razão social, endereço e e-mail de atendimento que aparecem nas páginas de políticas (`/trocas-e-devolucoes`, `/politica-de-privacidade`, `/termos-de-uso`). Sem a razão social, usa `EMPRESA_NOME`; o e-mail padrão é `atendimento@mcs.ind.br` |
+| `EMPRESA_RAZAO_SOCIAL`, `EMPRESA_ENDERECO`, `EMAIL_ATENDIMENTO` | v40: razão social, endereço e e-mail de atendimento que aparecem nas páginas de políticas (`/trocas-e-devolucoes`, `/politica-de-privacidade`, `/termos-de-uso`). A razão social e o endereço já vêm no código e as variáveis só sobrescrevem; o e-mail padrão é `atendimento@mcs.ind.br` |
 | `GA4_ID` | Opcional. Id de medição do Google Analytics (ex.: `G-XXXXXXX`). Liga o aviso de cookies; só carrega para quem aceita |
 | `CLARITY_ID` | Opcional. Id do projeto no Microsoft Clarity. Mesmo comportamento |
 | `FRETE_PESO_PADRAO`, `FRETE_ALTURA_PADRAO`, `FRETE_LARGURA_PADRAO`, `FRETE_COMPRIMENTO_PADRAO` | Medidas usadas no frete quando o produto não tem peso ou tamanho no Tiny (kg e cm; padrão 0,5 / 10 / 15 / 20) |

@@ -8,6 +8,7 @@ import { logger } from './logger';
 import { buildAuthorizationUrl, exchangeCodeForToken, getAuthStatus, isValidState } from './oauth/oauthClient';
 import { cnpjValido, consultarReceita } from './core/cnpj';
 import { criarCadastro, decidirCadastro, ErroCadastro, TIPOS_CLIENTE } from './core/cadastros';
+import { apagarContatoChat, ErroContato, listarContatosChat, marcarContatoChat, registrarContatoChat, validarContato } from './core/contatosChat';
 import { estaVisivel } from './core/catalogo';
 import { conteudoParaCsv, linhasParaConteudo } from './core/planilha';
 import { conteudoDe, lerEstado, listarCadastros, salvarConteudo, todosProdutos } from './core/store';
@@ -237,6 +238,7 @@ export async function buildServer() {
   // ---------------- Site publico ----------------
   app.get('/api/site', async () => ({
     empresa: config.empresaNome,
+    razaoSocial: config.empresaRazao,
     cnpj: config.empresaCnpj,
     endereco: config.empresaEndereco,
     whatsapp: config.whatsapp,
@@ -451,6 +453,39 @@ export async function buildServer() {
     });
   });
 
+  // v42: cartao de contato do chat. Empresa (com CNPJ) entra como cadastro pendente; pessoa fisica, como contato do chat.
+  app.post('/api/chat/contato', async (req, reply) => {
+    if (!limitar(req, 8)) return reply.code(429).send({ erro: 'Muitas tentativas. Tente de novo mais tarde.' });
+    const b: Record<string, any> & { nome: unknown; email: unknown; telefone: unknown } = { nome: '', email: '', telefone: '', ...((req.body || {}) as Record<string, any>) };
+    if (b.site) return reply.code(200).send({ ok: true }); // campo-isca contra robo
+    if (b.aceite !== true) return reply.code(400).send({ erro: 'É preciso aceitar a política de privacidade.' });
+    try {
+      if (b.empresa === true) {
+        const { nome, email, telefone } = validarContato(b);
+        const perguntas = (Array.isArray(b.conversa) ? b.conversa : [])
+          .filter((m: any) => m?.de !== 'ia')
+          .slice(-3)
+          .map((m: any) => `"${String(m?.texto ?? '').slice(0, 200)}"`)
+          .join(' ');
+        const c = await criarCadastro({
+          cnpj: String(b.cnpj ?? ''),
+          contatoNome: nome,
+          email,
+          telefone,
+          tipoCliente: String(b.tipoCliente ?? ''),
+          mensagem: `Cadastro feito pelo chat do site.${perguntas ? ` Perguntou: ${perguntas}` : ''}`,
+        });
+        return { ok: true, tipo: 'cadastro', razaoSocial: c.razaoSocial };
+      }
+      const c = registrarContatoChat({ ...b, pagina: texto(b.pagina, 200) });
+      return { ok: true, tipo: 'contato', nome: c.nome };
+    } catch (err) {
+      if (err instanceof ErroCadastro || err instanceof ErroContato) return reply.code(err.status).send({ erro: err.message });
+      logger.error('[CHAT] contato:', err);
+      return reply.code(500).send({ erro: 'Não foi possível enviar agora. Tente de novo em instantes.' });
+    }
+  });
+
   app.post('/api/visita', async (req, reply) => {
     if (!limitar(req, 600)) return reply.code(204).send();
     const b = (req.body || {}) as Record<string, unknown>;
@@ -606,6 +641,7 @@ export async function buildServer() {
           pedidosForaDoTiny: listarPedidos().filter((p) => p.situacao === 'pago' && !p.tiny.pedidoId).length,
           encomendasNovas: listarEncomendas().filter((e) => e.situacao === 'nova').length,
           abandonadosAbertos: listaDeAbandonados().filter((a) => a.situacao === 'aberto').length,
+          contatosChatNovos: listarContatosChat().filter((c) => c.situacao === 'novo').length,
         },
         loja: {
           ligada: lojaLigada(),
@@ -834,6 +870,20 @@ export async function buildServer() {
     }));
 
     painel.get('/api/painel/abandonados', async () => ({ itens: listaDeAbandonados().slice(0, 300), minutos: config.abandonoMinutos, dias: config.abandonoDias }));
+
+    painel.get('/api/painel/contatos-chat', async () => ({ itens: listarContatosChat().slice(0, 500) }));
+    painel.post('/api/painel/contatos-chat', async (req, reply) => {
+      const b = (req.body || {}) as { id?: string; situacao?: string; apagar?: boolean };
+      const id = String(b.id ?? '');
+      try {
+        if (b.apagar) apagarContatoChat(id);
+        else marcarContatoChat(id, b.situacao === 'contatado' ? 'contatado' : b.situacao === 'descartado' ? 'descartado' : 'novo');
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ErroContato) return reply.code(err.status).send({ erro: err.message });
+        throw err;
+      }
+    });
 
     painel.post('/api/painel/abandonados', async (req, reply) => {
       const b = (req.body || {}) as { id?: string; situacao?: string; apagar?: boolean };
