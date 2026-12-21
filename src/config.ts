@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v38 (2026-12-21)',
+  appVersion: 'v39 (2026-12-21)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -82,6 +82,18 @@ export const config = {
   estoqueUltimas: Number(process.env.ESTOQUE_ULTIMAS || 10),
   /** Depois de quantos minutos sem sincronizar o estoque o site avisa que pode estar desatualizado. */
   estoqueVelhoMinutos: Number(process.env.ESTOQUE_VELHO_MINUTOS || 90),
+
+  /**
+   * v39: chat "Tire sua duvida" com IA. Quem responde e o mcs-bot (o mesmo das perguntas do ML),
+   * com o que ele ja sabe dos anuncios. BOT_URL = endereco do bot; BOT_API_KEY = a BOT_API_KEY dele.
+   * Sem a chave o balao nao aparece. CHAT_IA=false desliga sem apagar a chave.
+   */
+  botUrl: (process.env.BOT_URL || 'https://bot.mcs.ind.br').replace(/\/+$/, ''),
+  botApiKey: process.env.BOT_API_KEY || '',
+  chatIa: (process.env.CHAT_IA || 'true').toLowerCase() !== 'false',
+  /** Perguntas por visitante (IP): por hora e por dia. */
+  chatLimiteHora: Math.max(1, Number(process.env.CHAT_LIMITE_HORA) || 30),
+  chatLimiteDia: Math.max(1, Number(process.env.CHAT_LIMITE_DIA) || 80),
 
   // Contato exibido no site
   whatsapp: (process.env.WHATSAPP || '556293386776').replace(/\D/g, ''),

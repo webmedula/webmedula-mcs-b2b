@@ -166,7 +166,106 @@
           </div>
         </div>
       </footer>
-      ${zap ? `<a class="zap" href="${zap}" target="_blank" rel="noopener">${zapSvg}<span>WhatsApp</span></a>` : ''}`;
+      ${zap && !site?.chat ? `<a class="zap" href="${zap}" target="_blank" rel="noopener">${zapSvg}<span>WhatsApp</span></a>` : ''}`;
+    if (site?.chat) montarChat();
+  }
+
+  // v39: chat "Tire sua dúvida". Quem responde é a IA do bot de perguntas (o mesmo do Mercado Livre).
+  // A conversa fica só nesta aba do navegador (sessionStorage) e segue quando a pessoa troca de página.
+  function montarChat() {
+    if (document.getElementById('chat')) return;
+    const guardar = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* sem armazenamento */ } };
+    const ler = (k, padrao) => { try { return JSON.parse(sessionStorage.getItem(k) || 'null') ?? padrao; } catch { return padrao; } };
+    let sessao = ler('mcs-chat-sessao', '');
+    if (!sessao) { sessao = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`; guardar('mcs-chat-sessao', sessao); }
+    let msgs = ler('mcs-chat', []);
+    const m = location.pathname.match(/^\/produto\/([^/]+)/);
+    const codigo = m ? decodeURIComponent(m[1]) : '';
+    const sugestoes = codigo
+      ? ['Serve no meu veículo?', 'Qual o prazo de entrega?', 'Quais as formas de pagamento?']
+      : ['Quais as formas de pagamento?', 'Como funciona o frete?', 'Vocês vendem para empresa?'];
+
+    const raiz = document.createElement('div');
+    raiz.id = 'chat';
+    raiz.innerHTML = `
+      <button class="chat-abrir" type="button" aria-expanded="false" aria-controls="chat-painel">${ic('chat-circle-dots')}<span>Tire sua dúvida</span></button>
+      <section class="chat-painel" id="chat-painel" role="dialog" aria-label="Tire sua dúvida" hidden>
+        <header class="chat-topo">
+          <span class="chat-avatar">${ic('chat-circle-dots')}</span>
+          <span class="chat-titulo"><b>Atendimento MCS</b><small>Assistente virtual · responde na hora</small></span>
+          <button class="chat-fechar" type="button" aria-label="Fechar">${ic('x')}</button>
+        </header>
+        <div class="chat-msgs" aria-live="polite"></div>
+        <div class="chat-sugestoes"></div>
+        <form class="chat-form">
+          <label class="sr" for="chat-texto">Sua dúvida</label>
+          <textarea id="chat-texto" rows="1" maxlength="600" placeholder="Escreva sua dúvida…" required></textarea>
+          <button class="chat-enviar" type="submit" aria-label="Enviar">${ic('arrow-right')}</button>
+        </form>
+        <a class="chat-zap" target="_blank" rel="noopener">${zapSvg}<span>Prefere falar com uma pessoa? WhatsApp</span></a>
+        <p class="chat-aviso">Respostas automáticas. Para confirmar pedido, troca ou compra em quantidade, fale com a equipe.</p>
+      </section>`;
+    document.body.appendChild(raiz);
+    const $ = (s) => raiz.querySelector(s);
+    const painel = $('.chat-painel');
+    const abrir = $('.chat-abrir');
+    const lista = $('.chat-msgs');
+    const campo = $('#chat-texto');
+
+    function resumoZap() {
+      const ult = msgs.filter((x) => x.de === 'cliente').slice(-3).map((x) => `"${x.texto}"`).join(' ');
+      const onde = codigo ? ` Produto: ${codigo}.` : '';
+      return `Olá! Vim pelo site da MCS.${onde}${ult ? ` Minha dúvida: ${ult}` : ''}`;
+    }
+    function pintar() {
+      const ola = `<div class="chat-msg ia"><p>Olá! Sou o assistente da MCS. ${codigo ? 'Pode perguntar sobre este produto: medidas, compatibilidade, entrega ou pagamento.' : 'Pergunte sobre produtos, entrega, pagamento ou como comprar.'}</p></div>`;
+      lista.innerHTML = ola + msgs.map((x) => {
+        const prods = (x.produtos || []).map((p) => `<a class="chat-prod" href="/produto/${encodeURIComponent(p.codigo)}">${p.imagem ? `<img src="${esc(p.imagem)}" alt="" loading="lazy">` : '<span></span>'}<span><b>${esc(p.nome)}</b>${p.preco != null ? `<small>${dinheiro(p.preco)}</small>` : ''}</span></a>`).join('');
+        const zap = x.humano && linkZap(resumoZap()) ? `<a class="btn btn-zap chat-msg-zap" href="${linkZap(resumoZap())}" target="_blank" rel="noopener">${zapSvg}Falar com a equipe</a>` : '';
+        return `<div class="chat-msg ${x.de === 'ia' ? 'ia' : 'cliente'}${x.erro ? ' erro' : ''}"><p>${esc(x.texto)}</p>${prods}${zap}</div>`;
+      }).join('') + (raiz.dataset.pensando ? '<div class="chat-msg ia pensando" aria-label="Digitando"><span></span><span></span><span></span></div>' : '');
+      $('.chat-sugestoes').innerHTML = msgs.length ? '' : sugestoes.map((t) => `<button type="button">${esc(t)}</button>`).join('');
+      const z = linkZap(resumoZap());
+      $('.chat-zap').hidden = !z;
+      if (z) $('.chat-zap').href = z;
+      lista.scrollTop = lista.scrollHeight;
+    }
+    function mostrar(aberto) {
+      painel.hidden = !aberto;
+      abrir.setAttribute('aria-expanded', String(aberto));
+      raiz.classList.toggle('aberto', aberto);
+      guardar('mcs-chat-aberto', aberto);
+      if (aberto) { pintar(); setTimeout(() => campo.focus(), 50); }
+    }
+    async function enviar(textoPergunta) {
+      const t = textoPergunta.trim();
+      if (!t || raiz.dataset.pensando) return;
+      const historico = msgs.slice(-10).map((x) => ({ de: x.de, texto: x.texto }));
+      msgs.push({ de: 'cliente', texto: t });
+      guardar('mcs-chat', msgs);
+      raiz.dataset.pensando = '1';
+      campo.value = '';
+      pintar();
+      try {
+        const r = await api('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pergunta: t, sessao, pagina: document.title, codigo, historico }) });
+        msgs.push({ de: 'ia', texto: r.resposta, humano: r.precisaHumano, produtos: r.produtos });
+      } catch (e) {
+        msgs.push({ de: 'ia', texto: e.message || 'Não consegui responder agora. Fale com a nossa equipe pelo WhatsApp.', humano: true, erro: true });
+      }
+      delete raiz.dataset.pensando;
+      msgs = msgs.slice(-30);
+      guardar('mcs-chat', msgs);
+      pintar();
+    }
+
+    abrir.addEventListener('click', () => mostrar(painel.hidden));
+    $('.chat-fechar').addEventListener('click', () => { mostrar(false); abrir.focus(); });
+    raiz.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !painel.hidden) { mostrar(false); abrir.focus(); } });
+    $('.chat-sugestoes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) enviar(b.textContent); });
+    $('.chat-form').addEventListener('submit', (e) => { e.preventDefault(); enviar(campo.value); });
+    campo.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(campo.value); } });
+    campo.addEventListener('input', () => { campo.style.height = 'auto'; campo.style.height = `${Math.min(campo.scrollHeight, 120)}px`; });
+    if (ler('mcs-chat-aberto', false) && matchMedia('(min-width: 700px)').matches) mostrar(true);
   }
 
   function cartao(p) {

@@ -12,7 +12,7 @@ export function slugify(s: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-function semAcento(s: string): string {
+export function semAcento(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
@@ -261,7 +261,7 @@ export interface Faceta {
   total: number;
 }
 
-function textoBusca(p: ProdutoPublico): string {
+export function textoBusca(p: ProdutoPublico): string {
   return semAcento(
     [p.codigo, p.nome, p.linha, p.resumo, ...p.aplicacoes, ...p.codigosOriginais, p.cor, p.tensao, p.tecnologia]
       .filter(Boolean)
