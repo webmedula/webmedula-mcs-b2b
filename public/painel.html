@@ -38,6 +38,7 @@
         <button type="button" data-aba="planilha" aria-selected="false">Planilha</button>
         <p class="menu-lado-grupo">Clientes</p>
         <button type="button" data-aba="cadastros" aria-selected="false">Cadastros <span id="n-pend"></span></button>
+        <button type="button" data-aba="contatos" aria-selected="false">Contatos do chat <span id="n-cont"></span></button>
         <button type="button" data-aba="visitas" aria-selected="false">Visitas</button>
         <p class="menu-lado-grupo" data-so-admin hidden>Acesso</p>
         <button type="button" data-aba="usuarios" aria-selected="false" data-so-admin hidden>Usuários</button>
@@ -134,6 +135,10 @@
           <button class="btn btn-faixa btn-pequeno" type="submit">Adicionar</button>
         </form>
         <div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Nome</th><th>Usuário</th><th>Tipo de acesso</th><th>Situação</th><th>Último acesso</th><th></th></tr></thead><tbody id="u-lista"></tbody></table></div>
+      </section>
+      <section data-painel="contatos" hidden>
+        <p class="muted">Pessoas que deixaram o contato no chat do site depois de tirar uma dúvida. Empresas com CNPJ não aparecem aqui: entram direto na aba Cadastros. Contatos parados há mais de 12 meses são apagados sozinhos.</p>
+        <div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Quando</th><th>Contato</th><th>O que perguntou</th><th>Situação</th><th></th></tr></thead><tbody id="cont-lista"></tbody></table></div>
       </section>
       <section data-painel="cadastros" hidden>
         <div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Data</th><th>Cliente</th><th>Contato</th><th>Tipo</th><th>Situação</th><th></th></tr></thead><tbody id="c-lista"></tbody></table></div>

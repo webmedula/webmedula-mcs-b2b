@@ -200,3 +200,31 @@ describe('politicas da loja (v40)', () => {
     expect(sm).toMatch(/\/termos-de-uso<\/loc>/);
   });
 });
+
+describe('contato pelo chat (v42)', () => {
+  it('pessoa fisica vira contato do chat, aparece no painel e pede aceite', async () => {
+    const semAceite = await app.inject({ method: 'POST', url: '/api/chat/contato', payload: { nome: 'Ana', telefone: '62999998888', email: 'ana@exemplo.com' } });
+    expect(semAceite.statusCode).toBe(400);
+    const ruim = await app.inject({ method: 'POST', url: '/api/chat/contato', payload: { nome: 'Ana', telefone: '123', email: 'ana@exemplo.com', aceite: true } });
+    expect(ruim.statusCode).toBe(400);
+    const r = await app.inject({
+      method: 'POST',
+      url: '/api/chat/contato',
+      payload: { nome: 'Ana Souza', telefone: '(62) 99999-8888', email: 'ANA@exemplo.com', aceite: true, conversa: [{ de: 'cliente', texto: 'Serve no Scania?' }] },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ ok: true, tipo: 'contato' });
+    // A mesma pessoa de novo atualiza em vez de duplicar.
+    await app.inject({ method: 'POST', url: '/api/chat/contato', payload: { nome: 'Ana S.', telefone: '62999998888', email: 'ana@exemplo.com', aceite: true } });
+    const { listarContatosChat } = await import('./core/contatosChat');
+    const lista = listarContatosChat();
+    expect(lista).toHaveLength(1);
+    expect(lista[0]).toMatchObject({ nome: 'Ana S.', email: 'ana@exemplo.com', situacao: 'novo' });
+    expect(lista[0].conversa[0].texto).toBe('Serve no Scania?');
+  });
+
+  it('empresa com CNPJ invalido e recusada (o valido vira cadastro pendente)', async () => {
+    const r = await app.inject({ method: 'POST', url: '/api/chat/contato', payload: { nome: 'Carlos', telefone: '62988887777', email: 'c@loja.com', empresa: true, cnpj: '11.111.111/1111-11', aceite: true } });
+    expect(r.statusCode).toBe(400);
+  });
+});

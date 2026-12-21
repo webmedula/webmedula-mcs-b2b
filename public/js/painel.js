@@ -71,6 +71,7 @@
     if (aba === 'pedidos') pedidos();
     if (aba === 'encomendas') encomendas();
     if (aba === 'abandonados') abandonados();
+    if (aba === 'contatos') contatosChat();
     if (aba === 'visitas') visitas();
     if (aba === 'escolher') escolherAba();
     if (aba === 'precos') precosAba();
@@ -96,6 +97,7 @@
     $('n-pend').textContent = s.totais.cadastrosPendentes ? String(s.totais.cadastrosPendentes) : '';
     $('n-ped').textContent = s.totais.pedidosForaDoTiny ? String(s.totais.pedidosForaDoTiny) : '';
     $('n-aba').textContent = s.totais.abandonadosAbertos ? String(s.totais.abandonadosAbertos) : '';
+    $('n-cont').textContent = s.totais.contatosChatNovos ? String(s.totais.contatosChatNovos) : '';
     $('n-enc').textContent = s.totais.encomendasNovas ? String(s.totais.encomendasNovas) : '';
     // O servidor foi atualizado com esta aba aberta: recarrega para pegar a tela nova.
     if (versaoDaTela && s.versao !== versaoDaTela) { location.reload(); return; }
@@ -747,6 +749,45 @@ ${sy.variacoesLidas != null ? `<div>Variações: <strong>${sy.variacoesLidas}</s
     try {
       await api('/api/painel/abandonados', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.ab, situacao: b.dataset.s, apagar: !!b.dataset.apagar }) });
       abandonados();
+    } catch (err) { aviso('erro', esc(err.message)); }
+  });
+
+  // ---------- Contatos do chat (v42) ----------
+  function zapContato(c) {
+    let d = String(c.telefone || '').replace(/\D/g, '');
+    if (d.length < 10) return '';
+    if (d.length <= 11) d = `55${d}`;
+    const nome = (c.nome || '').trim().split(/\s+/)[0];
+    return `https://wa.me/${d}?text=${encodeURIComponent(`Olá${nome ? `, ${nome}` : ''}! Aqui é da MCS. Vi que você tirou uma dúvida no chat do nosso site. Posso ajudar em mais alguma coisa?`)}`;
+  }
+  async function contatosChat() {
+    const r = await api('/api/painel/contatos-chat').catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    const tag = { novo: ['a chamar', 'tag-esp'], contatado: ['contatado', 'tag-ok'], descartado: ['descartado', 'tag-nao'] };
+    $('cont-lista').innerHTML = r.itens.map((c) => {
+      const [rot, cor] = tag[c.situacao] || tag.novo;
+      const w = zapContato(c);
+      const perguntas = c.conversa.filter((m) => m.de === 'cliente').slice(-3);
+      return `<tr${c.situacao === 'descartado' ? ' style="opacity:.55"' : ''}>
+        <td>${quando(c.atualizadoEm)}</td>
+        <td><strong>${esc(c.nome)}</strong><br>${esc(c.telefone)}<br><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></td>
+        <td style="max-width:420px">${perguntas.map((m) => `<div style="margin-bottom:4px">“${esc(m.texto)}”</div>`).join('') || '<span class="muted">—</span>'}${c.pagina ? `<span class="muted" style="font-size:.82rem">em ${esc(c.pagina)}</span>` : ''}</td>
+        <td><span class="tag ${cor}">${rot}</span></td>
+        <td style="white-space:nowrap">
+          ${w ? `<a class="btn btn-faixa btn-pequeno" href="${esc(w)}" target="_blank" rel="noopener" data-ct="${esc(c.id)}" data-s="contatado">Chamar no WhatsApp</a>` : ''}
+          ${c.situacao !== 'contatado' ? `<button class="btn btn-escuro btn-pequeno" data-ct="${esc(c.id)}" data-s="contatado">Marcar contatado</button>` : ''}
+          <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-ct="${esc(c.id)}" data-s="${c.situacao === 'descartado' ? 'novo' : 'descartado'}">${c.situacao === 'descartado' ? 'Reabrir' : 'Descartar'}</button>
+          <button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-ct="${esc(c.id)}" data-apagar="1" title="Apaga os dados deste contato de vez">Apagar dados</button>
+        </td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="muted">Nenhum contato deixado no chat ainda.</td></tr>';
+  }
+  $('cont-lista').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ct]');
+    if (!b) return;
+    if (b.dataset.apagar && !confirm('Apagar os dados deste contato de vez?')) return;
+    try {
+      await api('/api/painel/contatos-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.ct, situacao: b.dataset.s, apagar: !!b.dataset.apagar }) });
+      contatosChat();
     } catch (err) { aviso('erro', esc(err.message)); }
   });
 

@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v41 (2026-12-21)',
+  appVersion: 'v42 (2026-12-21)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -149,6 +149,8 @@ export const config = {
   pedidosPath: path.join(dataDir, 'pedidos.json'),
   encomendasPath: path.join(dataDir, 'encomendas.json'),
   abandonadosPath: path.join(dataDir, 'abandonados.json'),
+  /** v42: contatos deixados no chat por pessoa fisica (empresa vira cadastro). */
+  contatosChatPath: path.join(dataDir, 'contatos-chat.json'),
   visitasPath: path.join(dataDir, 'visitas.json'),
   listaTinyPath: path.join(dataDir, 'tiny-lista.json'),
   /** v34: variacoes lidas dos produtos com variacoes (so rele quando o produto pai muda no Tiny). */

@@ -893,3 +893,17 @@ dl.ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .politica-tabela th { background: var(--concreto); color: inherit; }
 .rodape-politicas { margin-top: 36px; display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: .9rem; }
 .rodape-politicas + .rodape-base { margin-top: 18px; }
+
+/* v42: cartão de contato dentro do chat (opcional, depois da primeira resposta) */
+.chat-cartao { align-self: stretch; background: #fff; border: 1px solid var(--borda); border-left: 3px solid var(--faixa); border-radius: 12px; padding: 12px; display: grid; gap: 8px; font-size: .9rem; }
+.chat-cartao-titulo { margin: 0; color: var(--tinta-2); line-height: 1.4; }
+.chat-cartao-titulo b { display: block; color: var(--tinta); }
+.chat-cartao input:not([type="checkbox"]), .chat-cartao select { width: 100%; font: inherit; padding: .55em .7em; border: 1px solid var(--borda); border-radius: 8px; background: #fff; }
+.chat-cartao input:focus, .chat-cartao select:focus { outline: 2px solid var(--faixa); outline-offset: 0; border-color: transparent; }
+.chat-cartao-check { display: flex; gap: 8px; align-items: flex-start; color: var(--tinta-2); line-height: 1.35; cursor: pointer; }
+.chat-cartao-check input { margin-top: 2px; accent-color: var(--faixa); }
+.chat-cartao-empresa { display: grid; gap: 8px; }
+.chat-cartao-empresa small { color: var(--tinta-3); }
+.chat-cartao-erro { margin: 0; color: #8e1b14; font-size: .85rem; }
+.chat-cartao-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.chat-cartao-botoes .btn-linha { color: var(--tinta); }

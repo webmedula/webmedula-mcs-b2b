@@ -220,6 +220,65 @@
       const onde = codigo ? ` Produto: ${codigo}.` : '';
       return `Olá! Vim pelo site da MCS.${onde}${ult ? ` Minha dúvida: ${ult}` : ''}`;
     }
+    // v42: depois da primeira resposta, um cartão opcional pede nome, WhatsApp e e-mail (e o CNPJ, se for empresa).
+    // A escolha (enviado ou "agora não") fica neste navegador para o cartão não voltar.
+    const lerLocal = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+    const gravarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
+    const cartao = document.createElement('form');
+    cartao.className = 'chat-cartao';
+    cartao.noValidate = true;
+    cartao.innerHTML = `
+      <p class="chat-cartao-titulo"><b>Quer que a gente acompanhe você?</b> Deixe seu contato para a equipe ajudar na compra e avisar de novidades.</p>
+      <input type="text" name="site" tabindex="-1" autocomplete="off" class="sr" aria-hidden="true">
+      <label class="sr" for="cc-nome">Nome</label><input id="cc-nome" name="nome" maxlength="120" autocomplete="name" placeholder="Seu nome">
+      <label class="sr" for="cc-tel">WhatsApp</label><input id="cc-tel" name="telefone" maxlength="20" inputmode="tel" autocomplete="tel" placeholder="WhatsApp com DDD">
+      <label class="sr" for="cc-email">E-mail</label><input id="cc-email" name="email" type="email" maxlength="160" autocomplete="email" placeholder="Seu e-mail">
+      <label class="chat-cartao-check"><input type="checkbox" name="empresa"> Compro para empresa (CNPJ)</label>
+      <div class="chat-cartao-empresa" hidden>
+        <label class="sr" for="cc-cnpj">CNPJ</label><input id="cc-cnpj" name="cnpj" maxlength="18" inputmode="numeric" placeholder="CNPJ">
+        <label class="sr" for="cc-tipo">Tipo de empresa</label><select id="cc-tipo" name="tipoCliente">${(site?.tiposCliente || []).map((t) => `<option>${esc(t)}</option>`).join('')}</select>
+        <small>O cadastro da empresa passa por aprovação para liberar a tabela de atacado.</small>
+      </div>
+      <label class="chat-cartao-check"><input type="checkbox" name="aceite"> Li e aceito a <a href="/politica-de-privacidade" target="_blank" rel="noopener">política de privacidade</a></label>
+      <p class="chat-cartao-erro" role="alert" hidden></p>
+      <div class="chat-cartao-botoes"><button class="btn btn-faixa btn-pequeno" type="submit">Enviar</button><button class="btn btn-linha btn-pequeno" type="button" data-agora-nao>Agora não</button></div>`;
+    const empresaBox = cartao.querySelector('.chat-cartao-empresa');
+    cartao.elements.empresa.addEventListener('change', () => { empresaBox.hidden = !cartao.elements.empresa.checked; });
+    const pareceEmpresa = () => msgs.some((x) => x.de === 'cliente' && /\b(cnpj|empresa|atacado|revenda|revender|lojista|distribuidor|minha loja|oficina|frota)\b/i.test(x.texto));
+    const mostrarCartao = () => !lerLocal('mcs-chat-dados') && msgs.some((x) => x.de === 'ia' && !x.erro);
+    cartao.querySelector('[data-agora-nao]').addEventListener('click', () => { gravarLocal('mcs-chat-dados', 'agora-nao'); pintar(); });
+    cartao.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = cartao.elements;
+      const erro = cartao.querySelector('.chat-cartao-erro');
+      const botao = cartao.querySelector('[type="submit"]');
+      erro.hidden = true;
+      if (!f.aceite.checked) { erro.textContent = 'Marque o aceite da política de privacidade.'; erro.hidden = false; return; }
+      botao.disabled = true;
+      try {
+        const r = await api('/api/chat/contato', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            site: f.site.value, nome: f.nome.value, telefone: f.telefone.value, email: f.email.value,
+            empresa: f.empresa.checked, cnpj: f.cnpj.value, tipoCliente: f.tipoCliente.value, aceite: true,
+            pagina: document.title, conversa: msgs.slice(-12).map((x) => ({ de: x.de, texto: x.texto })),
+          }),
+        });
+        gravarLocal('mcs-chat-dados', 'enviado');
+        const primeiro = (f.nome.value.trim().split(/\s+/)[0] || '');
+        msgs.push({ de: 'ia', texto: r.tipo === 'cadastro'
+          ? `Recebemos o cadastro de ${r.razaoSocial}. A nossa equipe analisa e avisa você quando a tabela de atacado for liberada. Enquanto isso, pode continuar perguntando por aqui.`
+          : `Obrigado${primeiro ? `, ${primeiro}` : ''}! Seu contato foi enviado para a nossa equipe. Pode continuar perguntando por aqui.` });
+        guardar('mcs-chat', msgs);
+        pintar();
+      } catch (err) {
+        erro.textContent = err.message || 'Não foi possível enviar agora.';
+        erro.hidden = false;
+      }
+      botao.disabled = false;
+    });
+
     function pintar() {
       const ola = `<div class="chat-msg ia"><p>Olá! Sou o assistente da MCS. ${codigo ? 'Pode perguntar sobre este produto: medidas, compatibilidade, entrega ou pagamento.' : 'Pergunte sobre produtos, entrega, pagamento ou como comprar.'}</p></div>`;
       lista.innerHTML = ola + msgs.map((x) => {
@@ -227,11 +286,18 @@
         const zap = x.humano && linkZap(resumoZap()) ? `<a class="btn btn-zap chat-msg-zap" href="${linkZap(resumoZap())}" target="_blank" rel="noopener">${zapSvg}Falar com a equipe</a>` : '';
         return `<div class="chat-msg ${x.de === 'ia' ? 'ia' : 'cliente'}${x.erro ? ' erro' : ''}"><p>${esc(x.texto)}</p>${prods}${zap}</div>`;
       }).join('') + (raiz.dataset.pensando ? '<div class="chat-msg ia pensando" aria-label="Digitando"><span></span><span></span><span></span></div>' : '');
+      let rolarAte = null;
+      if (mostrarCartao()) {
+        if (!cartao.isConnected && pareceEmpresa()) { cartao.elements.empresa.checked = true; empresaBox.hidden = false; }
+        lista.appendChild(cartao);
+        // Com o cartão aberto, a resposta da IA continua à vista (o cartão vem logo abaixo dela).
+        rolarAte = [...lista.querySelectorAll('.chat-msg.ia')].pop();
+      }
       $('.chat-sugestoes').innerHTML = msgs.length ? '' : sugestoes.map((t) => `<button type="button">${esc(t)}</button>`).join('');
       const z = linkZap(resumoZap());
       $('.chat-zap').hidden = !z;
       if (z) $('.chat-zap').href = z;
-      lista.scrollTop = lista.scrollHeight;
+      lista.scrollTop = rolarAte ? Math.max(0, rolarAte.offsetTop - lista.offsetTop - 8) : lista.scrollHeight;
     }
     function mostrar(aberto) {
       painel.hidden = !aberto;

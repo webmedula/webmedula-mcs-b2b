@@ -44,6 +44,14 @@ npm test
 - **Entrega 2**: login do cliente aprovado, preço pela lista de preço do Tiny, carrinho, pedido rápido por planilha, fila de conferência e envio do pedido aprovado para o Tiny.
 - **Entrega 3**: área do cliente (histórico, nota, rastreio, repetir pedido, vários usuários por empresa).
 
+## Contato pelo chat (v42)
+
+Depois da primeira resposta da IA, o chat mostra um cartão opcional com nome, WhatsApp e e-mail, e o aceite da política de privacidade. "Agora não" esconde o cartão naquele navegador.
+
+- **Pessoa física:** vira um contato na aba **Contatos do chat** do painel (`data/contatos-chat.json`), com as últimas mensagens da conversa e um botão para chamar no WhatsApp. Apagado sozinho depois de 12 meses parado.
+- **Empresa (marcou "Compro para empresa" e informou o CNPJ):** entra como cadastro pendente na aba **Cadastros**, com a consulta à Receita, igual ao formulário de `/cadastro`.
+- Os dois avisam a equipe no Telegram, se `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` estiverem preenchidos.
+
 ## Anúncios do Mercado Livre (fotos, categoria e descrição)
 
 No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam no anúncio do Mercado Livre, não no cadastro do produto. O portal pede esses dados ao analytics (ml-analytics, rota `/api/vitrine-b2b/anuncios`) e casa pelo SKU.
