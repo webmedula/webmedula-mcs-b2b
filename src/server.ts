@@ -226,7 +226,7 @@ export async function buildServer() {
     estoqueExibicao: config.estoqueExibicao,
     versao: config.appVersion,
     tiposCliente: TIPOS_CLIENTE,
-    loja: { ligada: lojaLigada(), desconto: lerRegras().descontoMl },
+    loja: { ligada: lojaLigada(), desconto: lerRegras().descontoMl, pagamentoNoSite: checkoutTransparente() },
     medicao: { ga4: config.ga4Id, clarity: config.clarityId },
     demo: fonte().demo,
     categorias: categoriasMenu(12),
@@ -564,6 +564,15 @@ export async function buildServer() {
           tinyPedidos: config.tinyPedidos,
           tinyCanal: !!config.tinyEcommerceId,
           tinySituacao: config.tinySituacaoPedido,
+          // v37: pagamento dentro do site (Checkout Transparente) e um aviso quando a chave parece errada.
+          pagamentoNoSite: checkoutTransparente(),
+          avisoPublicKey: !config.mpPublicKey
+            ? null
+            : config.mpPublicKey === config.mpAccessToken
+              ? 'MP_PUBLIC_KEY está igual ao MP_ACCESS_TOKEN. Copie a Public Key, que é outra chave.'
+              : !/^(APP_USR|TEST)-[0-9a-f-]{20,}$/i.test(config.mpPublicKey)
+                ? 'MP_PUBLIC_KEY não parece uma Public Key do Mercado Pago (começa com APP_USR- e tem letras, números e traços).'
+                : null,
         },
         regras: {
           visibilidade: config.visibilidade,
