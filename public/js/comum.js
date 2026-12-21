@@ -160,6 +160,11 @@
               ${site?.email ? `<li><a href="mailto:${esc(site.email)}">${esc(site.email)}</a></li>` : ''}
               <li>Segunda a sexta, horário comercial</li></ul></div>
           </div>
+          <nav class="rodape-politicas" aria-label="Políticas da loja">
+            <a href="/trocas-e-devolucoes">Trocas, devoluções e reembolso</a>
+            <a href="/politica-de-privacidade">Política de privacidade</a>
+            <a href="/termos-de-uso">Termos de uso</a>
+          </nav>
           <div class="rodape-base">
             <span>${esc(site?.empresa || 'MCS')}${site?.cnpj ? `, CNPJ ${esc(site.cnpj)}` : ''}${site?.endereco ? `<br>${esc(site.endereco)}` : ''}</span>
             <span>Venda para pessoa física e jurídica${site?.versao ? `<br><small style="opacity:.6">Versão ${esc(site.versao)}</small>` : ''}</span>
@@ -339,7 +344,7 @@
     aviso.className = 'cookies';
     aviso.setAttribute('role', 'dialog');
     aviso.setAttribute('aria-label', 'Aviso de cookies');
-    aviso.innerHTML = `<p>Usamos cookies de medição (${[m.ga4 && 'Google Analytics', m.clarity && 'Microsoft Clarity'].filter(Boolean).join(' e ')}) para entender como o site é usado e melhorar a sua experiência. Você pode recusar e continuar navegando normalmente.</p>
+    aviso.innerHTML = `<p>Usamos cookies de medição (${[m.ga4 && 'Google Analytics', m.clarity && 'Microsoft Clarity'].filter(Boolean).join(' e ')}) para entender como o site é usado e melhorar a sua experiência. Você pode recusar e continuar navegando normalmente. <a href="/politica-de-privacidade">Política de privacidade</a></p>
       <div><button class="btn btn-linha btn-pequeno" data-c="nao">Recusar</button><button class="btn btn-faixa btn-pequeno" data-c="sim">Aceitar</button></div>`;
     aviso.addEventListener('click', (e) => {
       const b = e.target.closest('[data-c]');

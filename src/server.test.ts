@@ -179,3 +179,22 @@ describe('fotos enviadas pelo painel (v36)', () => {
     expect((await app.inject(`/media/${nome}`)).statusCode).toBe(404);
   });
 });
+
+describe('politicas da loja (v40)', () => {
+  it('trocas, privacidade e termos abrem com os dados da empresa, sem marcador sobrando, e entram no sitemap', async () => {
+    for (const caminho of ['/trocas-e-devolucoes', '/politica-de-privacidade', '/termos-de-uso']) {
+      const r = await app.inject(caminho);
+      expect(r.statusCode).toBe(200);
+      expect(r.body).toContain('39.501.387/0001-03');
+      expect(r.body).toContain('atendimento@mcs.ind.br');
+      expect(r.body).not.toMatch(/\{\{[A-Z_]+\}\}/);
+      expect(r.body).toMatch(new RegExp(`<link rel="canonical" href="[^"]*${caminho}"`));
+      expect(r.body).not.toMatch(/noindex/);
+    }
+    expect((await app.inject('/trocas-e-devolucoes')).body).toMatch(/7 dias corridos/);
+    const sm = (await app.inject('/sitemap.xml')).body;
+    expect(sm).toMatch(/\/trocas-e-devolucoes<\/loc>/);
+    expect(sm).toMatch(/\/politica-de-privacidade<\/loc>/);
+    expect(sm).toMatch(/\/termos-de-uso<\/loc>/);
+  });
+});

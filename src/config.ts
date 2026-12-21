@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v39 (2026-12-21)',
+  appVersion: 'v40 (2026-12-21)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -103,6 +103,9 @@ export const config = {
   empresaNome: process.env.EMPRESA_NOME || 'MCS',
   empresaCnpj: process.env.EMPRESA_CNPJ || '39.501.387/0001-03',
   empresaEndereco: process.env.EMPRESA_ENDERECO || '',
+  /** v40: razao social e e-mail de atendimento, usados nas paginas de politicas (trocas, privacidade e termos). */
+  empresaRazao: process.env.EMPRESA_RAZAO_SOCIAL || process.env.EMPRESA_NOME || 'MCS',
+  emailAtendimento: process.env.EMAIL_ATENDIMENTO || 'atendimento@mcs.ind.br',
 
   // ---------------- Loja (venda direta no site) ----------------
   /** Preco do site = preco do anuncio no Mercado Livre menos este desconto (em %). */
