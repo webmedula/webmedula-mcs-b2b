@@ -15,7 +15,8 @@ import { pedirParada, sincronizarCatalogo, sincronizarEstoque, tinyConectado } f
 import { fotosDoProduto, raioX } from './core/catalogo';
 import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio, vitrine } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
-import type { ConteudoProduto } from './core/tipos';
+import type { ConteudoProduto, ProdutoPublico } from './core/tipos';
+import { aplicarMeta, metaCatalogo, metaInicio, metaProduto, type MetaPagina } from './core/seo';
 import { faltaParaVender, lojaLigada, montarCarrinho } from './loja/carrinho';
 import { cotarFrete } from './loja/frete';
 import { acharPedido, cancelarPedido, conferirPagamento, criarEncomenda, criarPedido, enviarAoTiny, marcarEncomenda, pagarNoSite, pedidoParaCliente, receberAvisoMp } from './loja/pedidos';
@@ -138,7 +139,7 @@ export async function buildServer() {
   // Os arquivos de script e estilo levam a versao no endereco, para o navegador nunca usar um antigo depois de uma atualizacao.
   const selo = encodeURIComponent(config.appVersion.split(' ')[0]);
   const htmlPronto = new Map<string, string>();
-  const pagina = (arquivo: string) => async (_req: FastifyRequest, reply: FastifyReply) => {
+  const lerHtml = (arquivo: string) => {
     let html = htmlPronto.get(arquivo);
     if (html === undefined) {
       html = fs
@@ -146,17 +147,45 @@ export async function buildServer() {
         .replace(/(src|href)="(\/(?:js|css)\/[^"?]+)"/g, `$1="$2?v=${selo}"`);
       htmlPronto.set(arquivo, html);
     }
-    return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(html);
+    return html;
   };
-  app.get('/', pagina('index.html'));
-  app.get('/catalogo', pagina('catalogo.html'));
-  app.get('/produto/:codigo', pagina('produto.html'));
-  app.get('/cadastro', pagina('cadastro.html'));
-  app.get('/como-comprar', pagina('como-comprar.html'));
-  app.get('/carrinho', pagina('carrinho.html'));
-  app.get('/finalizar', pagina('finalizar.html'));
-  app.get('/pedido/:numero', pagina('pedido.html'));
-  app.get('/painel', pagina('painel.html'));
+  // v36: cada pagina recebe titulo, descricao, canonical, Open Graph e JSON-LD montados no servidor (SEO).
+  const pagina =
+    (arquivo: string, meta: (req: FastifyRequest) => MetaPagina | null) => async (req: FastifyRequest, reply: FastifyReply) => {
+      const m = meta(req);
+      if (!m) return reply.code(404).type('text/html; charset=utf-8').header('cache-control', 'no-store').send(lerHtml('404.html'));
+      return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(aplicarMeta(lerHtml(arquivo), m));
+    };
+  const fixa = (titulo: string, descricao: string, caminho: string, naoIndexar = false) => () => ({ titulo, descricao, caminho, naoIndexar });
+  const nome = config.empresaNome;
+  app.get('/', pagina('index.html', () => metaInicio()));
+  app.get(
+    '/catalogo',
+    pagina('catalogo.html', (req) => {
+      const q = req.query as Record<string, string | undefined>;
+      const slug = String(q.linha ?? '').trim();
+      const linha = slug ? categoriasMenu(1000).find((c) => c.slug === slug) ?? null : null;
+      const r = buscarCatalogo({ linha: linha?.slug, porPagina: 1 });
+      const imagem = (r.itens as ProdutoPublico[])[0]?.imagens?.[0] ?? null;
+      const m = metaCatalogo(linha, r.total, imagem);
+      // Busca interna e filtros nao entram no Google: o canonical aponta para a linha ou para o catalogo.
+      if (q.q) m.naoIndexar = true;
+      return m;
+    }),
+  );
+  app.get(
+    '/produto/:codigo',
+    pagina('produto.html', (req) => {
+      const r = produtoPublico((req.params as { codigo: string }).codigo);
+      return r ? metaProduto(r.produto) : null;
+    }),
+  );
+  app.get('/cadastro', pagina('cadastro.html', fixa(`Criar cadastro · ${nome}`, `Cadastre-se na ${nome} com CPF ou CNPJ e compre com condições para você e para a sua empresa.`, '/cadastro')));
+  app.get('/como-comprar', pagina('como-comprar.html', fixa(`Como comprar · ${nome}`, `Veja como comprar na ${nome}: pagamento pelo Mercado Pago, frete calculado na hora e atendimento pelo WhatsApp.`, '/como-comprar')));
+  app.get('/carrinho', pagina('carrinho.html', fixa(`Carrinho · ${nome}`, 'Seu carrinho.', '/carrinho', true)));
+  app.get('/finalizar', pagina('finalizar.html', fixa(`Finalizar compra · ${nome}`, 'Finalizar compra.', '/finalizar', true)));
+  app.get('/pedido/:numero', pagina('pedido.html', fixa(`Seu pedido · ${nome}`, 'Seu pedido.', '/pedido', true)));
+  app.get('/painel', pagina('painel.html', fixa(`Painel do portal · ${nome}`, 'Painel interno.', '/painel', true)));
 
   // v35: robots.txt e sitemap.xml para o Google (Search Console). So paginas publicas; o endereco vem de PUBLIC_URL.
   app.get('/robots.txt', async (_req, reply) =>
