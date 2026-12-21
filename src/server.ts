@@ -237,6 +237,7 @@ export async function buildServer() {
   // ---------------- Site publico ----------------
   app.get('/api/site', async () => ({
     empresa: config.empresaNome,
+    razaoSocial: config.empresaRazao,
     cnpj: config.empresaCnpj,
     endereco: config.empresaEndereco,
     whatsapp: config.whatsapp,

@@ -166,7 +166,7 @@
             <a href="/termos-de-uso">Termos de uso</a>
           </nav>
           <div class="rodape-base">
-            <span>${esc(site?.empresa || 'MCS')}${site?.cnpj ? `, CNPJ ${esc(site.cnpj)}` : ''}${site?.endereco ? `<br>${esc(site.endereco)}` : ''}</span>
+            <span>${esc(site?.razaoSocial || site?.empresa || 'MCS')}${site?.cnpj ? `, CNPJ ${esc(site.cnpj)}` : ''}${site?.endereco ? `<br>${esc(site.endereco)}` : ''}</span>
             <span>Venda para pessoa física e jurídica${site?.versao ? `<br><small style="opacity:.6">Versão ${esc(site.versao)}</small>` : ''}</span>
           </div>
         </div>
