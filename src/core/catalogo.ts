@@ -1,6 +1,6 @@
 import { config } from '../config';
 import { lerEscolhas } from './store';
-import { calcularPreco, lerRegras, type PrecoCalculado } from './precos';
+import { calcularAtacado, calcularPreco, lerRegras, type PrecoCalculado } from './precos';
 import type { ConteudoProduto, FaixaEstoque, ItemFicha, ProdutoPublico, ProdutoSync } from './tipos';
 
 export function slugify(s: string): string {
@@ -193,6 +193,11 @@ export function precoDoSite(p: ProdutoSync, c?: ConteudoProduto): number | null 
   return precoCompleto(p, c)?.preco ?? null;
 }
 
+/** v43: preco de atacado (so para CNPJ liberado, a partir da quantidade minima). Fica so no servidor. */
+export function precoAtacado(p: ProdutoSync, c?: ConteudoProduto, agora = Date.now()): number | null {
+  return calcularAtacado(precoCompleto(p, c, agora), departamentoDe(p, c), lerRegras());
+}
+
 /** Quantas unidades podem ser compradas agora (0 = sem preco ou sem estoque). Fica so no servidor. */
 export function maximoCompravel(p: ProdutoSync, c: ConteudoProduto | undefined): number {
   const disponivel = p.estoque?.disponivel ?? 0;
@@ -238,6 +243,7 @@ export function paraPublico(p: ProdutoSync, c: ConteudoProduto | undefined, agor
     precoDe: calculado?.precoDe ?? null,
     seloPreco: calculado?.selo ?? null,
     compravel: maximoCompravel(p, c) > 0,
+    atacado: calcularAtacado(calculado, linha, lerRegras()) != null,
   };
 }
 

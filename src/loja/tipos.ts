@@ -7,6 +7,8 @@ export interface ItemPedido {
   nome: string;
   quantidade: number;
   precoUnitario: number;
+  /** v43: saiu com preco de atacado. */
+  atacado?: boolean;
 }
 
 export interface OpcaoFrete {

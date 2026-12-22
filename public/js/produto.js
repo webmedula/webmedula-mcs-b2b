@@ -82,7 +82,7 @@
         </div>
         <ul class="caixa-preco-lista">
           <li>${ic('user')}Vendemos para pessoa física</li>
-          <li>${ic('buildings')}Tabela de atacado para CNPJ</li>
+          ${p.atacado ? `<li>${ic('buildings')}Preço de atacado para CNPJ a partir de ${window.MCS.site?.loja?.atacado?.minimo || 5} unidades</li>` : ''}
           <li>${ic('shield-check')}Pedido conferido antes do pagamento</li>
         </ul>
       </div>`;

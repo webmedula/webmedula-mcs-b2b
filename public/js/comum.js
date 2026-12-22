@@ -146,6 +146,7 @@
             </div>
             <div><h3>Catálogo</h3><ul>
               <li><a href="/catalogo">Todos os produtos</a></li>
+              <li><a href="/catalogo-online">Catálogo online (pedido rápido)</a></li>
               <li><a href="/catalogo?ordenar=novidades">Lançamentos</a></li>
               <li><a href="/catalogo?estoque=1">Com estoque</a></li></ul></div>
             <div><h3>Sua conta</h3><ul>
@@ -237,7 +238,7 @@
       <div class="chat-cartao-empresa" hidden>
         <label class="sr" for="cc-cnpj">CNPJ</label><input id="cc-cnpj" name="cnpj" maxlength="18" inputmode="numeric" placeholder="CNPJ">
         <label class="sr" for="cc-tipo">Tipo de empresa</label><select id="cc-tipo" name="tipoCliente">${(site?.tiposCliente || []).map((t) => `<option>${esc(t)}</option>`).join('')}</select>
-        <small>O cadastro da empresa passa por aprovação para liberar a tabela de atacado.</small>
+        <small>Com CNPJ ativo, o preço de atacado dos produtos participantes aparece direto no fechamento da compra.</small>
       </div>
       <label class="chat-cartao-check"><input type="checkbox" name="aceite"> Li e aceito a <a href="/politica-de-privacidade" target="_blank" rel="noopener">política de privacidade</a></label>
       <p class="chat-cartao-erro" role="alert" hidden></p>
@@ -268,7 +269,7 @@
         gravarLocal('mcs-chat-dados', 'enviado');
         const primeiro = (f.nome.value.trim().split(/\s+/)[0] || '');
         msgs.push({ de: 'ia', texto: r.tipo === 'cadastro'
-          ? `Recebemos o cadastro de ${r.razaoSocial}. A nossa equipe analisa e avisa você quando a tabela de atacado for liberada. Enquanto isso, pode continuar perguntando por aqui.`
+          ? `Recebemos o cadastro de ${r.razaoSocial}. A nossa equipe vai entrar em contato. Para comprar no atacado agora, é só informar o CNPJ ao fechar o pedido. Pode continuar perguntando por aqui.`
           : `Obrigado${primeiro ? `, ${primeiro}` : ''}! Seu contato foi enviado para a nossa equipe. Pode continuar perguntando por aqui.` });
         guardar('mcs-chat', msgs);
         pintar();

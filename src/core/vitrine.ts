@@ -41,7 +41,7 @@ export function vitrine(): Array<{ pub: ProdutoPublico; criadoEm: string }> {
     .filter((p) => estaVisivel(p, conteudo[p.codigo.toUpperCase()]))
     .map((p) => {
       const pub = paraPublico(p, conteudo[p.codigo.toUpperCase()], agora);
-      return { pub: ligada ? pub : { ...pub, preco: null, precoDe: null, seloPreco: null, compravel: false }, criadoEm: p.criadoEm };
+      return { pub: ligada ? pub : { ...pub, preco: null, precoDe: null, seloPreco: null, compravel: false, atacado: false }, criadoEm: p.criadoEm };
     });
 }
 
@@ -97,6 +97,29 @@ export function resumoInicio() {
     destaques: (destaques.length ? destaques : todos.map((x) => x.pub)).slice(0, 8),
     lancamentos: lancamentos.slice(0, 8),
   };
+}
+
+/** v43: todos os produtos de uma vez, por departamento, so com o que o catalogo online mostra. */
+export function catalogoOnline() {
+  const deps = new Map<string, { nome: string; slug: string; itens: unknown[] }>();
+  const ordenados = vitrine().map((x) => x.pub).sort((a, b) => Number(b.compravel) - Number(a.compravel) || a.nome.localeCompare(b.nome, 'pt-BR'));
+  for (const p of ordenados) {
+    const d = deps.get(p.linhaSlug) ?? { nome: p.linha, slug: p.linhaSlug, itens: [] };
+    d.itens.push({
+      codigo: p.codigo,
+      nome: p.nome,
+      detalhe: [p.tensao, p.cor, p.lado].filter(Boolean).join(', '),
+      imagem: p.imagens[0] ?? null,
+      preco: p.compravel ? p.preco : null,
+      precoDe: p.compravel ? p.precoDe : null,
+      multiplo: p.multiploVenda,
+      compravel: p.compravel && p.preco != null,
+      atacado: p.atacado,
+      busca: [...p.aplicacoes, ...p.codigosOriginais].join(' '),
+    });
+    deps.set(p.linhaSlug, d);
+  }
+  return [...deps.values()].sort((a, b) => b.itens.length - a.itens.length || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 /** Categorias com mais produtos, para o menu do site (cresce sozinho conforme o Tiny). */

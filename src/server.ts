@@ -14,11 +14,12 @@ import { conteudoParaCsv, linhasParaConteudo } from './core/planilha';
 import { conteudoDe, lerEstado, listarCadastros, salvarConteudo, todosProdutos } from './core/store';
 import { formatoImagem, pedirParada, sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
 import { fotosDoProduto, raioX, slugify } from './core/catalogo';
-import { buscarCatalogo, categoriasMenu, fonte, produtoPublico, resumoInicio, vitrine } from './core/vitrine';
+import { buscarCatalogo, catalogoOnline, categoriasMenu, fonte, produtoPublico, resumoInicio, vitrine } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
 import type { ConteudoProduto, ProdutoPublico } from './core/tipos';
 import { aplicarMeta, escaparHtml, metaCatalogo, metaInicio, metaProduto, type MetaPagina } from './core/seo';
 import { faltaParaVender, lojaLigada, montarCarrinho } from './loja/carrinho';
+import { atacadoConhecido, atacadoLigado, verificarAtacado, type ResultadoAtacado } from './loja/atacado';
 import { cotarFrete } from './loja/frete';
 import { acharPedido, cancelarPedido, conferirPagamento, criarEncomenda, criarPedido, enviarAoTiny, marcarEncomenda, pagarNoSite, pedidoParaCliente, receberAvisoMp } from './loja/pedidos';
 import { checkoutTransparente } from './loja/mercadoPago';
@@ -182,6 +183,8 @@ export async function buildServer() {
       return r ? metaProduto(r.produto) : null;
     }),
   );
+  // v43: catalogo online, com todos os produtos numa pagina e o pedido montado ali mesmo.
+  app.get('/catalogo-online', pagina('catalogo-online.html', fixa(`Catálogo online · ${nome}`, `Todos os produtos da ${nome} numa página só: escolha as quantidades e feche o pedido com CPF ou CNPJ.`, '/catalogo-online')));
   app.get('/cadastro', pagina('cadastro.html', fixa(`Criar cadastro · ${nome}`, `Cadastre-se na ${nome} com CPF ou CNPJ e compre com condições para você e para a sua empresa.`, '/cadastro')));
   app.get('/como-comprar', pagina('como-comprar.html', fixa(`Como comprar · ${nome}`, `Veja como comprar na ${nome}: pagamento pelo Mercado Pago, frete calculado na hora e atendimento pelo WhatsApp.`, '/como-comprar')));
   // v40: politicas da loja (exigidas pelo Google Merchant). Os dados da empresa entram no servidor, para o Google ler o texto completo.
@@ -218,7 +221,7 @@ export async function buildServer() {
     const dia = (d: string | null | undefined) => (d && !Number.isNaN(new Date(d).getTime()) ? new Date(d).toISOString().slice(0, 10) : null);
     const url = (caminho: string, quando?: string | null) =>
       `  <url><loc>${xml(config.publicUrl + caminho)}</loc>${quando ? `<lastmod>${quando}</lastmod>` : ''}</url>`;
-    const linhas = [url('/'), url('/catalogo'), url('/como-comprar'), url('/cadastro'), url('/trocas-e-devolucoes'), url('/politica-de-privacidade'), url('/termos-de-uso')];
+    const linhas = [url('/'), url('/catalogo'), url('/catalogo-online'), url('/como-comprar'), url('/cadastro'), url('/trocas-e-devolucoes'), url('/politica-de-privacidade'), url('/termos-de-uso')];
     for (const c of categoriasMenu(100)) linhas.push(url(`/catalogo?linha=${encodeURIComponent(c.slug)}`));
     for (const { pub, criadoEm } of vitrine()) linhas.push(url(`/produto/${encodeURIComponent(pub.codigo)}`, dia(criadoEm)));
     return reply
@@ -246,7 +249,7 @@ export async function buildServer() {
     estoqueExibicao: config.estoqueExibicao,
     versao: config.appVersion,
     tiposCliente: TIPOS_CLIENTE,
-    loja: { ligada: lojaLigada(), desconto: lerRegras().descontoMl, pagamentoNoSite: checkoutTransparente() },
+    loja: { ligada: lojaLigada(), desconto: lerRegras().descontoMl, pagamentoNoSite: checkoutTransparente(), atacado: { ligado: atacadoLigado(), minimo: lerRegras().atacado.minimo } },
     medicao: { ga4: config.ga4Id, clarity: config.clarityId },
     chat: chatLigado(),
     demo: fonte().demo,
@@ -271,6 +274,8 @@ export async function buildServer() {
       porPagina: Number(q.porPagina) || 24,
     });
   });
+
+  app.get('/api/catalogo-online', async () => ({ ligada: lojaLigada(), atacado: { ligado: atacadoLigado(), minimo: lerRegras().atacado.minimo }, departamentos: catalogoOnline() }));
 
   app.get('/api/produtos/:codigo', async (req, reply) => {
     const { codigo } = req.params as { codigo: string };
@@ -321,17 +326,30 @@ export async function buildServer() {
     return reply.code(500).send({ erro: 'Não foi possível concluir agora. Tente de novo em instantes.' });
   };
 
+  /** v43: atacado do CNPJ informado. So a consulta nova a Receita conta no limite por IP. */
+  async function atacadoDo(req: FastifyRequest, documento: unknown): Promise<ResultadoAtacado | null> {
+    if (String(documento ?? '').replace(/\D/g, '').length !== 14 || !atacadoLigado()) return null;
+    const conhecido = atacadoConhecido(documento);
+    if (conhecido) return conhecido;
+    if (!limitar(req, 30)) return { liberado: false, razaoSocial: null, mensagem: 'Muitas consultas de CNPJ. Tente de novo mais tarde ou fale com o nosso atendimento.' };
+    return verificarAtacado(documento);
+  }
+
   /** Confere o carrinho do navegador: preco, estoque e quantidade valem os do servidor. */
   app.post('/api/carrinho', async (req) => {
     const b = (req.body || {}) as Record<string, unknown>;
-    const c = montarCarrinho(b.itens);
+    const atacado = await atacadoDo(req, b.documento);
+    const c = montarCarrinho(b.itens, !!atacado?.liberado);
     const cupom = c.linhas.length ? aplicarCupom(b.cupom, c.subtotal, lerRegras()) : null;
     return {
       ligada: lojaLigada(),
       cupom,
+      atacado,
+      atacadoMinimo: lerRegras().atacado.minimo,
       subtotal: c.subtotal,
+      economia: c.economia,
       avisos: c.avisos,
-      itens: c.linhas.map(({ codigo, nome, quantidade, precoUnitario, total, imagem, multiplo }) => ({ codigo, nome, quantidade, precoUnitario, total, imagem, multiplo })),
+      itens: c.linhas.map(({ codigo, nome, quantidade, precoUnitario, total, imagem, multiplo, temAtacado, atacado: a }) => ({ codigo, nome, quantidade, precoUnitario, total, imagem, multiplo, temAtacado, atacado: !!a })),
     };
   });
 
@@ -339,7 +357,7 @@ export async function buildServer() {
     if (!limitar(req, 120)) return reply.code(429).send({ erro: 'Muitas consultas de frete. Tente de novo mais tarde.' });
     const b = (req.body || {}) as Record<string, unknown>;
     try {
-      const c = montarCarrinho(b.itens);
+      const c = montarCarrinho(b.itens, !!(await atacadoDo(req, b.documento))?.liberado);
       return { opcoes: await cotarFrete(String(b.cep ?? ''), c.linhas), subtotal: c.subtotal };
     } catch (err) {
       return erroLoja(err, reply, 'frete');

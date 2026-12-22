@@ -44,6 +44,16 @@ npm test
 - **Entrega 2**: login do cliente aprovado, preço pela lista de preço do Tiny, carrinho, pedido rápido por planilha, fila de conferência e envio do pedido aprovado para o Tiny.
 - **Entrega 3**: área do cliente (histórico, nota, rastreio, repetir pedido, vários usuários por empresa).
 
+## Catálogo online e atacado (v43)
+
+`/catalogo-online` mostra todos os produtos numa página, com quantidade em cada linha. O pedido é montado ali e os dados (CPF ou CNPJ) só são pedidos no fim; a entrega e o pagamento seguem em `/finalizar`. O carrinho é o mesmo do resto do site.
+
+- **CPF:** sem limite de quantidade, preço de varejo.
+- **CNPJ:** preço de atacado liberado na hora se a empresa estiver ativa na Receita (BrasilAPI), a partir da quantidade mínima do mesmo produto. Cadastro **recusado** no painel nunca recebe atacado; **aprovado** recebe mesmo com a consulta fora do ar.
+- O desconto de cada departamento e a quantidade mínima ficam no painel, em **Preços e descontos > Atacado para CNPJ**. Enquanto tudo estiver em branco, o site não oferece atacado.
+- O atacado é calculado sobre o preço cheio e não soma com promoção: vale o menor preço. O cupom soma.
+- O servidor confere o CNPJ de novo ao criar o pedido e recusa (409) se o valor dos produtos for diferente do que o cliente viu.
+
 ## Contato pelo chat (v42)
 
 Depois da primeira resposta da IA, o chat mostra um cartão opcional com nome, WhatsApp e e-mail, e o aceite da política de privacidade. "Agora não" esconde o cartão naquele navegador.

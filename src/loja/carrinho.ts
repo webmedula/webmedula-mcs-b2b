@@ -1,5 +1,6 @@
 import { config } from '../config';
-import { estaVisivel, maximoCompravel, paraPublico } from '../core/catalogo';
+import { estaVisivel, maximoCompravel, paraPublico, precoAtacado } from '../core/catalogo';
+import { lerRegras } from '../core/precos';
 import { faltaParaVender, fonte, lojaLigada } from '../core/vitrine';
 
 export { faltaParaVender, lojaLigada };
@@ -11,6 +12,8 @@ export interface LinhaCarrinho extends ItemPedido {
   total: number;
   maximo: number;
   multiplo: number;
+  /** v43: este produto tem preco de atacado para CNPJ (valendo ou nao neste carrinho). */
+  temAtacado: boolean;
   /** Medidas para o frete (kg e cm), com o padrao quando o Tiny nao tem. */
   peso: number;
   altura: number;
@@ -21,6 +24,8 @@ export interface LinhaCarrinho extends ItemPedido {
 export interface Carrinho {
   linhas: LinhaCarrinho[];
   subtotal: number;
+  /** v43: quanto o atacado tirou do preco de varejo. */
+  economia: number;
   /** O que mudou em relacao ao que o cliente pediu (produto esgotado, quantidade reduzida...). */
   avisos: string[];
 }
@@ -29,9 +34,11 @@ const medida = (v: number | null, padrao: number) => (typeof v === 'number' && v
 
 /**
  * Confere no servidor o que o navegador mandou: preco, estoque e multiplo saem sempre daqui,
- * nunca do que veio na requisicao.
+ * nunca do que veio na requisicao. `atacado` so pode ser true depois de o servidor liberar o CNPJ.
  */
-export function montarCarrinho(pedidos: unknown): Carrinho {
+export function montarCarrinho(pedidos: unknown, atacado = false): Carrinho {
+  const minimo = lerRegras().atacado.minimo;
+  let varejo = 0;
   const { produtos, conteudo } = fonte();
   const porCodigo = new Map<string, ProdutoSync>(produtos.map((p) => [p.codigo.toUpperCase(), p]));
   const juntos = new Map<string, number>();
@@ -63,14 +70,20 @@ export function montarCarrinho(pedidos: unknown): Carrinho {
     } else if (quantidade !== pedida) {
       avisos.push(`${pub.nome} é vendido em múltiplos de ${pub.multiploVenda}. Ajustamos a quantidade para ${quantidade}.`);
     }
+    const doAtacado = precoAtacado(p, c);
+    const vale = atacado && doAtacado != null && quantidade >= minimo;
+    const unitario = vale ? doAtacado : pub.preco;
+    varejo += Math.round(pub.preco * quantidade * 100) / 100;
     linhas.push({
       codigo: p.codigo,
       idTiny: p.id,
       nome: pub.nome,
       quantidade,
-      precoUnitario: pub.preco,
+      precoUnitario: unitario,
+      ...(vale ? { atacado: true } : {}),
+      temAtacado: doAtacado != null,
       imagem: pub.imagens[0] ?? null,
-      total: Math.round(pub.preco * quantidade * 100) / 100,
+      total: Math.round(unitario * quantidade * 100) / 100,
       maximo,
       multiplo: pub.multiploVenda,
       peso: medida(p.pesoBruto, config.pacotePadrao.peso),
@@ -80,5 +93,5 @@ export function montarCarrinho(pedidos: unknown): Carrinho {
     });
   }
   const subtotal = Math.round(linhas.reduce((s, l) => s + l.total, 0) * 100) / 100;
-  return { linhas, subtotal, avisos };
+  return { linhas, subtotal, economia: Math.max(0, Math.round((varejo - subtotal) * 100) / 100), avisos };
 }

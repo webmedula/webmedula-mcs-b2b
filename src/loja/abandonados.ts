@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { config } from '../config';
 import { listarAbandonados, listarPedidos, salvarAbandonados, salvarPedidos } from '../core/store';
+import { atacadoConhecido, atacadoLigado } from './atacado';
 import { montarCarrinho } from './carrinho';
 import { ErroLoja, type CarrinhoAbandonado, type Pedido } from './tipos';
 
@@ -32,7 +33,7 @@ export function registrarRascunho(b: any, agora = Date.now()): string | null {
   const temTelefone = soDigitos(telefone).length >= 10;
   const temEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   if (!temTelefone && !temEmail) return null;
-  const carrinho = montarCarrinho(b?.itens);
+  const carrinho = montarCarrinho(b?.itens, !!b?.documento && atacadoLigado() && !!atacadoConhecido(b.documento)?.liberado);
   if (!carrinho.linhas.length) return null;
 
   const lista = semVencidos(listarAbandonados(), agora);

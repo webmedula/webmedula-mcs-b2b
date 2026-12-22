@@ -6,7 +6,7 @@
   // Faixa de garantias logo abaixo do banner.
   el('garantias').innerHTML = [
     ['factory', 'Direto da fábrica', 'Sem intermediário no caminho'],
-    ['users-three', 'Para você e para empresas', 'Varejo e tabela de atacado'],
+    ['users-three', 'Para você e para empresas', 'Varejo e atacado com CNPJ'],
     ['package', 'Estoque atualizado', 'Lido do nosso sistema todo dia'],
     ['chat-circle-dots', 'Atendimento de verdade', 'Suporte e vendas pelo WhatsApp'],
   ].map(([i, t, s]) => `<li>${ic(i)}<span><strong>${t}</strong>${s}</span></li>`).join('');
