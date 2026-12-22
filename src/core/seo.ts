@@ -96,7 +96,6 @@ function organizacao(): object {
     contactPoint: [contato],
   };
   if (config.empresaCnpj) org.taxID = config.empresaCnpj;
-  if (config.empresaEndereco) org.address = config.empresaEndereco;
   return org;
 }
 
