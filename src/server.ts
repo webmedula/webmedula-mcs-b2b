@@ -240,7 +240,6 @@ export async function buildServer() {
     empresa: config.empresaNome,
     razaoSocial: config.empresaRazao,
     cnpj: config.empresaCnpj,
-    endereco: config.empresaEndereco,
     whatsapp: config.whatsapp,
     telefone: config.telefone,
     email: config.emailComercial,
