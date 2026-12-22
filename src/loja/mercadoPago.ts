@@ -1,11 +1,12 @@
 import { config } from '../config';
 import crypto from 'node:crypto';
 import { soDigitos } from '../core/cnpj';
+import { comForma } from './forma';
 import type { Pedido } from './tipos';
 
 /**
  * Mercado Pago.
- * - Checkout Pro: o cliente paga na tela do proprio Mercado Pago (Pix, cartao, boleto).
+ * - Checkout Pro: o cliente paga na tela do proprio Mercado Pago (Pix, cartao).
  * - v33, Checkout Transparente: o cliente paga dentro do site. O formulario do cartao e do proprio
  *   Mercado Pago (Payment Brick) e devolve so um token; o site nunca ve numero de cartao.
  */
@@ -18,6 +19,8 @@ export interface PagamentoMp {
   referencia: string | null;
   valor: number;
   aprovadoEm: string | null;
+  /** v44: metodo usado (pix, visa, master...). */
+  metodo?: string | null;
 }
 
 async function chamar<T>(metodo: 'GET' | 'POST', caminho: string, corpo?: unknown, idempotencia?: string): Promise<T> {
@@ -49,15 +52,19 @@ export function corpoPreferencia(p: Pedido) {
   const fone = soDigitos(p.cliente.telefone);
   const [nome, ...resto] = p.cliente.nome.split(/\s+/);
   const volta = `${config.publicUrl}/pedido/${p.numero}?chave=${p.chave}`;
+  const desconto = Math.round(((p.desconto ?? 0) + (p.descontoPix ?? 0)) * 100) / 100;
+  // v44: sem boleto. Com preco diferente no Pix, a tela do Mercado Pago so aceita a forma que o cliente escolheu.
+  const fora = ['ticket', 'atm', ...(p.pixDisponivel ? (p.forma === 'pix' ? ['credit_card', 'debit_card', 'prepaid_card'] : ['bank_transfer']) : [])];
   return {
+    payment_methods: { excluded_payment_types: fora.map((id) => ({ id })), installments: config.mpParcelasMax },
     items: [
-      // Com cupom, os produtos vao numa linha so ja com o desconto: o Checkout Pro nao aceita linha negativa.
-      ...(p.desconto && p.desconto > 0
+      // Com cupom ou desconto do Pix, os produtos vao numa linha so ja com o desconto: o Checkout Pro nao aceita linha negativa.
+      ...(desconto > 0
         ? [{
             id: p.numero,
             title: `Pedido ${p.numero}: ${p.itens.map((i) => `${i.quantidade} x ${i.nome}`).join(', ')}`.slice(0, 250),
             quantity: 1,
-            unit_price: Math.round((p.subtotal - p.desconto) * 100) / 100,
+            unit_price: Math.round((p.subtotal - desconto) * 100) / 100,
             currency_id: 'BRL',
           }]
         : p.itens.map((i) => ({
@@ -100,6 +107,7 @@ function ler(p: any): PagamentoMp | null {
     status: String(p.status ?? ''),
     referencia: p.external_reference != null ? String(p.external_reference) : null,
     valor: Number(p.transaction_amount) || 0,
+    metodo: typeof p.payment_method_id === 'string' ? p.payment_method_id : null,
     aprovadoEm: typeof p.date_approved === 'string' ? p.date_approved : null,
   };
 }
@@ -142,6 +150,8 @@ export function corpoPagamento(p: Pedido, form: any) {
   const metodo = String(form?.payment_method_id ?? '').trim().slice(0, 40);
   if (!/^[a-z0-9_]+$/i.test(metodo)) throw new Error('Forma de pagamento inválida.');
   const token = typeof form?.token === 'string' ? form.token.trim().slice(0, 200) : '';
+  // v44: o site aceita Pix e cartao. Boleto e outros meios sem token ficam de fora.
+  if (!token && metodo !== 'pix') throw new Error('Forma de pagamento não disponível.');
   const fone = soDigitos(p.cliente.telefone);
   const [nome, sobrenome] = nomeSobrenome(p.cliente.nome);
   const tipoDoc = p.cliente.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF';
@@ -155,7 +165,7 @@ export function corpoPagamento(p: Pedido, form: any) {
   const parcelas = Math.floor(Number(form?.installments));
   const cartao = !!token;
   const corpo: Record<string, unknown> = {
-    transaction_amount: p.total,
+    transaction_amount: comForma(p, metodo === 'pix' ? 'pix' : 'cartao').total,
     description: `Pedido ${p.numero} - ${config.empresaNome}`.slice(0, 200),
     payment_method_id: metodo,
     external_reference: p.numero,
@@ -190,7 +200,7 @@ export function corpoPagamento(p: Pedido, form: any) {
     corpo.token = token;
     corpo.installments = parcelas >= 1 ? Math.min(parcelas, config.mpParcelasMax) : 1;
     if (form?.issuer_id != null && /^\d{1,20}$/.test(String(form.issuer_id))) corpo.issuer_id = String(form.issuer_id);
-  } else if (metodo === 'pix') {
+  } else {
     // Pix vale por 30 minutos.
     corpo.date_of_expiration = new Date(Date.now() + 30 * 60 * 1000).toISOString().replace('Z', '-00:00');
   }
@@ -221,7 +231,7 @@ export function lerResultado(r: any): ResultadoPagamento | null {
   return { ...base, detalhe: r?.status_detail != null ? String(r.status_detail) : null, pix, boleto };
 }
 
-/** Cria o pagamento no Mercado Pago (cartao com token, Pix ou boleto). Cada tentativa tem a sua chave. */
+/** Cria o pagamento no Mercado Pago (cartao com token ou Pix). Cada tentativa tem a sua chave. */
 export async function criarPagamento(p: Pedido, form: any): Promise<ResultadoPagamento> {
   const r = await chamar<any>('POST', '/v1/payments', corpoPagamento(p, form), `pg-${p.numero}-${crypto.randomUUID()}`);
   const res = lerResultado(r);

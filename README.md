@@ -54,6 +54,12 @@ npm test
 - O atacado é calculado sobre o preço cheio e não soma com promoção: vale o menor preço. O cupom soma.
 - O servidor confere o CNPJ de novo ao criar o pedido e recusa (409) se o valor dos produtos for diferente do que o cliente viu.
 
+## Desconto no Pix (v44)
+
+- Percentual em **Painel > Preços e descontos > Desconto por forma de pagamento** (3% até alguém mudar; 0 desliga). Soma com promoção e atacado; não soma com cupom; não vale sobre o frete.
+- O cliente escolhe Pix ou cartão em `/finalizar` e pode trocar na página do pedido. O servidor cobra o valor do **método realmente usado** (`src/loja/forma.ts`), nunca o da opção marcada no navegador.
+- O boleto saiu do site. Boletos de pedidos antigos continuam sendo reconhecidos.
+
 ## Contato pelo chat (v42)
 
 Depois da primeira resposta da IA, o chat mostra um cartão opcional com nome, WhatsApp e e-mail, e o aceite da política de privacidade. "Agora não" esconde o cartão naquele navegador.

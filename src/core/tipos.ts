@@ -114,6 +114,8 @@ export interface ProdutoPublico {
   /** v26: preco cheio (riscado) e texto do selo, quando ha desconto de departamento ou promocao. */
   precoDe: number | null;
   seloPreco: string | null;
+  /** v44: preco da unidade pagando no Pix. null = sem desconto. */
+  precoPix: number | null;
   /** Pode ir para o carrinho: tem preco e estoque. */
   compravel: boolean;
   /** v43: tem preco de atacado para CNPJ (o valor so aparece depois do CNPJ). */

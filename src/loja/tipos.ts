@@ -42,6 +42,8 @@ export interface EnderecoPedido {
 
 export type SituacaoPedido = 'aguardando_pagamento' | 'pago' | 'cancelado' | 'estornado';
 
+export type FormaPagamento = 'pix' | 'cartao';
+
 export interface Pedido {
   /** Numero do pedido no site (ex.: S1001). Vai como referencia para o Mercado Pago e o Tiny. */
   numero: string;
@@ -54,15 +56,23 @@ export interface Pedido {
   itens: ItemPedido[];
   frete: OpcaoFrete;
   subtotal: number;
-  /** v26: desconto do cupom sobre os produtos (0 ou ausente = sem cupom). total = subtotal - desconto + frete. */
+  /** v26: desconto do cupom sobre os produtos (0 ou ausente = sem cupom). total = subtotal - desconto - descontoPix + frete. */
   desconto?: number;
   cupom?: string | null;
   cupomContado?: boolean;
+  /** v44: forma de pagamento valendo agora (define o total). Pedidos antigos nao tem. */
+  forma?: FormaPagamento;
+  /** v44: quanto o pedido desconta se for pago no Pix. */
+  pixDisponivel?: number;
+  /** v44: desconto do Pix aplicado no total (0 quando a forma e cartao). */
+  descontoPix?: number;
   total: number;
   observacao: string | null;
   mp: {
     preferenciaId: string | null;
     linkPagamento: string | null;
+    /** v44: forma (e valor) com que o link do Mercado Pago foi criado. */
+    formaPreferencia?: FormaPagamento;
     pagamentoId: string | null;
     status: string | null;
     pagoEm: string | null;

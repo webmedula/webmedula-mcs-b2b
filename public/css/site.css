@@ -990,3 +990,10 @@ dl.ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
   .co-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .co-barra .co-larg { max-width: 640px; }
 }
+
+/* ---------- v44: preço no Pix ---------- */
+.preco-pix { margin-top: 8px; font-size: 1.05rem; color: var(--ok); }
+.preco-pix strong { font-family: var(--largo); font-size: 1.25rem; }
+.produto-preco { text-align: right; }
+.produto-preco small, .co-preco small { display: block; font: 600 .8rem var(--texto); color: var(--ok); }
+@media (max-width: 620px) { .produto-preco, .produto-preco s { text-align: left; } }

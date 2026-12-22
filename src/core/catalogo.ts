@@ -1,6 +1,6 @@
 import { config } from '../config';
 import { lerEscolhas } from './store';
-import { calcularAtacado, calcularPreco, lerRegras, type PrecoCalculado } from './precos';
+import { calcularAtacado, calcularPreco, lerRegras, precoNoPix, type PrecoCalculado } from './precos';
 import type { ConteudoProduto, FaixaEstoque, ItemFicha, ProdutoPublico, ProdutoSync } from './tipos';
 
 export function slugify(s: string): string {
@@ -240,6 +240,7 @@ export function paraPublico(p: ProdutoSync, c: ConteudoProduto | undefined, agor
     lancamento: c?.lancamento ?? agora - new Date(p.criadoEm).getTime() < trintaDias,
     multiploVenda: multiplo,
     preco,
+    precoPix: precoNoPix(preco, lerRegras()),
     precoDe: calculado?.precoDe ?? null,
     seloPreco: calculado?.selo ?? null,
     compravel: maximoCompravel(p, c) > 0,

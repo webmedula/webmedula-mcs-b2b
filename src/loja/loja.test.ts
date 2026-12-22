@@ -367,3 +367,67 @@ describe('pagamento dentro do site (v33)', () => {
     }
   });
 });
+
+describe('desconto no Pix (v44)', () => {
+  const itens = [{ codigo: 'DEMO-1001', quantidade: 3 }];
+  const criar = async (extra: object = {}) => {
+    const [frete] = await m.frete.cotarFrete('74000000', m.carrinho.montarCarrinho(itens).linhas);
+    return m.pedidos.criarPedido({ cliente, endereco, itens, freteId: frete.id, ...extra });
+  };
+  const c2 = (v: number) => Math.round(v * 100) / 100;
+
+  it('3% por padrao, por unidade, igual ao preco mostrado no produto; 0 desliga e painel antigo nao apaga', async () => {
+    const precos = await import('../core/precos');
+    expect(precos.normalizarRegras({}).pagamento.pix).toBe(3);
+    expect(precos.normalizarRegras({ pagamento: { pix: 0 } }).pagamento.pix).toBe(0);
+    expect(precos.normalizarRegras({ base: 'ml' }, precos.normalizarRegras({ pagamento: { pix: 5 } })).pagamento.pix).toBe(5);
+    const { produto } = (await app.inject('/api/produtos/DEMO-1001')).json();
+    expect(produto.precoPix).toBe(c2(produto.preco * 0.97));
+    const c = (await app.inject({ method: 'POST', url: '/api/carrinho', payload: { itens } })).json();
+    expect(c.descontoPix).toBe(c2((produto.preco - produto.precoPix) * 3));
+  });
+
+  it('o valor cobrado sai do metodo usado, nao da opcao marcada', async () => {
+    const p = await criar({ forma: 'pix' });
+    expect(p.descontoPix).toBeGreaterThan(0);
+    expect(p.total).toBe(c2(p.subtotal - p.descontoPix! + p.frete.preco));
+    const cheio = c2(p.subtotal + p.frete.preco);
+    expect((m.mp.corpoPagamento(p, { payment_method_id: 'pix' }) as any).transaction_amount).toBe(p.total);
+    expect((m.mp.corpoPagamento(p, { payment_method_id: 'visa', token: 't', installments: 1 }) as any).transaction_amount).toBe(cheio);
+    expect(() => m.mp.corpoPagamento(p, { payment_method_id: 'bolbradesco' })).toThrow(/disponível/);
+    expect(m.tiny.corpoPedido(p, '1')).toMatchObject({ valorDesconto: p.descontoPix });
+    const pref = m.mp.corpoPreferencia(p);
+    expect(pref.items.reduce((s: number, i: any) => s + i.unit_price * i.quantity, 0)).toBeCloseTo(p.total, 2);
+    expect(pref.payment_methods.excluded_payment_types.map((x: any) => x.id)).toEqual(expect.arrayContaining(['ticket', 'credit_card']));
+    expect(m.pedidos.pedidoParaCliente(p).formas).toEqual({ pix: p.total, cartao: cheio });
+  });
+
+  it('cartao com valor de Pix nao quita; Pix quita mesmo depois de trocar para cartao', async () => {
+    const p = await criar({ forma: 'cartao' });
+    const pix = m.pedidos.pedidoParaCliente(p).formas.pix;
+    expect(pix).toBeLessThan(p.total);
+    const base = { referencia: p.numero, status: 'approved', aprovadoEm: null };
+    await m.pedidos.aplicarPagamento({ ...base, id: '1', valor: pix, metodo: 'visa' });
+    expect(m.pedidos.acharPedido(p.numero)!).toMatchObject({ situacao: 'aguardando_pagamento', mp: { status: 'valor_divergente' } });
+    await m.pedidos.aplicarPagamento({ ...base, id: '2', valor: pix, metodo: 'pix' });
+    expect(m.pedidos.acharPedido(p.numero)!).toMatchObject({ situacao: 'pago', forma: 'pix', total: pix });
+    const q = await criar({ forma: 'pix' });
+    await m.pedidos.aplicarPagamento({ ...base, referencia: q.numero, id: '3', valor: c2(q.subtotal + q.frete.preco), metodo: 'master' });
+    expect(m.pedidos.acharPedido(q.numero)!).toMatchObject({ situacao: 'pago', forma: 'cartao', descontoPix: 0, total: c2(q.subtotal + q.frete.preco) });
+  });
+
+  it('nao soma com cupom, e pedido antigo segue com o total de antes', async () => {
+    const precos = await import('../core/precos');
+    precos.salvarRegras(precos.normalizarRegras({ cupons: [{ codigo: 'DEZ', tipo: 'pct', valor: 10 }] }));
+    try {
+      const p = await criar({ forma: 'pix', cupom: 'DEZ' });
+      expect(p.descontoPix).toBe(0);
+      expect(p.total).toBe(c2(p.subtotal - p.desconto! + p.frete.preco));
+      expect((await app.inject({ method: 'POST', url: '/api/carrinho', payload: { itens, cupom: 'DEZ' } })).json().descontoPix).toBe(0);
+      const { pixDisponivel, forma, descontoPix, ...antigo } = p;
+      expect(m.pedidos.pedidoParaCliente(antigo as any).formas).toEqual({ pix: p.total, cartao: p.total });
+    } finally {
+      precos.salvarRegras(precos.normalizarRegras({}));
+    }
+  });
+});

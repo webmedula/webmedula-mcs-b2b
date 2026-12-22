@@ -353,7 +353,7 @@
           <span class="produto-codigo">Cód. ${esc(p.codigo)}</span>
           <div class="produto-rodape">
             <span class="disp disp-${d.faixa}">${esc(d.rotulo)}${d.quantidade != null ? ` (${d.quantidade})` : ''}</span>
-            ${p.preco != null && p.compravel ? `<span class="produto-preco">${p.precoDe ? `<s>${dinheiro(p.precoDe)}</s>` : ''}${dinheiro(p.preco)}</span>` : `<span class="preco-fechado">Ver produto${ic('arrow-right')}</span>`}
+            ${p.preco != null && p.compravel ? `<span class="produto-preco">${p.precoDe ? `<s>${dinheiro(p.precoDe)}</s>` : ''}${dinheiro(p.preco)}${p.precoPix ? `<small>${dinheiro(p.precoPix)} no Pix</small>` : ''}</span>` : `<span class="preco-fechado">Ver produto${ic('arrow-right')}</span>`}
           </div>
         </div>
       </a>`;

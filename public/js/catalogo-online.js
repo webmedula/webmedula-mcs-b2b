@@ -50,7 +50,7 @@
       return `<span class="muted">Sem estoque agora</span><a class="btn btn-linha" ${z ? `href="${z}" target="_blank" rel="noopener"` : `href="/produto/${encodeURIComponent(p.codigo)}"`}>Consultar</a>`;
     }
     const q = qtd(p.codigo);
-    return `<strong class="co-preco">${p.precoDe ? `<s>${dinheiro(p.precoDe)}</s>` : ''}${dinheiro(p.preco)}</strong>${q ? passo(p.codigo, q, p.nome) : `<button type="button" class="btn co-add" data-mais="${esc(p.codigo)}" aria-label="Adicionar ${esc(p.nome)}">Adicionar</button>`}`;
+    return `<strong class="co-preco">${p.precoDe ? `<s>${dinheiro(p.precoDe)}</s>` : ''}${dinheiro(p.preco)}${p.precoPix ? `<small>${dinheiro(p.precoPix)} no Pix</small>` : ''}</strong>${q ? passo(p.codigo, q, p.nome) : `<button type="button" class="btn co-add" data-mais="${esc(p.codigo)}" aria-label="Adicionar ${esc(p.nome)}">Adicionar</button>`}`;
   }
 
   // ---------- Etapa 1: catálogo ----------
@@ -108,6 +108,7 @@
       }).join('')}</ul>`;
     $('co-barra').hidden = false;
     $('co-barra-in').innerHTML = `<div class="co-total"><span>Total no varejo, sem frete</span><strong>${dinheiro(c.subtotal)}</strong></div>
+      ${c.descontoPix > 0 ? `<div class="co-total ok"><span>Pagando no Pix</span><span>${dinheiro(c.subtotal - c.descontoPix)}</span></div>` : ''}
       ${c.ligada ? '<button type="button" class="btn btn-faixa co-ir" data-ir="dados">Continuar</button>' : '<p class="msg msg-info" style="margin:0">A compra pelo site ainda não está ligada. Fale com o nosso atendimento.</p>'}`;
   }
 
@@ -145,6 +146,7 @@
     $('co-barra').hidden = false;
     $('co-barra-in').innerHTML = `${c.economia > 0 ? `<div class="co-total ok"><span>Economia no atacado</span><span>${dinheiro(c.economia)}</span></div>` : ''}
       <div class="co-total"><span>Total sem frete</span><strong>${dinheiro(c.subtotal)}</strong></div>
+      ${c.descontoPix > 0 ? `<div class="co-total ok"><span>Pagando no Pix</span><span>${dinheiro(c.subtotal - c.descontoPix)}</span></div>` : ''}
       <button type="submit" form="co-form" class="btn btn-faixa co-ir">Ir para entrega e pagamento</button>`;
   }
   async function reconferir() {
