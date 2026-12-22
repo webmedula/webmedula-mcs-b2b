@@ -5,6 +5,8 @@ import { gravarJson, lerJson } from './jsonFile';
  * v26: regras de preco do site, definidas no painel (aba "Precos e descontos").
  * - Base: preco de venda do Tiny, ou o do anuncio do Mercado Livre menos um desconto (como era ate a v25).
  * - Desconto por departamento e promocao com data: vale o MAIOR dos dois (nao somam).
+ * - Atacado (v43): desconto por departamento para CNPJ, a partir de uma quantidade do mesmo produto. E calculado
+ *   sobre o preco cheio e nao soma com promocao: vale o menor preco.
  * - Cupom: digitado no carrinho, vale sobre os produtos (nao sobre o frete), por cima do preco ja com desconto.
  */
 
@@ -34,6 +36,13 @@ export interface Cupom {
   ativo: boolean;
 }
 
+export interface RegrasAtacado {
+  /** Unidades do MESMO produto para o preco de atacado valer. */
+  minimo: number;
+  /** slug do departamento -> % de desconto no atacado. Departamento fora da lista nao tem atacado. */
+  departamentos: Record<string, number>;
+}
+
 export interface RegrasPreco {
   base: 'ml' | 'tiny';
   /** % abaixo do anuncio do Mercado Livre quando a base e 'ml'. */
@@ -42,6 +51,7 @@ export interface RegrasPreco {
   departamentos: Record<string, number>;
   promocoes: Promocao[];
   cupons: Cupom[];
+  atacado: RegrasAtacado;
 }
 
 let regras: RegrasPreco | null = null;
@@ -69,6 +79,17 @@ export function normalizarRegras(b: any, anteriores?: RegrasPreco): RegrasPreco 
   for (const [k, v] of Object.entries(b?.departamentos ?? {})) {
     const s = slugDep(String(k));
     if (s && pct(v)) departamentos[s] = pct(v);
+  }
+  // Painel antigo aberto em outra aba nao manda "atacado": fica o que ja estava salvo.
+  const atacado: RegrasAtacado = { minimo: 5, departamentos: {} };
+  const at = b?.atacado ?? anteriores?.atacado;
+  if (at) {
+    const min = Math.floor(Number(at.minimo));
+    if (min > 0) atacado.minimo = Math.min(min, 10000);
+    for (const [k, v] of Object.entries(at.departamentos ?? {})) {
+      const s = slugDep(String(k));
+      if (s && pct(v)) atacado.departamentos[s] = pct(v);
+    }
   }
   const promocoes: Promocao[] = [];
   for (const p of Array.isArray(b?.promocoes) ? b.promocoes.slice(0, 50) : []) {
@@ -104,7 +125,7 @@ export function normalizarRegras(b: any, anteriores?: RegrasPreco): RegrasPreco 
   return {
     base: b?.base === 'tiny' ? 'tiny' : 'ml',
     descontoMl: b?.descontoMl === undefined || b?.descontoMl === null || b?.descontoMl === '' ? config.descontoMl : Math.min(90, Math.max(0, Number(b.descontoMl) || 0)),
-    departamentos, promocoes, cupons,
+    departamentos, promocoes, cupons, atacado,
   };
 }
 
@@ -156,6 +177,14 @@ export function calcularPreco(ml: number | null | undefined, tiny: number | null
   if (!(melhor > 0)) return { preco: base, precoDe: null, selo: null };
   const preco = Math.max(0.01, dinheiro((base * (100 - melhor)) / 100));
   return { preco, precoDe: base, selo: selo ?? `${String(melhor).replace('.', ',')}% OFF` };
+}
+
+/** v43: preco de atacado do produto, ou null quando nao ha atacado ou o preco do site ja e igual ou menor. Funcao pura. */
+export function calcularAtacado(c: PrecoCalculado | null, departamento: string, r: RegrasPreco): number | null {
+  const desconto = r.atacado.departamentos[slugDep(departamento)] ?? 0;
+  if (!c || !(desconto > 0)) return null;
+  const v = Math.max(0.01, dinheiro(((c.precoDe ?? c.preco) * (100 - desconto)) / 100));
+  return v < c.preco ? v : null;
 }
 
 export interface CupomAplicado {

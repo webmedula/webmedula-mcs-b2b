@@ -6,6 +6,7 @@ import { listarEncomendas, listarPedidos, salvarEncomendas, salvarPedidos } from
 import { tinyConectado } from '../core/sync';
 import { fonte, produtoPublico } from '../core/vitrine';
 import { criarPedidoNoTiny, textoErroTiny } from '../tiny/pedidos';
+import { atacadoLigado, verificarAtacado } from './atacado';
 import { avisarEquipe, reais } from './aviso';
 import { lojaLigada, montarCarrinho } from './carrinho';
 import { cotarFrete } from './frete';
@@ -63,10 +64,17 @@ export async function criarPedido(b: any): Promise<Pedido> {
   if (!lojaLigada()) throw new ErroLoja('A compra pelo site ainda não está ligada. Fale com o nosso atendimento.', 503);
   const cliente = lerCliente(b?.cliente);
   const endereco = lerEndereco(b?.endereco);
-  const carrinho = montarCarrinho(b?.itens);
+  // v43: CNPJ ativo compra no atacado. Conferido aqui de novo, nunca pelo que o navegador diz.
+  const atacado = cliente.tipoPessoa === 'PJ' && atacadoLigado() ? await verificarAtacado(cliente.documento) : null;
+  const carrinho = montarCarrinho(b?.itens, !!atacado?.liberado);
   if (!carrinho.linhas.length) throw new ErroLoja(carrinho.avisos[0] || 'O carrinho está vazio.');
   // Se algo mudou (estoque, quantidade), o cliente precisa ver antes de pagar.
   if (carrinho.avisos.length) throw new ErroLoja(`${carrinho.avisos.join(' ')} Confira o carrinho e tente de novo.`, 409);
+
+  // O cliente nunca paga um valor de produtos diferente do que viu (promocao que acabou, atacado que nao foi liberado...).
+  if (typeof b?.subtotal === 'number' && Math.abs(b.subtotal - carrinho.subtotal) > 0.009) {
+    throw new ErroLoja(`O valor dos produtos mudou para ${reais(carrinho.subtotal)}. Confira o resumo e tente de novo.${atacado && !atacado.liberado ? ` ${atacado.mensagem}` : ''}`, 409);
+  }
 
   const opcoes = await cotarFrete(endereco.cep, carrinho.linhas);
   const frete = opcoes.find((o) => o.id === String(b?.freteId ?? ''));
@@ -85,7 +93,7 @@ export async function criarPedido(b: any): Promise<Pedido> {
     situacao: 'aguardando_pagamento',
     cliente,
     endereco,
-    itens: carrinho.linhas.map(({ codigo, idTiny, nome, quantidade, precoUnitario }) => ({ codigo, idTiny, nome, quantidade, precoUnitario })),
+    itens: carrinho.linhas.map(({ codigo, idTiny, nome, quantidade, precoUnitario, atacado: a }) => ({ codigo, idTiny, nome, quantidade, precoUnitario, ...(a ? { atacado: true } : {}) })),
     frete,
     subtotal: carrinho.subtotal,
     desconto,
@@ -128,7 +136,7 @@ export function pedidoParaCliente(p: Pedido) {
     numero: p.numero,
     criadoEm: p.criadoEm,
     situacao: p.situacao,
-    itens: p.itens.map(({ codigo, nome, quantidade, precoUnitario }) => ({ codigo, nome, quantidade, precoUnitario })),
+    itens: p.itens.map(({ codigo, nome, quantidade, precoUnitario, atacado }) => ({ codigo, nome, quantidade, precoUnitario, atacado: !!atacado })),
     frete: p.frete,
     subtotal: p.subtotal,
     desconto: p.desconto ?? 0,
@@ -277,7 +285,7 @@ export async function aplicarPagamento(pg: PagamentoMp, criar = criarPedidoNoTin
       const depois = await enviarAoTiny(p.numero, criar);
       tiny = depois.tiny.pedidoId ? `\nNo Tiny: pedido ${depois.tiny.numero ?? depois.tiny.pedidoId}` : `\nNÃO entrou no Tiny: ${depois.tiny.erro}`;
     }
-    await avisarEquipe(`Pedido pago no site: ${p.numero}\n${p.cliente.nome} · ${p.endereco.cidade}/${p.endereco.uf}\n${itens}\nTotal ${reais(p.total)}${p.desconto ? ` (cupom ${p.cupom}: -${reais(p.desconto)})` : ''} (frete ${reais(p.frete.preco)}, ${`${p.frete.empresa} ${p.frete.nome}`.trim()})${tiny}\n${config.publicUrl}/painel#pedidos`);
+    await avisarEquipe(`Pedido pago no site: ${p.numero}${p.itens.some((i) => i.atacado) ? ' (ATACADO)' : ''}\n${p.cliente.nome} · ${p.endereco.cidade}/${p.endereco.uf}\n${itens}\nTotal ${reais(p.total)}${p.desconto ? ` (cupom ${p.cupom}: -${reais(p.desconto)})` : ''} (frete ${reais(p.frete.preco)}, ${`${p.frete.empresa} ${p.frete.nome}`.trim()})${tiny}\n${config.publicUrl}/painel#pedidos`);
   }
   return acharPedido(p.numero) ?? p;
 }

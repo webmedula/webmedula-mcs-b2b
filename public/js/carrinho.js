@@ -64,6 +64,7 @@
         </form>
         <div id="fretes"></div>
         ${c.ligada ? '<a class="btn btn-faixa btn-grande" style="width:100%" href="/finalizar">Finalizar compra</a>' : '<div class="msg msg-info" style="margin:0">A compra pelo site ainda não está ligada. Fale com o nosso atendimento.</div>'}
+        ${c.itens.some((i) => i.temAtacado) ? `<p class="resumo-nota">${ic('buildings')}Tem CNPJ? A partir de ${c.atacadoMinimo} unidades do mesmo produto, o preço de atacado aparece quando você informa o CNPJ na próxima tela.</p>` : ''}
         <p class="resumo-nota">${ic('shield-check')}Pagamento pelo Mercado Pago: Pix, cartão ou boleto.</p>
       </aside>`;
     if (fretes) mostrarFretes();

@@ -450,7 +450,7 @@ ${sy.variacoesLidas != null ? `<div>Variações: <strong>${sy.variacoesLidas}</s
       return `<tr>
         <td><a href="${esc(p.link)}" target="_blank"><strong>${esc(p.numero)}</strong></a><br><span class="muted" style="font-size:.85rem">${quando(p.criadoEm)}</span></td>
         <td><strong>${esc(p.cliente.nome)}</strong><br>${esc(p.cliente.documento)}<br>${esc(p.cliente.telefone)}<br><a href="mailto:${esc(p.cliente.email)}">${esc(p.cliente.email)}</a><br><span class="muted" style="font-size:.85rem">${esc(`${p.endereco.rua}, ${p.endereco.numero}${p.endereco.complemento ? ` ${p.endereco.complemento}` : ''}, ${p.endereco.bairro}, ${p.endereco.cidade}/${p.endereco.uf}, ${p.endereco.cep}`)}</span></td>
-        <td>${p.itens.map((i) => `${i.quantidade} x ${esc(i.codigo)}<br><span class="muted" style="font-size:.85rem">${esc(i.nome)}</span>`).join('<br>')}${p.observacao ? `<br><em class="muted">${esc(p.observacao)}</em>` : ''}</td>
+        <td>${p.itens.some((i) => i.atacado) ? '<span class="tag tag-ok">atacado</span><br>' : ''}${p.itens.map((i) => `${i.quantidade} x ${esc(i.codigo)}<br><span class="muted" style="font-size:.85rem">${esc(i.nome)}</span>`).join('<br>')}${p.observacao ? `<br><em class="muted">${esc(p.observacao)}</em>` : ''}</td>
         <td style="white-space:nowrap"><strong>${reais(p.total)}</strong><br><span class="muted" style="font-size:.85rem">${p.desconto ? `cupom ${esc(p.cupom || '')}: − ${reais(p.desconto)}<br>` : ''}frete ${reais(p.frete.preco)}<br>${esc(`${p.frete.empresa} ${p.frete.nome}`.trim())}</span></td>
         <td><span class="tag ${cor}">${rot}</span>${p.mp.status && p.situacao !== 'pago' ? `<br><span class="muted" style="font-size:.82rem">MP: ${esc(p.mp.status)}</span>` : ''}${p.mp.pagamentoId ? `<br><span class="muted" style="font-size:.82rem">nº ${esc(p.mp.pagamentoId)}</span>` : ''}</td>
         <td>${tiny}</td>
@@ -508,6 +508,12 @@ ${sy.variacoesLidas != null ? `<div>Variações: <strong>${sy.variacoesLidas}</s
         ${pre.departamentos.map((d) => `<div class="pre-linha"><span>${esc(d.nome)} <span class="muted">(${d.produtos} produto${d.produtos === 1 ? '' : 's'})</span></span><input type="number" min="0" max="90" step="0.5" data-dep="${esc(d.slug)}" value="${r.departamentos[d.slug] || ''}" aria-label="Desconto em ${esc(d.nome)}"> %</div>`).join('') || '<p class="muted">Ainda não há departamentos com produtos no site.</p>'}
       </div>
       <div class="form-caixa">
+        <h3>Atacado para CNPJ</h3>
+        <p class="muted">Desconto de atacado de cada departamento, calculado sobre o preço cheio do site. Vale para CNPJ ativo na Receita, liberado na hora, quando a pessoa leva a quantidade mínima <strong>do mesmo produto</strong>. Não soma com promoção nem com o desconto por departamento: vale o menor preço. Em branco, o departamento não tem atacado. Para barrar um CNPJ, recuse o cadastro dele na aba Cadastros.</p>
+        <div class="pre-linha"><span><strong>Quantidade mínima</strong> por produto</span><input type="number" id="pre-atac-min" min="1" max="10000" step="1" value="${r.atacado.minimo}" aria-label="Quantidade mínima do mesmo produto para o atacado"> un.</div>
+        ${pre.departamentos.map((d) => `<div class="pre-linha"><span>${esc(d.nome)} <span class="muted">(${d.produtos} produto${d.produtos === 1 ? '' : 's'})</span></span><input type="number" min="0" max="90" step="0.5" data-atac="${esc(d.slug)}" value="${r.atacado.departamentos[d.slug] || ''}" aria-label="Atacado em ${esc(d.nome)}"> %</div>`).join('')}
+      </div>
+      <div class="form-caixa">
         <h3>Promoções com data</h3>
         <p class="muted">Para Natal, Black Friday, queima de estoque. Começa e termina sozinha nas datas. Se o produto já tem desconto de departamento, vale o maior dos dois (não somam). O nome aparece como selo no produto.</p>
         ${r.promocoes.map(linhaPromo).join('')}
@@ -515,7 +521,7 @@ ${sy.variacoesLidas != null ? `<div>Variações: <strong>${sy.variacoesLidas}</s
       </div>
       <div class="form-caixa">
         <h3>Cupons</h3>
-        <p class="muted">O cliente digita o código no carrinho. O desconto vale sobre os produtos (não sobre o frete) e soma com promoção e desconto de departamento. Um cupom por pedido. O uso é contado quando o pedido é pago.</p>
+        <p class="muted">O cliente digita o código no carrinho. O desconto vale sobre os produtos (não sobre o frete) e soma com promoção, desconto de departamento e atacado. Um cupom por pedido. O uso é contado quando o pedido é pago.</p>
         ${r.cupons.map(linhaCupom).join('')}
         <div style="margin-top:12px"><button class="btn btn-escuro btn-pequeno" id="pre-novo-cupom">Novo cupom</button></div>
       </div>`;
@@ -528,6 +534,8 @@ ${sy.variacoesLidas != null ? `<div>Variações: <strong>${sy.variacoesLidas}</s
     if (base) r.base = base.value;
     if ($('pre-ml')) r.descontoMl = lerNumero($('pre-ml').value);
     document.querySelectorAll('[data-dep]').forEach((i) => { const v = lerNumero(i.value); if (v > 0) r.departamentos[i.dataset.dep] = v; else delete r.departamentos[i.dataset.dep]; });
+    if ($('pre-atac-min')) r.atacado.minimo = Math.max(1, Math.floor(lerNumero($('pre-atac-min').value)) || 5);
+    document.querySelectorAll('[data-atac]').forEach((i) => { const v = lerNumero(i.value); if (v > 0) r.atacado.departamentos[i.dataset.atac] = v; else delete r.atacado.departamentos[i.dataset.atac]; });
     const campo = (linha, k) => linha.querySelector(`[data-k="${k}"]`);
     document.querySelectorAll('[data-promo]').forEach((l) => {
       const p = r.promocoes[Number(l.dataset.promo)];

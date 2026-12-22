@@ -116,6 +116,8 @@ export interface ProdutoPublico {
   seloPreco: string | null;
   /** Pode ir para o carrinho: tem preco e estoque. */
   compravel: boolean;
+  /** v43: tem preco de atacado para CNPJ (o valor so aparece depois do CNPJ). */
+  atacado: boolean;
   /** Texto completo (so na pagina do produto). */
   descricao?: string;
 }

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálogo online · MCS</title>
+  <link rel="preload" href="/fonts/poppins-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body class="co">
+  <header class="co-topo" id="co-topo">
+    <div class="co-larg co-marca">
+      <a href="/" aria-label="Ir para o site da MCS"><img src="/img/logo-mcs.png" width="128" height="32" alt="MCS"></a>
+      <h1>Catálogo online</h1>
+    </div>
+    <div class="co-larg">
+      <label class="co-busca"><span class="sr">Buscar produto</span>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="co-q" type="search" placeholder="Nome, código ou aplicação" autocomplete="off"></label>
+    </div>
+    <nav class="co-larg co-deps" id="co-deps" aria-label="Departamentos"></nav>
+  </header>
+  <header class="co-topo co-topo-etapa" id="co-topo-etapa" hidden>
+    <div class="co-larg">
+      <button type="button" id="co-voltar" aria-label="Voltar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <h1 id="co-titulo" tabindex="-1"></h1>
+    </div>
+  </header>
+
+  <main class="co-larg" id="co-main"><p class="muted" style="padding:32px 0">Carregando os produtos…</p></main>
+
+  <div class="co-barra" id="co-barra" hidden><div class="co-larg" id="co-barra-in"></div></div>
+  <noscript><p style="padding:20px">Para montar o pedido, ligue o JavaScript do navegador ou veja o <a href="/catalogo">catálogo</a>.</p></noscript>
+  <script src="/js/comum.js"></script>
+  <script src="/js/catalogo-online.js"></script>
+</body>
+</html>
