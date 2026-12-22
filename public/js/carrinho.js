@@ -52,11 +52,12 @@
         <dl>
           <div><dt>Produtos</dt><dd>${dinheiro(c.subtotal)}</dd></div>
           ${c.cupom && c.cupom.ok ? `<div class="linha-cupom"><dt>Cupom ${esc(c.cupom.codigo)}</dt><dd>− ${dinheiro(c.cupom.desconto)}</dd></div><div class="total"><dt>Produtos com desconto</dt><dd>${dinheiro(c.subtotal - c.cupom.desconto)}</dd></div>` : ''}
+          ${c.descontoPix > 0 ? `<div class="selo-atacado"><dt style="color:inherit">Produtos pagando no Pix</dt><dd>${dinheiro(c.subtotal - c.descontoPix)}</dd></div>` : ''}
         </dl>
         <form id="cupom-form" class="cep-form">
           <label for="cupom">Cupom de desconto</label>
           <div><input id="cupom" placeholder="Digite o código" maxlength="24" autocapitalize="characters" autocomplete="off" value="${esc(c.cupom ? c.cupom.codigo : '')}"><button class="btn btn-escuro btn-pequeno" type="submit">${c.cupom && c.cupom.ok ? 'Trocar' : 'Aplicar'}</button></div>
-          ${c.cupom ? `<p class="cupom-msg ${c.cupom.ok ? 'ok' : 'erro'}">${esc(c.cupom.mensagem)}${c.cupom.ok ? ' <button type="button" class="link-botao" id="cupom-tirar">Tirar</button>' : ''}</p>` : ''}
+          ${c.cupom ? `<p class="cupom-msg ${c.cupom.ok ? 'ok' : 'erro'}">${esc(c.cupom.mensagem)}${c.cupom.ok && c.pixPct > 0 ? ' Não soma com o desconto do Pix.' : ''}${c.cupom.ok ? ' <button type="button" class="link-botao" id="cupom-tirar">Tirar</button>' : ''}</p>` : ''}
         </form>
         <form id="cep-form" class="cep-form">
           <label for="cep">Calcular frete</label>
@@ -65,7 +66,7 @@
         <div id="fretes"></div>
         ${c.ligada ? '<a class="btn btn-faixa btn-grande" style="width:100%" href="/finalizar">Finalizar compra</a>' : '<div class="msg msg-info" style="margin:0">A compra pelo site ainda não está ligada. Fale com o nosso atendimento.</div>'}
         ${c.itens.some((i) => i.temAtacado) ? `<p class="resumo-nota">${ic('buildings')}Tem CNPJ? A partir de ${c.atacadoMinimo} unidades do mesmo produto, o preço de atacado aparece quando você informa o CNPJ na próxima tela.</p>` : ''}
-        <p class="resumo-nota">${ic('shield-check')}Pagamento pelo Mercado Pago: Pix, cartão ou boleto.</p>
+        <p class="resumo-nota">${ic('shield-check')}Pagamento pelo Mercado Pago: Pix ou cartão.</p>
       </aside>`;
     if (fretes) mostrarFretes();
   }

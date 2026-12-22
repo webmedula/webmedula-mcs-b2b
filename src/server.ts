@@ -348,6 +348,9 @@ export async function buildServer() {
       atacadoMinimo: lerRegras().atacado.minimo,
       subtotal: c.subtotal,
       economia: c.economia,
+      // v44: desconto do Pix nao soma com cupom.
+      descontoPix: cupom?.ok ? 0 : c.descontoPix,
+      pixPct: lerRegras().pagamento.pix,
       avisos: c.avisos,
       itens: c.linhas.map(({ codigo, nome, quantidade, precoUnitario, total, imagem, multiplo, temAtacado, atacado: a }) => ({ codigo, nome, quantidade, precoUnitario, total, imagem, multiplo, temAtacado, atacado: !!a })),
     };

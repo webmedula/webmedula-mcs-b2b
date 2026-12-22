@@ -7,6 +7,8 @@ import { gravarJson, lerJson } from './jsonFile';
  * - Desconto por departamento e promocao com data: vale o MAIOR dos dois (nao somam).
  * - Atacado (v43): desconto por departamento para CNPJ, a partir de uma quantidade do mesmo produto. E calculado
  *   sobre o preco cheio e nao soma com promocao: vale o menor preco.
+ * - Pix (v44): desconto para quem paga no Pix, em cima do preco final do produto (soma com promocao e atacado).
+ *   Nao soma com cupom: com cupom no pedido, o Pix nao desconta.
  * - Cupom: digitado no carrinho, vale sobre os produtos (nao sobre o frete), por cima do preco ja com desconto.
  */
 
@@ -52,6 +54,8 @@ export interface RegrasPreco {
   promocoes: Promocao[];
   cupons: Cupom[];
   atacado: RegrasAtacado;
+  /** v44: % de desconto por forma de pagamento. */
+  pagamento: { pix: number };
 }
 
 let regras: RegrasPreco | null = null;
@@ -91,6 +95,9 @@ export function normalizarRegras(b: any, anteriores?: RegrasPreco): RegrasPreco 
       if (s && pct(v)) atacado.departamentos[s] = pct(v);
     }
   }
+  // v44: 3% no Pix enquanto ninguem mudar no painel; 0 desliga.
+  const pg = b?.pagamento ?? anteriores?.pagamento;
+  const pagamento = { pix: pg ? pct(pg.pix, 50) : 3 };
   const promocoes: Promocao[] = [];
   for (const p of Array.isArray(b?.promocoes) ? b.promocoes.slice(0, 50) : []) {
     const inicio = dataOk(p?.inicio);
@@ -125,7 +132,7 @@ export function normalizarRegras(b: any, anteriores?: RegrasPreco): RegrasPreco 
   return {
     base: b?.base === 'tiny' ? 'tiny' : 'ml',
     descontoMl: b?.descontoMl === undefined || b?.descontoMl === null || b?.descontoMl === '' ? config.descontoMl : Math.min(90, Math.max(0, Number(b.descontoMl) || 0)),
-    departamentos, promocoes, cupons, atacado,
+    departamentos, promocoes, cupons, atacado, pagamento,
   };
 }
 
@@ -185,6 +192,13 @@ export function calcularAtacado(c: PrecoCalculado | null, departamento: string, 
   if (!c || !(desconto > 0)) return null;
   const v = Math.max(0.01, dinheiro(((c.precoDe ?? c.preco) * (100 - desconto)) / 100));
   return v < c.preco ? v : null;
+}
+
+/** v44: preco da unidade no Pix, ou null quando nao ha desconto. Funcao pura. */
+export function precoNoPix(preco: number | null, r: RegrasPreco): number | null {
+  if (preco == null || !(r.pagamento.pix > 0)) return null;
+  const v = Math.max(0.01, dinheiro((preco * (100 - r.pagamento.pix)) / 100));
+  return v < preco ? v : null;
 }
 
 export interface CupomAplicado {

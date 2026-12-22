@@ -13,6 +13,7 @@
   let freteId = '';
   let cepCotado = '';
   let enviando = false;
+  let forma = 'pix'; // v44: o total muda com a forma de pagamento
 
   if (!carrinho.ler().length) { location.replace('/carrinho'); return; }
 
@@ -43,9 +44,25 @@
   }
   if (!c.itens.length || c.avisos.length || !c.ligada) { location.replace('/carrinho'); return; }
 
-  function resumo() {
+  const cupomOk = () => (c.cupom && c.cupom.ok ? c.cupom.desconto : 0);
+  function totalNa(qual) {
     const f = opcoes.find((o) => o.id === freteId);
-    const desconto = c.cupom && c.cupom.ok ? c.cupom.desconto : 0;
+    return c.subtotal - cupomOk() - (qual === 'pix' ? c.descontoPix : 0) + (f ? f.preco : 0);
+  }
+  function pintarFormas() {
+    const op = (id, nome, nota) => `<label class="frete-opcao"><input type="radio" name="forma" value="${id}"${forma === id ? ' checked' : ''}><span>${nome}${nota ? `<small>${nota}</small>` : ''}</span><strong>${dinheiro(totalNa(id))}</strong></label>`;
+    const pix = c.descontoPix > 0
+      ? `<b class="selo-atacado">${String(c.pixPct).replace('.', ',')}% de desconto nos produtos</b>`
+      : cupomOk() && c.pixPct > 0 ? 'O desconto do Pix não soma com cupom' : 'Aprovação na hora';
+    const foco = document.activeElement?.name === 'forma';
+    $('formas').innerHTML = op('pix', 'Pix', pix) + op('cartao', 'Cartão de crédito ou débito', 'Os dados do cartão são pedidos na próxima tela');
+    if (foco) $('formas').querySelector(':checked').focus();
+  }
+
+  function resumo() {
+    pintarFormas();
+    const f = opcoes.find((o) => o.id === freteId);
+    const desconto = cupomOk();
     $('resumo').innerHTML = `
       <h2>Seu pedido</h2>
       <ul class="resumo-itens">${c.itens.map((i) => `<li><span>${i.quantidade} x ${esc(i.nome)}${i.atacado ? `<small class="selo-atacado">Atacado, ${dinheiro(i.precoUnitario)} cada</small>` : ''}</span><strong>${dinheiro(i.total)}</strong></li>`).join('')}</ul>
@@ -53,11 +70,12 @@
         <div><dt>Produtos</dt><dd>${dinheiro(c.subtotal)}</dd></div>
         ${desconto ? `<div class="linha-cupom"><dt>Cupom ${esc(c.cupom.codigo)}</dt><dd>− ${dinheiro(desconto)}</dd></div>` : ''}
         ${c.economia > 0 ? `<div class="selo-atacado"><dt style="color:inherit">Economia no atacado</dt><dd>${dinheiro(c.economia)}</dd></div>` : ''}
+        ${forma === 'pix' && c.descontoPix > 0 ? `<div class="selo-atacado"><dt style="color:inherit">Desconto no Pix</dt><dd>− ${dinheiro(c.descontoPix)}</dd></div>` : ''}
         <div><dt>Frete</dt><dd>${f ? dinheiro(f.preco) : 'Informe o CEP'}</dd></div>
-        <div class="total"><dt>Total</dt><dd>${dinheiro(c.subtotal - desconto + (f ? f.preco : 0))}</dd></div>
+        <div class="total"><dt>Total ${forma === 'pix' ? 'no Pix' : 'no cartão'}</dt><dd>${dinheiro(totalNa(forma))}</dd></div>
       </dl>
       <button class="btn btn-faixa btn-grande" style="width:100%" type="submit" form="form" id="pagar"${f && !enviando ? '' : ' disabled'}>${enviando ? 'Abrindo o pagamento…' : 'Ir para o pagamento'}</button>
-      <p class="resumo-nota">${ic('shield-check')}O pagamento é processado pelo Mercado Pago, com Pix, cartão ou boleto. A MCS não vê os dados do seu cartão.</p>
+      <p class="resumo-nota">${ic('shield-check')}O pagamento é processado pelo Mercado Pago, com Pix ou cartão. A MCS não vê os dados do seu cartão.</p>
       <a href="/carrinho" class="link-mais">Voltar ao carrinho</a>`;
   }
 
@@ -99,6 +117,7 @@
     $('cep').value = d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
     if (d.length === 8) cotar();
   });
+  $('formas').addEventListener('change', (e) => { if (e.target.name === 'forma') { forma = e.target.value; resumo(); } });
   $('fretes').addEventListener('change', (e) => {
     if (e.target.name === 'frete') { freteId = e.target.value; resumo(); }
   });
@@ -166,6 +185,8 @@
           itens: carrinho.ler(),
           freteId,
           subtotal: c.subtotal,
+          forma,
+          descontoPix: c.descontoPix,
           observacao: f.observacao,
           cupom: c.cupom && c.cupom.ok ? c.cupom.codigo : '',
           rascunho,

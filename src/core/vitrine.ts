@@ -41,7 +41,7 @@ export function vitrine(): Array<{ pub: ProdutoPublico; criadoEm: string }> {
     .filter((p) => estaVisivel(p, conteudo[p.codigo.toUpperCase()]))
     .map((p) => {
       const pub = paraPublico(p, conteudo[p.codigo.toUpperCase()], agora);
-      return { pub: ligada ? pub : { ...pub, preco: null, precoDe: null, seloPreco: null, compravel: false, atacado: false }, criadoEm: p.criadoEm };
+      return { pub: ligada ? pub : { ...pub, preco: null, precoDe: null, seloPreco: null, precoPix: null, compravel: false, atacado: false }, criadoEm: p.criadoEm };
     });
 }
 
@@ -112,6 +112,7 @@ export function catalogoOnline() {
       imagem: p.imagens[0] ?? null,
       preco: p.compravel ? p.preco : null,
       precoDe: p.compravel ? p.precoDe : null,
+      precoPix: p.compravel ? p.precoPix : null,
       multiplo: p.multiploVenda,
       compravel: p.compravel && p.preco != null,
       atacado: p.atacado,

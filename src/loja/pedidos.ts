@@ -9,6 +9,7 @@ import { criarPedidoNoTiny, textoErroTiny } from '../tiny/pedidos';
 import { atacadoLigado, verificarAtacado } from './atacado';
 import { avisarEquipe, reais } from './aviso';
 import { lojaLigada, montarCarrinho } from './carrinho';
+import { comForma, formaDoMetodo } from './forma';
 import { cotarFrete } from './frete';
 import { checkoutTransparente, criarPagamento, criarPreferencia, lerPagamento, pagamentosDoPedido, type PagamentoMp } from './mercadoPago';
 import { aplicarCupom, contarUsoDoCupom, lerRegras } from '../core/precos';
@@ -85,8 +86,14 @@ export async function criarPedido(b: any): Promise<Pedido> {
   if (cupom && !cupom.ok) throw new ErroLoja(`${cupom.mensagem} Tire o cupom no carrinho e tente de novo.`, 409);
   const desconto = cupom?.desconto ?? 0;
 
+  // v44: desconto do Pix. Nao soma com cupom.
+  const pixDisponivel = cupom ? 0 : carrinho.descontoPix;
+  if (b?.forma === 'pix' && typeof b?.descontoPix === 'number' && Math.abs(b.descontoPix - pixDisponivel) > 0.009) {
+    throw new ErroLoja('O desconto do Pix mudou. Confira o resumo e tente de novo.', 409);
+  }
+
   const lista = listarPedidos();
-  const pedido: Pedido = {
+  const base: Pedido = {
     numero: proximoNumero(lista),
     chave: crypto.randomBytes(16).toString('hex'),
     criadoEm: new Date().toISOString(),
@@ -102,7 +109,10 @@ export async function criarPedido(b: any): Promise<Pedido> {
     observacao: limpa(b?.observacao, 500) || null,
     mp: { preferenciaId: null, linkPagamento: null, pagamentoId: null, status: null, pagoEm: null },
     tiny: { pedidoId: null, numero: null, erro: null, enviadoEm: null },
+    pixDisponivel,
   };
+  const pedido = comForma(base, b?.forma === 'pix' ? 'pix' : 'cartao');
+  pedido.mp.formaPreferencia = pedido.forma;
 
   if (config.mpAccessToken) {
     try {
@@ -141,7 +151,12 @@ export function pedidoParaCliente(p: Pedido) {
     subtotal: p.subtotal,
     desconto: p.desconto ?? 0,
     cupom: p.cupom ?? null,
+    descontoPix: p.descontoPix ?? 0,
     total: p.total,
+    // v44: quanto fica em cada forma, para o cliente poder trocar antes de pagar.
+    forma: p.forma ?? 'cartao',
+    formas: { pix: comForma(p, 'pix').total, cartao: comForma(p, 'cartao').total },
+    formaPreferencia: p.mp.formaPreferencia ?? null,
     nome: p.cliente.nome,
     cidade: `${p.endereco.cidade}/${p.endereco.uf}`,
     linkPagamento: p.situacao === 'aguardando_pagamento' ? p.mp.linkPagamento : null,
@@ -188,7 +203,7 @@ const pagando = new Set<string>();
 
 /**
  * v33: pagamento dentro do site. Recebe o que o formulario do Mercado Pago devolveu (token do cartao,
- * ou Pix/boleto), cria o pagamento com o valor do pedido guardado e aplica o resultado.
+ * ou Pix), cria o pagamento com o valor do pedido guardado e aplica o resultado.
  */
 export async function pagarNoSite(numero: string, form: unknown, criar = criarPagamento): Promise<Pedido> {
   const p = acharPedido(numero);
@@ -204,7 +219,10 @@ export async function pagarNoSite(numero: string, form: unknown, criar = criarPa
       logger.warn(`[LOJA] Pagamento no site do pedido ${p.numero} falhou: ${(err as Error).message}`);
       throw new ErroLoja('Não conseguimos processar o pagamento. Confira os dados ou tente outra forma de pagamento.', 502);
     }
-    const atual = acharPedido(p.numero) ?? p;
+    let atual = acharPedido(p.numero) ?? p;
+    // O total mostrado acompanha a forma da ultima tentativa.
+    const forma = formaDoMetodo(String((form as any)?.payment_method_id ?? ''));
+    if (forma && atual.situacao === 'aguardando_pagamento') atual = comForma(atual, forma);
     atual.mp = {
       ...atual.mp,
       detalhe: r.detalhe,
@@ -251,14 +269,17 @@ export async function aplicarPagamento(pg: PagamentoMp, criar = criarPedidoNoTin
   if (!p) return null;
   const antes = p.situacao;
   if (pg.status === 'approved') {
-    if (pg.valor + 0.01 < p.total) {
+    // v44: o valor esperado e o da forma usada de verdade; saldo do Mercado Pago vem do link, com a forma dele.
+    const pagoCom = comForma(p, formaDoMetodo(pg.metodo) ?? p.mp.formaPreferencia ?? p.forma ?? 'cartao');
+    if (pg.valor + 0.01 < pagoCom.total) {
       p.mp = { ...p.mp, pagamentoId: pg.id, status: 'valor_divergente' };
       gravar(p);
-      await avisarEquipe(`Atenção: pagamento ${pg.id} do pedido ${p.numero} veio com valor ${reais(pg.valor)}, menor que o total ${reais(p.total)}. O pedido NÃO foi marcado como pago.`);
+      await avisarEquipe(`Atenção: pagamento ${pg.id} do pedido ${p.numero} veio com valor ${reais(pg.valor)}, menor que o total ${reais(pagoCom.total)}. O pedido NÃO foi marcado como pago.`);
       return p;
     }
     if (p.situacao === 'aguardando_pagamento' || p.situacao === 'cancelado') {
       p.situacao = 'pago';
+      Object.assign(p, { forma: pagoCom.forma, descontoPix: pagoCom.descontoPix, total: pagoCom.total });
       p.mp = { ...p.mp, pagamentoId: pg.id, status: pg.status, pagoEm: pg.aprovadoEm ?? new Date().toISOString() };
       gravar(p);
     }
@@ -285,7 +306,7 @@ export async function aplicarPagamento(pg: PagamentoMp, criar = criarPedidoNoTin
       const depois = await enviarAoTiny(p.numero, criar);
       tiny = depois.tiny.pedidoId ? `\nNo Tiny: pedido ${depois.tiny.numero ?? depois.tiny.pedidoId}` : `\nNÃO entrou no Tiny: ${depois.tiny.erro}`;
     }
-    await avisarEquipe(`Pedido pago no site: ${p.numero}${p.itens.some((i) => i.atacado) ? ' (ATACADO)' : ''}\n${p.cliente.nome} · ${p.endereco.cidade}/${p.endereco.uf}\n${itens}\nTotal ${reais(p.total)}${p.desconto ? ` (cupom ${p.cupom}: -${reais(p.desconto)})` : ''} (frete ${reais(p.frete.preco)}, ${`${p.frete.empresa} ${p.frete.nome}`.trim()})${tiny}\n${config.publicUrl}/painel#pedidos`);
+    await avisarEquipe(`Pedido pago no site: ${p.numero}${p.itens.some((i) => i.atacado) ? ' (ATACADO)' : ''}\n${p.cliente.nome} · ${p.endereco.cidade}/${p.endereco.uf}\n${itens}\nTotal ${reais(p.total)}${p.desconto ? ` (cupom ${p.cupom}: -${reais(p.desconto)})` : ''}${p.descontoPix ? ` (desconto Pix: -${reais(p.descontoPix)})` : ''} (frete ${reais(p.frete.preco)}, ${`${p.frete.empresa} ${p.frete.nome}`.trim()})${tiny}\n${config.publicUrl}/painel#pedidos`);
   }
   return acharPedido(p.numero) ?? p;
 }

@@ -117,7 +117,7 @@
         <div><strong>Venda pelo site</strong>: ${s.loja.ligada ? '<span class="tag tag-ok">ligada</span>' : '<span class="tag tag-nao">desligada</span>'} ${s.loja.ligada ? '' : 'O site segue só como catálogo, sem preço e sem carrinho.'}</div>
         ${s.loja.falta.length && !s.demo ? `<div>Falta configurar no Easypanel: <ul style="margin:6px 0 0">${s.loja.falta.map((f) => `<li>${esc(f)}</li>`).join('')}</ul></div>` : ''}
         <div>Preço: ${s.loja.precoBase === 'tiny' ? 'preço de venda do cadastro do Tiny' : `<strong>${s.loja.desconto}%</strong> abaixo do anúncio do Mercado Livre; produto sem anúncio usa o preço do Tiny`}. <strong>${s.totais.comPreco}</strong> de ${s.totais.visiveis} produtos do site têm preço (${s.totais.comPrecoMl} com anúncio no Mercado Livre). Descontos e cupons ficam na aba Preços e descontos.</div>
-        ${s.loja.ligada ? `<div>Pagamento: ${s.loja.pagamentoNoSite ? '<span class="tag tag-ok">dentro do site</span> cartão, Pix e boleto na página do pedido (Checkout Transparente).' : '<span class="tag tag-nao">na tela do Mercado Pago</span> Para pagar dentro do site, crie <strong>MP_PUBLIC_KEY</strong> no Easypanel com a Public Key de produção e implante de novo.'}${s.loja.avisoPublicKey ? ` <span style="color:var(--alerta)">${esc(s.loja.avisoPublicKey)}</span>` : ''}</div>` : ''}
+        ${s.loja.ligada ? `<div>Pagamento: ${s.loja.pagamentoNoSite ? '<span class="tag tag-ok">dentro do site</span> cartão e Pix na página do pedido (Checkout Transparente).' : '<span class="tag tag-nao">na tela do Mercado Pago</span> Para pagar dentro do site, crie <strong>MP_PUBLIC_KEY</strong> no Easypanel com a Public Key de produção e implante de novo.'}${s.loja.avisoPublicKey ? ` <span style="color:var(--alerta)">${esc(s.loja.avisoPublicKey)}</span>` : ''}</div>` : ''}
         <div>Pedido pago no Tiny: ${s.loja.tinyPedidos ? `entra sozinho, ${s.loja.tinySituacao === 3 ? 'como aprovado' : 'em aberto'}${s.loja.tinyCanal ? ', no canal do site' : ' <span style="color:var(--alerta)">sem canal de venda (falta TINY_ECOMMERCE_ID)</span>'}` : 'desligado (TINY_PEDIDOS=false), lance à mão'}.</div>
         <div><strong>${s.totais.pedidosPagos}</strong> pedido(s) pago(s)${s.totais.pedidosForaDoTiny ? `, <strong style="color:var(--alerta)">${s.totais.pedidosForaDoTiny} ainda fora do Tiny</strong>` : ''} · <strong>${s.totais.encomendasNovas}</strong> pedido(s) de encomenda esperando retorno.</div>
       </div>
@@ -451,7 +451,7 @@ ${sy.variacoesLidas != null ? `<div>Variações: <strong>${sy.variacoesLidas}</s
         <td><a href="${esc(p.link)}" target="_blank"><strong>${esc(p.numero)}</strong></a><br><span class="muted" style="font-size:.85rem">${quando(p.criadoEm)}</span></td>
         <td><strong>${esc(p.cliente.nome)}</strong><br>${esc(p.cliente.documento)}<br>${esc(p.cliente.telefone)}<br><a href="mailto:${esc(p.cliente.email)}">${esc(p.cliente.email)}</a><br><span class="muted" style="font-size:.85rem">${esc(`${p.endereco.rua}, ${p.endereco.numero}${p.endereco.complemento ? ` ${p.endereco.complemento}` : ''}, ${p.endereco.bairro}, ${p.endereco.cidade}/${p.endereco.uf}, ${p.endereco.cep}`)}</span></td>
         <td>${p.itens.some((i) => i.atacado) ? '<span class="tag tag-ok">atacado</span><br>' : ''}${p.itens.map((i) => `${i.quantidade} x ${esc(i.codigo)}<br><span class="muted" style="font-size:.85rem">${esc(i.nome)}</span>`).join('<br>')}${p.observacao ? `<br><em class="muted">${esc(p.observacao)}</em>` : ''}</td>
-        <td style="white-space:nowrap"><strong>${reais(p.total)}</strong><br><span class="muted" style="font-size:.85rem">${p.desconto ? `cupom ${esc(p.cupom || '')}: − ${reais(p.desconto)}<br>` : ''}frete ${reais(p.frete.preco)}<br>${esc(`${p.frete.empresa} ${p.frete.nome}`.trim())}</span></td>
+        <td style="white-space:nowrap"><strong>${reais(p.total)}</strong><br><span class="muted" style="font-size:.85rem">${p.desconto ? `cupom ${esc(p.cupom || '')}: − ${reais(p.desconto)}<br>` : ''}${p.descontoPix ? `Pix: − ${reais(p.descontoPix)}<br>` : ''}frete ${reais(p.frete.preco)}<br>${esc(`${p.frete.empresa} ${p.frete.nome}`.trim())}</span></td>
         <td><span class="tag ${cor}">${rot}</span>${p.mp.status && p.situacao !== 'pago' ? `<br><span class="muted" style="font-size:.82rem">MP: ${esc(p.mp.status)}</span>` : ''}${p.mp.pagamentoId ? `<br><span class="muted" style="font-size:.82rem">nº ${esc(p.mp.pagamentoId)}</span>` : ''}</td>
         <td>${tiny}</td>
         <td style="white-space:nowrap">
@@ -514,6 +514,11 @@ ${sy.variacoesLidas != null ? `<div>Variações: <strong>${sy.variacoesLidas}</s
         ${pre.departamentos.map((d) => `<div class="pre-linha"><span>${esc(d.nome)} <span class="muted">(${d.produtos} produto${d.produtos === 1 ? '' : 's'})</span></span><input type="number" min="0" max="90" step="0.5" data-atac="${esc(d.slug)}" value="${r.atacado.departamentos[d.slug] || ''}" aria-label="Atacado em ${esc(d.nome)}"> %</div>`).join('')}
       </div>
       <div class="form-caixa">
+        <h3>Desconto por forma de pagamento</h3>
+        <p class="muted">Aparece no produto, no catálogo e no fechamento da compra. Vale sobre os produtos, não sobre o frete. Soma com promoção e atacado, mas não com cupom. Zero desliga.</p>
+        <div class="pre-linha"><span><strong>Pix</strong></span><input type="number" id="pre-pix" min="0" max="50" step="0.5" value="${r.pagamento.pix}" aria-label="Desconto no Pix"> %</div>
+      </div>
+      <div class="form-caixa">
         <h3>Promoções com data</h3>
         <p class="muted">Para Natal, Black Friday, queima de estoque. Começa e termina sozinha nas datas. Se o produto já tem desconto de departamento, vale o maior dos dois (não somam). O nome aparece como selo no produto.</p>
         ${r.promocoes.map(linhaPromo).join('')}
@@ -521,7 +526,7 @@ ${sy.variacoesLidas != null ? `<div>Variações: <strong>${sy.variacoesLidas}</s
       </div>
       <div class="form-caixa">
         <h3>Cupons</h3>
-        <p class="muted">O cliente digita o código no carrinho. O desconto vale sobre os produtos (não sobre o frete) e soma com promoção, desconto de departamento e atacado. Um cupom por pedido. O uso é contado quando o pedido é pago.</p>
+        <p class="muted">O cliente digita o código no carrinho. O desconto vale sobre os produtos (não sobre o frete) e soma com promoção, desconto de departamento e atacado, mas não com o do Pix. Um cupom por pedido. O uso é contado quando o pedido é pago.</p>
         ${r.cupons.map(linhaCupom).join('')}
         <div style="margin-top:12px"><button class="btn btn-escuro btn-pequeno" id="pre-novo-cupom">Novo cupom</button></div>
       </div>`;
@@ -534,6 +539,7 @@ ${sy.variacoesLidas != null ? `<div>Variações: <strong>${sy.variacoesLidas}</s
     if (base) r.base = base.value;
     if ($('pre-ml')) r.descontoMl = lerNumero($('pre-ml').value);
     document.querySelectorAll('[data-dep]').forEach((i) => { const v = lerNumero(i.value); if (v > 0) r.departamentos[i.dataset.dep] = v; else delete r.departamentos[i.dataset.dep]; });
+    if ($('pre-pix')) r.pagamento.pix = lerNumero($('pre-pix').value);
     if ($('pre-atac-min')) r.atacado.minimo = Math.max(1, Math.floor(lerNumero($('pre-atac-min').value)) || 5);
     document.querySelectorAll('[data-atac]').forEach((i) => { const v = lerNumero(i.value); if (v > 0) r.atacado.departamentos[i.dataset.atac] = v; else delete r.atacado.departamentos[i.dataset.atac]; });
     const campo = (linha, k) => linha.querySelector(`[data-k="${k}"]`);

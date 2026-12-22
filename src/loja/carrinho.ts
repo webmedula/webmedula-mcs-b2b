@@ -1,6 +1,6 @@
 import { config } from '../config';
 import { estaVisivel, maximoCompravel, paraPublico, precoAtacado } from '../core/catalogo';
-import { lerRegras } from '../core/precos';
+import { lerRegras, precoNoPix } from '../core/precos';
 import { faltaParaVender, fonte, lojaLigada } from '../core/vitrine';
 
 export { faltaParaVender, lojaLigada };
@@ -26,6 +26,8 @@ export interface Carrinho {
   subtotal: number;
   /** v43: quanto o atacado tirou do preco de varejo. */
   economia: number;
+  /** v44: quanto o pedido desconta no Pix (sem cupom). Soma por unidade, igual ao preco mostrado no produto. */
+  descontoPix: number;
   /** O que mudou em relacao ao que o cliente pediu (produto esgotado, quantidade reduzida...). */
   avisos: string[];
 }
@@ -93,5 +95,6 @@ export function montarCarrinho(pedidos: unknown, atacado = false): Carrinho {
     });
   }
   const subtotal = Math.round(linhas.reduce((s, l) => s + l.total, 0) * 100) / 100;
-  return { linhas, subtotal, economia: Math.max(0, Math.round((varejo - subtotal) * 100) / 100), avisos };
+  const descontoPix = linhas.reduce((s, l) => s + (l.precoUnitario - (precoNoPix(l.precoUnitario, lerRegras()) ?? l.precoUnitario)) * l.quantidade, 0);
+  return { linhas, subtotal, descontoPix: Math.round(descontoPix * 100) / 100, economia: Math.max(0, Math.round((varejo - subtotal) * 100) / 100), avisos };
 }

@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v43.1 (2026-12-22)',
+  appVersion: 'v44 (2026-12-22)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -114,7 +114,7 @@ export const config = {
   mpAccessToken: process.env.MP_ACCESS_TOKEN || '',
   /**
    * v33: Public Key de producao da mesma aplicacao. Com ela (e o Access Token) o cliente paga DENTRO do site
-   * (Checkout Transparente: cartao, Pix e boleto). Sem ela, continua o Checkout Pro (tela do Mercado Pago).
+   * (Checkout Transparente: cartao e Pix). Sem ela, continua o Checkout Pro (tela do Mercado Pago).
    */
   mpPublicKey: (process.env.MP_PUBLIC_KEY || '').trim(),
   /** Maximo de parcelas no cartao (1 a 12). */

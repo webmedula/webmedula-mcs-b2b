@@ -31,7 +31,8 @@
     if (loja && p.compravel && p.preco != null) {
       return `<div class="caixa-preco">
         ${p.precoDe ? `<div class="preco-de"><span class="tag-oferta">${esc(p.seloPreco || 'Oferta')}</span> de <s>${dinheiro(p.precoDe)}</s> por</div>` : ''}
-        <div class="preco-grande">${dinheiro(p.preco)}<small>${p.multiploVenda > 1 ? 'a unidade' : 'à vista ou no cartão'}</small></div>
+        <div class="preco-grande">${dinheiro(p.preco)}<small>${p.multiploVenda > 1 ? 'a unidade' : 'no cartão'}</small></div>
+        ${p.precoPix ? `<div class="preco-pix"><strong>${dinheiro(p.precoPix)}</strong> no Pix</div>` : ''}
         ${linhaDisp}
         <div class="compra-linha">
           <div class="qtd" role="group" aria-label="Quantidade">
@@ -43,7 +44,7 @@
         </div>
         <div id="por-msg" role="status"></div>
         <ul class="caixa-preco-lista">
-          <li>${ic('shield-check')}Pagamento seguro pelo Mercado Pago: Pix, cartão ou boleto</li>
+          <li>${ic('shield-check')}Pagamento seguro pelo Mercado Pago: Pix ou cartão</li>
           <li>${ic('truck')}Frete calculado no carrinho, pelo seu CEP</li>
           ${zap ? `<li>${ic('whatsapp-logo')}<a href="${zap}" target="_blank" rel="noopener">Dúvidas? Fale com a gente no WhatsApp</a></li>` : ''}
         </ul>
