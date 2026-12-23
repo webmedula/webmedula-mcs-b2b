@@ -110,10 +110,8 @@
           </details>
           <ul class="menu-links">
             ${item('/', 'Início', 'inicio')}
-            ${item('/catalogo', 'Catálogo', 'catalogo')}
             ${item('/catalogo-online', 'Catálogo online', 'catalogo-online')}
             ${item('/catalogo?ordenar=novidades', 'Lançamentos', 'novidades')}
-            ${item('/catalogo?estoque=1', 'Com estoque', 'estoque')}
             ${item('/como-comprar', 'Como comprar', 'como')}
           </ul>
         </div></nav>
