@@ -14,6 +14,7 @@ import { conteudoParaCsv, linhasParaConteudo } from './core/planilha';
 import { conteudoDe, lerEstado, listarCadastros, salvarConteudo, todosProdutos } from './core/store';
 import { formatoImagem, pedirParada, sincronizarCatalogo, sincronizarEstoque, tinyConectado } from './core/sync';
 import { fotosDoProduto, raioX, slugify } from './core/catalogo';
+import { feedMerchant } from './core/merchant';
 import { buscarCatalogo, catalogoOnline, categoriasMenu, fonte, produtoPublico, resumoInicio, vitrine } from './core/vitrine';
 import { lerProdutoBruto, listarProdutos } from './tiny/produtos';
 import type { ConteudoProduto, ProdutoPublico } from './core/tipos';
@@ -234,6 +235,11 @@ export async function buildServer() {
       .header('cache-control', 'public, max-age=3600')
       .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${linhas.join('\n')}\n</urlset>\n`);
   });
+
+  // v48: feed do Google Merchant Center (colar este endereco em "Adicionar produtos de um arquivo").
+  app.get('/google-merchant.xml', async (_req, reply) =>
+    reply.type('application/xml; charset=utf-8').header('cache-control', 'public, max-age=3600').send(feedMerchant().xml),
+  );
 
   app.get('/health', async () => ({
     status: 'ok',
