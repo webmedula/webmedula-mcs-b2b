@@ -237,3 +237,19 @@ describe('nome do produto (v31)', () => {
     expect(nomeDoProduto({ ...base, ml: { titulo: '  ', variacao: null } })).toBe(base.descricao);
   });
 });
+
+describe('descricao sem marketplace (v45)', () => {
+  it('tira o link e a frase que chama o link, e guarda o anuncio citado', async () => {
+    const { semMarketplace, anunciosCitados } = await import('./catalogo');
+    const t = 'Bivolt 12V- 24V\n\nProduto acompanha nota fiscal\n\n\nTem interesse em comprar o PAR (LADO DIREITO E ESQUERDO), segue o link:\n\nhttps://produto.mercadolivre.com.br/MLB-3596816759-par-lanterna-_JM';
+    expect(semMarketplace(t)).toBe('Bivolt 12V- 24V\n\nProduto acompanha nota fiscal');
+    expect(anunciosCitados({ ...base, ml: { itemId: 'MLB1', descricao: t } } as any)).toEqual(['MLB3596816759']);
+  });
+  it('tira FULL e campo de perguntas sem perder as outras linhas', async () => {
+    const { semMarketplace } = await import('./catalogo');
+    expect(semMarketplace('PRONTA ENTREGA COM ESTOQUE FULL\n- Produto disponível no FULL Mercado Livre\n- Garantia de 3 meses\n- Dúvidas? Pergunte no campo de perguntas (resposta rápida)')).toBe('- Garantia de 3 meses');
+    const limpo = 'Farol Full LED 12V.\n\n\nMonitor no Full HD. Link: ver manual.';
+    expect(semMarketplace(limpo)).toBe(limpo);
+    expect(semMarketplace('Serve no Uno. Compre o par em www.mercadolivre.com.br/x')).toBe('Serve no Uno.');
+  });
+});

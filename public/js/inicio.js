@@ -1,5 +1,5 @@
 (async function () {
-  const { esc, api, cartao, ic } = window.MCS;
+  const { esc, api, cartao, ic, dinheiro } = window.MCS;
   await window.MCS.iniciar('inicio');
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = (id) => document.getElementById(id);
@@ -26,8 +26,21 @@
   const umPorLinha = [];
   for (const p of mistura) if (!umPorLinha.some((e) => e.linhaSlug === p.linhaSlug)) umPorLinha.push(p);
 
-  // ---------- Banner principal: carrossel com até 4 destaques ----------
-  const slides = umPorLinha.slice(0, 4);
+  // ---------- Banner principal: carrossel com até 4 destaques (v45: o segundo é o Pedido rápido) ----------
+  const slides = umPorLinha.slice(0, 3);
+  const naLista = comFoto.filter((p) => p.preco != null && p.compravel && !slides.includes(p)).slice(0, 3);
+  if (window.MCS.site?.loja?.ligada && naLista.length === 3) slides.splice(1, 0, { pedido: true });
+  else if (umPorLinha[3]) slides.push(umPorLinha[3]);
+  const atacado = window.MCS.site?.loja?.atacado;
+  const slidePedido = (i) => `<div class="banner-slide tom-${i % 3}" role="group" aria-label="${i + 1} de ${slides.length}" inert>
+          <div class="banner-texto">
+            <span class="banner-sobre">Pedido rápido</span>
+            <h2>Vai levar vários itens? Monte tudo numa lista</h2>
+            <p>${atacado?.ligado ? `Com CNPJ ativo, preço de atacado a partir de ${Number(atacado.minimo) || 5} unidades do mesmo produto, nos itens participantes.` : 'Todos os produtos numa página só: escolha as quantidades e feche o pedido.'}</p>
+            <a class="btn btn-faixa" href="/catalogo-online">Montar meu pedido <span class="seta-btn" aria-hidden="true">→</span></a>
+          </div>
+          <div class="banner-foto"><ul class="banner-lista">${naLista.map((p) => `<li><img src="${esc(p.imagens[0])}" alt="" loading="lazy"><span>${esc(p.nome)}</span><b>${dinheiro(p.preco)}</b></li>`).join('')}</ul></div>
+        </div>`;
   const banner = el('banner');
   if (!slides.length) {
     banner.innerHTML = `<div class="banner-slide ativo tom-0"><div class="banner-texto">
@@ -39,7 +52,7 @@
     banner.innerHTML =
       slides
         .map(
-          (p, i) => `<div class="banner-slide tom-${i % 3}${i === 0 ? ' ativo' : ''}" role="group" aria-label="${i + 1} de ${slides.length}"${i ? ' inert' : ''}>
+          (p, i) => p.pedido ? slidePedido(i) : `<div class="banner-slide tom-${i % 3}${i === 0 ? ' ativo' : ''}" role="group" aria-label="${i + 1} de ${slides.length}"${i ? ' inert' : ''}>
           <div class="banner-texto">
             <span class="banner-sobre">${esc(p.linha)}</span>
             <${i === 0 ? 'h1' : T}>${esc(p.nome)}</${i === 0 ? 'h1' : T}>

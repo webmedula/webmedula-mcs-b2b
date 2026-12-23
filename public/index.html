@@ -57,8 +57,10 @@
           <article class="publico publico-voce" data-revela>
             <div class="publico-texto">
               <h2>Para você</h2>
-              <p>Compre direto da fábrica, na quantidade que precisar. Tire as dúvidas e feche o pedido pelo WhatsApp.</p>
-              <a class="btn btn-escuro" href="/cadastro">Cadastro com CPF <span class="seta-btn" aria-hidden="true">→</span></a>
+              <p data-loja="sim" hidden>Compre direto no site, na quantidade que precisar, e pague com Pix ou cartão. Ficou com dúvida? Chame no WhatsApp.</p>
+              <p data-loja="nao">Compre direto da fábrica, na quantidade que precisar. Tire as dúvidas e feche o pedido pelo WhatsApp.</p>
+              <a class="btn btn-escuro" href="/catalogo" data-loja="sim" hidden>Ver produtos <span class="seta-btn" aria-hidden="true">→</span></a>
+              <a class="btn btn-escuro" href="/cadastro" data-loja="nao">Cadastro com CPF <span class="seta-btn" aria-hidden="true">→</span></a>
             </div>
             <div class="publico-foto" id="foto-voce"></div>
           </article>

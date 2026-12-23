@@ -85,7 +85,7 @@ function organizacao(): object {
     const d = (config.telefone || config.whatsapp).replace(/\D/g, '');
     contato.telephone = `+${d.length <= 11 ? `55${d}` : d}`;
   }
-  if (config.emailComercial) contato.email = config.emailComercial;
+  if (config.emailAtendimento) contato.email = config.emailAtendimento;
   const org: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Organization',

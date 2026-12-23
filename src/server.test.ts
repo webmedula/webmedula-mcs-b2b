@@ -228,3 +228,12 @@ describe('contato pelo chat (v42)', () => {
     expect(r.statusCode).toBe(400);
   });
 });
+
+describe('textos e contato (v45)', () => {
+  it('como comprar ja sai do servidor com Pix e cartao, e o site mostra o e-mail de atendimento', async () => {
+    const html = (await app.inject('/como-comprar')).body;
+    expect(html).toMatch(/<ol class="passos" data-loja="nao" hidden>/);
+    expect(html).toMatch(/<ol class="passos" data-loja="sim">/);
+    expect((await app.inject('/api/site')).json().email).toBe('atendimento@mcs.ind.br');
+  });
+});
