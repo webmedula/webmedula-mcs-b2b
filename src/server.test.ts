@@ -158,6 +158,22 @@ describe('robots.txt e sitemap.xml (v35)', () => {
   });
 });
 
+describe('feed do Google Merchant (v48)', () => {
+  it('lista produtos com id, titulo, link, foto, preco em BRL, disponibilidade e marca', async () => {
+    const r = await app.inject('/google-merchant.xml');
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toMatch(/xml/);
+    expect(r.body).toMatch(/<rss version="2.0" xmlns:g="http:\/\/base.google.com\/ns\/1.0">/);
+    expect(r.body).toMatch(/<g:id>DEMO-\d+<\/g:id>/);
+    expect(r.body).toMatch(/<g:link>https?:\/\/[^<]+\/produto\/DEMO-\d+<\/g:link>/);
+    expect(r.body).toMatch(/<g:image_link>https?:\/\//);
+    expect(r.body).toMatch(/<g:price>\d+\.\d{2} BRL<\/g:price>/);
+    expect(r.body).toMatch(/<g:availability>(in_stock|out_of_stock)<\/g:availability>/);
+    expect(r.body).toMatch(/<g:condition>new<\/g:condition>/);
+    expect(r.body).toMatch(/<g:brand>[^<]+<\/g:brand>/);
+  });
+});
+
 describe('fotos enviadas pelo painel (v36)', () => {
   it('aceita JPG/PNG, aparece no site antes das outras, recusa arquivo que nao e foto e tira', async () => {
     const h = { 'x-admin-key': 'segredo' };
