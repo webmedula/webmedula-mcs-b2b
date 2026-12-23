@@ -1021,3 +1021,51 @@ dl.ficha dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 /* Os pontos do fundo ficam atrás da foto e do texto. */
 .banner-foto, .banner-texto { z-index: 1; }
 @media (min-width: 1000px) and (max-width: 1100px) { .menu-links a { padding-left: .5em; padding-right: .5em; } .menu-links a::after { left: .5em; right: .5em; } }
+
+/* v46: catalogo no esquema da referencia: cabecalho curto, categorias em lista, 4 colunas, grade ou lista */
+.cat-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; padding-top: 26px; padding-bottom: 14px; border-bottom: 1px solid var(--borda); }
+.cat-topo h1 { font-size: clamp(1.5rem, 2.6vw, 2.1rem); letter-spacing: -.01em; text-transform: uppercase; margin: 0 0 4px; }
+.cat-topo .trilha { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--tinta-3); margin: 0; }
+.cat-topo .trilha a { color: var(--tinta-3); text-decoration: none; }
+.cat-topo .trilha a:hover { color: var(--faixa-escura); }
+.cat-topo p { margin: 0; }
+.catalogo { grid-template-columns: 230px 1fr; gap: 32px; padding-top: 22px; }
+.filtros { border: 0; background: transparent; padding: 0; border-radius: 0; top: 150px; }
+.filtro { padding: 0 0 18px; margin-bottom: 18px !important; border-bottom: 1px solid var(--borda); }
+.filtro h3 { font-size: .8rem !important; text-transform: uppercase !important; letter-spacing: .06em; font-weight: 700; margin: 0 0 10px; color: var(--tinta); }
+.filtro-lista label { position: relative; padding: 6px 8px; border-radius: 6px; font-size: .86rem; align-items: center; transition: background .15s, color .15s; }
+.filtro-lista label:hover { background: var(--concreto); }
+.filtro-lista input[type='radio'] { position: absolute; opacity: 0; pointer-events: none; }
+.filtro-lista label:has(input:checked) { color: var(--faixa-escura); font-weight: 600; background: var(--faixa-fundo); }
+.filtro-lista label:has(input:focus-visible) { outline: 2px solid var(--faixa); outline-offset: 1px; }
+.filtro-cat label > span:first-child { text-transform: uppercase; letter-spacing: .02em; font-size: .8rem; }
+.filtro-lista label span:last-child { font-size: .78rem; }
+.barra { padding-bottom: 12px; border-bottom: 1px solid var(--borda); }
+.barra label { display: flex; align-items: center; gap: 8px; font-size: .9rem; color: var(--tinta-2); }
+.barra label #contagem { color: var(--tinta-2); white-space: nowrap; }
+.barra label { white-space: nowrap; }
+.vista { display: inline-flex; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
+.vista button { border: 0; background: #fff; width: 36px; height: 32px; display: grid; place-items: center; cursor: pointer; color: var(--tinta-3); }
+.vista button + button { border-left: 1px solid var(--borda); }
+.vista button[aria-pressed='true'] { background: var(--concreto); color: var(--tinta); }
+.vista svg { width: 15px; height: 15px; fill: currentColor; }
+.catalogo .grade { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.catalogo .produto-corpo { padding: 12px 12px 14px; }
+.catalogo .produto-nome { font-size: .9rem; }
+.catalogo .produto-foto img { padding: 6%; }
+/* lista: uma linha por produto */
+.catalogo .grade.lista { grid-template-columns: 1fr; gap: 10px; }
+.catalogo .grade.lista .produto { flex-direction: row; align-items: stretch; }
+.catalogo .grade.lista .produto-foto { width: 140px; flex: 0 0 140px; aspect-ratio: 1 / 1; }
+.catalogo .grade.lista .produto-corpo { padding: 14px 18px; }
+.catalogo .grade.lista .produto-nome { min-height: 0; font-size: 1rem; }
+.catalogo .grade.lista .produto-rodape { border-top: 0; padding-top: 6px; }
+.catalogo .grade.lista .selo { left: 8px; top: 8px; }
+@media (max-width: 1180px) { .catalogo .grade { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .catalogo { grid-template-columns: 1fr; } .filtros { border: 1px solid var(--borda); border-radius: var(--raio-m); padding: 14px; background: #fff; } }
+@media (max-width: 700px) {
+  .catalogo .grade { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .catalogo .grade.lista .produto-foto { width: 104px; flex-basis: 104px; }
+  .catalogo .grade.lista .produto-corpo { padding: 10px 12px; }
+  .barra label { font-size: .84rem; }
+}

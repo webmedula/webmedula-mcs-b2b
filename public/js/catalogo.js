@@ -39,12 +39,12 @@
           <option value="">Todas</option>${lista.map((o) => `<option value="${esc(o.slug)}"${o.slug === estado.aplicacao ? ' selected' : ''}>${esc(o.valor)} (${o.total})</option>`).join('')}</select></div>`;
         continue;
       }
-      html += `<fieldset class="filtro" style="border:0;margin:0;padding:14px 0"><legend class="sr">${titulo}</legend><h3>${titulo}</h3>
+      html += `<fieldset class="filtro filtro-lista${campo === 'linha' ? ' filtro-cat' : ''}" style="border:0;margin:0"><legend class="sr">${titulo}</legend><h3>${campo === 'linha' ? 'Categorias' : titulo}</h3>
         <label><span><input type="radio" name="${campo}" value=""${!estado[campo] ? ' checked' : ''}>Todas</span><span></span></label>
         ${lista.map((o) => `<label><span><input type="radio" name="${campo}" value="${esc(o.slug)}"${o.slug === estado[campo] ? ' checked' : ''}>${esc(o.valor)}</span><span>${o.total}</span></label>`).join('')}
       </fieldset>`;
     }
-    html += `<div class="filtro"><label><span><input type="checkbox" id="so-estoque"${estado.estoque ? ' checked' : ''}>Só com estoque</span><span></span></label></div>`;
+    html += `<div class="filtro"><label><span><input type="checkbox" id="so-estoque"${estado.estoque ? ' checked' : ''}>Somente com estoque</span><span></span></label></div>`;
     el('filtros').innerHTML = html;
   }
 
@@ -128,6 +128,19 @@
     estado.pagina = '';
     carregar(false);
   });
+  // v46: grade ou lista, lembrado neste navegador.
+  const lerVista = () => { try { return localStorage.getItem('mcs-vista') === 'lista' ? 'lista' : 'grade'; } catch { return 'grade'; } };
+  function aplicarVista(v) {
+    el('grade').classList.toggle('lista', v === 'lista');
+    document.querySelectorAll('[data-vista]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vista === v)));
+    try { localStorage.setItem('mcs-vista', v); } catch { /* sem armazenamento */ }
+  }
+  document.querySelector('.vista').addEventListener('click', (e) => {
+    const v = e.target.closest('[data-vista]')?.dataset.vista;
+    if (v) aplicarVista(v);
+  });
+  aplicarVista(lerVista());
+
   el('abre-filtros').addEventListener('click', (e) => {
     const aberto = el('filtros').classList.toggle('aberto');
     e.currentTarget.setAttribute('aria-expanded', String(aberto));

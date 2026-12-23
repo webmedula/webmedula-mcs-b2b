@@ -12,13 +12,12 @@
 <body>
   <div id="topo"></div>
   <main>
-    <div class="pagina-topo">
-      <div class="wrap">
-        <div class="trilha"><a href="/">Início</a> / Catálogo</div>
-        <h1 id="titulo" style="font-size:clamp(1.6rem,3vw,2.4rem)">Catálogo</h1>
-        <p id="subtitulo">Filtre por categoria e característica do produto.</p>
-        <p data-loja="sim" hidden><a class="link-mais" href="/catalogo-online">Vai levar vários itens? Monte o pedido em lista</a></p>
+    <div class="wrap cat-topo">
+      <div>
+        <h1 id="titulo">Catálogo</h1>
+        <div class="trilha"><a href="/">Início</a> <span aria-hidden="true">›</span> Catálogo</div>
       </div>
+      <p data-loja="sim" hidden><a class="link-mais" href="/catalogo-online">Vai levar vários itens? Monte o pedido em lista</a></p>
     </div>
     <div class="wrap catalogo">
       <aside class="filtros" id="filtros" aria-label="Filtros"></aside>
@@ -26,9 +25,12 @@
         <div class="barra">
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
             <button class="btn btn-escuro btn-pequeno abre-filtros" id="abre-filtros" aria-expanded="false" aria-controls="filtros">Filtros</button>
-            <span id="contagem" class="muted" aria-live="polite"></span>
+            <div class="vista" role="group" aria-label="Ver produtos em">
+              <button type="button" data-vista="grade" aria-pressed="true" title="Grade"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/><rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg><span class="sr">Grade</span></button>
+              <button type="button" data-vista="lista" aria-pressed="false" title="Lista"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="2" width="14" height="2.4" rx="1"/><rect x="1" y="6.8" width="14" height="2.4" rx="1"/><rect x="1" y="11.6" width="14" height="2.4" rx="1"/></svg><span class="sr">Lista</span></button>
+            </div>
           </div>
-          <label>Ordenar por
+          <label><span id="contagem" class="muted" aria-live="polite"></span> ordenados por
             <select id="ordenar">
               <option value="">Mais relevantes</option>
               <option value="nome">Nome</option>
