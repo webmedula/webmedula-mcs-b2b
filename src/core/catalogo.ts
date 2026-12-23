@@ -89,9 +89,46 @@ export function nomeDoProduto(p: ProdutoSync): string {
   return opcoes.length ? `${titulo} - ${opcoes.join(' ')}` : titulo;
 }
 
+const LINK_MARKETPLACE = /(?:https?:\/\/|www\.)?(?:[\w-]+\.)*(?:mercadoli[vb]re\.com|mercadolivre\.com|meli\.la|shopee\.com|shp\.ee)[^\s]*/i;
+const FALA_DO_MARKETPLACE = /mercado\s*li[vb]re|\bshopee\b|\b(?:estoque|no|pelo|envio|entrega) full\b(?! (?:led|hd))|campo de perguntas/i;
+const CHAMADA_DE_LINK = /\blinks?\b|\b(?:clique|acesse)\b/i;
+
+/**
+ * v45: tira da descricao o que so vale no anuncio: links para Mercado Livre e Shopee (com a frase que chama o link),
+ * "disponivel no FULL", "pergunte no campo de perguntas". O resto do texto fica como esta.
+ */
+export function semMarketplace(texto: string): string {
+  if (!LINK_MARKETPLACE.test(texto) && !FALA_DO_MARKETPLACE.test(texto)) return texto;
+  const saida: string[] = [];
+  for (const linha of texto.split(/\r?\n/)) {
+    const frases = linha.split(/(?<=[.!?])\s+/);
+    const cai = frases.map((f) => LINK_MARKETPLACE.test(f) || FALA_DO_MARKETPLACE.test(f));
+    // "Duvidas? Pergunte no campo de perguntas": a pergunta que so introduz a frase tirada sai junto.
+    const ficam = frases.filter((f, i) => !cai[i] && !(cai[i + 1] && /\?$/.test(f)));
+    if (ficam.length === frases.length) { saida.push(linha); continue; }
+    // Link no comeco da linha: a frase que o anuncia ("segue o link:") esta logo antes.
+    if (LINK_MARKETPLACE.test(frases[0])) {
+      let i = saida.length - 1;
+      while (i >= 0 && !saida[i].trim()) i--;
+      if (i >= 0) {
+        const antes = saida[i].split(/(?<=[.!?])\s+/);
+        if (CHAMADA_DE_LINK.test(antes[antes.length - 1])) saida[i] = antes.slice(0, -1).join(' ');
+      }
+    }
+    if (ficam.join('').replace(/[^\p{L}\p{N}]/gu, '')) saida.push(ficam.join(' '));
+  }
+  return saida.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** v45: anuncios do Mercado Livre citados por link na descricao ("MLB123"), para sugerir o mesmo produto no site. */
+export function anunciosCitados(p: ProdutoSync): string[] {
+  const links = (p.ml?.descricao ?? '').match(new RegExp(LINK_MARKETPLACE.source, 'gi')) ?? [];
+  return [...new Set(links.flatMap((l) => [...l.matchAll(/MLB-?(\d{6,})/gi)].map((m) => `MLB${m[1]}`)))];
+}
+
 /** Descricao do anuncio, quando o uso esta ligado. */
 export function descricaoDoAnuncio(p: ProdutoSync): string {
-  return config.mlDescricao ? (p.ml?.descricao ?? '').trim() : '';
+  return config.mlDescricao ? semMarketplace((p.ml?.descricao ?? '').trim()) : '';
 }
 
 function primeiroParagrafo(texto: string, max = 220): string {

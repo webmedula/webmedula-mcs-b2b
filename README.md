@@ -60,6 +60,13 @@ npm test
 - O cliente escolhe Pix ou cartão em `/finalizar` e pode trocar na página do pedido. O servidor cobra o valor do **método realmente usado** (`src/loja/forma.ts`), nunca o da opção marcada no navegador.
 - O boleto saiu do site. Boletos de pedidos antigos continuam sendo reconhecidos.
 
+## Pedido rápido em destaque e limpeza das descrições (v45)
+
+- O catálogo online (`/catalogo-online`) aparece como **Pedido rápido** no menu, na faixa do topo, no rodapé e no segundo banner da página inicial.
+- A descrição que vem do anúncio perde o que só vale no marketplace: links do Mercado Livre e da Shopee, "disponível no FULL", "pergunte no campo de perguntas". O anúncio não muda. Se o link era de um produto que também está no site, ele vem primeiro em "Da mesma categoria".
+- O site mostra um e-mail só, o `EMAIL_ATENDIMENTO`. O `EMAIL_COMERCIAL` segue apenas na identificação enviada ao Melhor Envio.
+- Os textos de compra (Pix e cartão) já saem certos do servidor, sem depender do JavaScript.
+
 ## Contato pelo chat (v42)
 
 Depois da primeira resposta da IA, o chat mostra um cartão opcional com nome, WhatsApp e e-mail, e o aceite da política de privacidade. "Agora não" esconde o cartão naquele navegador.

@@ -1,5 +1,5 @@
 import { config } from '../config';
-import { estaVisivel, filtrarCatalogo, paraPublico, slugify, type FiltrosCatalogo, descricaoDoAnuncio } from './catalogo';
+import { anunciosCitados, estaVisivel, filtrarCatalogo, paraPublico, slugify, type FiltrosCatalogo, descricaoDoAnuncio } from './catalogo';
 import { produtosDemo } from './demo';
 import { todoConteudo, todosProdutos } from './store';
 import type { ConteudoProduto, ProdutoPublico, ProdutoSync } from './tipos';
@@ -57,12 +57,20 @@ export function produtoPublico(codigo: string): { produto: ProdutoPublico; relac
   const manuais = (conteudo[alvo.pub.codigo.toUpperCase()]?.relacionados ?? []).map((c) => c.toUpperCase());
   const porCodigo = new Map(todos.map((x) => [x.pub.codigo.toUpperCase(), x.pub]));
   const relacionados: ProdutoPublico[] = manuais.map((c) => porCodigo.get(c)).filter((p): p is ProdutoPublico => !!p);
+  const bruto = fonte().produtos.find((p) => p.codigo.toUpperCase() === alvo.pub.codigo.toUpperCase());
+  // v45: produto que a descricao indicava por link do Mercado Livre (ex.: o par da lanterna) vem primeiro aqui.
+  const citados = bruto ? anunciosCitados(bruto) : [];
+  if (citados.length) {
+    for (const p of fonte().produtos) {
+      const pub = p.ml?.itemId && citados.includes(p.ml.itemId.replace('-', '')) ? porCodigo.get(p.codigo.toUpperCase()) : undefined;
+      if (pub && pub !== alvo.pub && !relacionados.includes(pub)) relacionados.push(pub);
+    }
+  }
   for (const x of todos) {
     if (relacionados.length >= 8) break;
     if (x.pub.codigo === alvo.pub.codigo || relacionados.includes(x.pub)) continue;
     if (x.pub.linhaSlug === alvo.pub.linhaSlug) relacionados.push(x.pub);
   }
-  const bruto = fonte().produtos.find((p) => p.codigo.toUpperCase() === alvo.pub.codigo.toUpperCase());
   const descricao = bruto ? descricaoDoAnuncio(bruto) : '';
   return { produto: descricao ? { ...alvo.pub, descricao } : alvo.pub, relacionados };
 }

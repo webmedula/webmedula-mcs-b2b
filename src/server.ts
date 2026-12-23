@@ -153,11 +153,16 @@ export async function buildServer() {
     return html;
   };
   // v36: cada pagina recebe titulo, descricao, canonical, Open Graph e JSON-LD montados no servidor (SEO).
+  // v45: textos de "loja ligada" ja saem certos do servidor (antes so o JavaScript trocava, e o Google lia "so Pix").
+  const textosDaLoja = (html: string) => {
+    const ligada = lojaLigada();
+    return html.replace(/(data-loja="(sim|nao)")(?: hidden)?/g, (_t, attr: string, v: string) => ((v === 'sim') === ligada ? attr : `${attr} hidden`));
+  };
   const pagina =
     (arquivo: string, meta: (req: FastifyRequest) => MetaPagina | null) => async (req: FastifyRequest, reply: FastifyReply) => {
       const m = meta(req);
       if (!m) return reply.code(404).type('text/html; charset=utf-8').header('cache-control', 'no-store').send(lerHtml('404.html'));
-      return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(aplicarMeta(lerHtml(arquivo), m));
+      return reply.type('text/html; charset=utf-8').header('cache-control', 'no-store').send(aplicarMeta(textosDaLoja(lerHtml(arquivo)), m));
     };
   const fixa = (titulo: string, descricao: string, caminho: string, naoIndexar = false) => () => ({ titulo, descricao, caminho, naoIndexar });
   const nome = config.empresaNome;
@@ -245,7 +250,7 @@ export async function buildServer() {
     cnpj: config.empresaCnpj,
     whatsapp: config.whatsapp,
     telefone: config.telefone,
-    email: config.emailComercial,
+    email: config.emailAtendimento,
     estoqueExibicao: config.estoqueExibicao,
     versao: config.appVersion,
     tiposCliente: TIPOS_CLIENTE,

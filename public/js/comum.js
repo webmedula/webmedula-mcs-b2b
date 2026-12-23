@@ -84,7 +84,8 @@
         <span>Vendemos para você e para a sua empresa</span>
         <span class="faixa-links">
           ${site?.email ? `<a class="so-largo" href="mailto:${esc(site.email)}">${ic('envelope-simple')}${esc(site.email)}</a>` : ''}
-          <a href="/como-comprar">Como comprar</a>
+          <a class="faixa-pedido" href="/catalogo-online">${site?.loja?.atacado?.ligado ? 'Compra com CNPJ? Monte seu pedido' : 'Vários itens? Monte seu pedido'}<span aria-hidden="true">→</span></a>
+          <a class="faixa-como" href="/como-comprar">Como comprar</a>
         </span>
       </div></div>
       <header class="topo">
@@ -110,6 +111,7 @@
           <ul class="menu-links">
             ${item('/', 'Início', 'inicio')}
             ${item('/catalogo', 'Catálogo', 'catalogo')}
+            ${item('/catalogo-online', 'Pedido rápido', 'catalogo-online')}
             ${item('/catalogo?ordenar=novidades', 'Lançamentos', 'novidades')}
             ${item('/catalogo?estoque=1', 'Com estoque', 'estoque')}
             ${item('/como-comprar', 'Como comprar', 'como')}
@@ -146,7 +148,7 @@
             </div>
             <div><h3>Catálogo</h3><ul>
               <li><a href="/catalogo">Todos os produtos</a></li>
-              <li><a href="/catalogo-online">Catálogo online (pedido rápido)</a></li>
+              <li><a href="/catalogo-online">Pedido rápido</a></li>
               <li><a href="/catalogo?ordenar=novidades">Lançamentos</a></li>
               <li><a href="/catalogo?estoque=1">Com estoque</a></li></ul></div>
             <div><h3>Sua conta</h3><ul>
