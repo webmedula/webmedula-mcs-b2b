@@ -29,7 +29,7 @@ import { listarEncomendas, listarPedidos } from './core/store';
 import { registrarVisita, resumoVisitas } from './core/visitas';
 import { escolher, listaParaEscolher } from './core/escolher';
 import { aplicarCupom, hojeBr, lerRegras, normalizarRegras, salvarRegras, slugDep } from './core/precos';
-import { departamentoDe, precoDoSite } from './core/catalogo';
+import { departamentoDe, medidasDoProduto, precoDoSite } from './core/catalogo';
 import { anunciosFora } from './core/anunciosFora';
 import { alterarUsuario, apagarUsuario, criarUsuario, entrar, ErroUsuario, listarUsuarios, quemE, sairDaSessao, type QuemEntrou } from './core/usuarios';
 import { anunciosLigados, lerAnunciosCompleto } from './ml/anuncios';
@@ -668,6 +668,17 @@ export async function buildServer() {
           cadastrosPendentes: listarCadastros().filter((c) => c.situacao === 'pendente').length,
           comPreco: visiveis.filter((p) => precoDoSite(p, conteudoDe(p.codigo)) != null).length,
           comPrecoMl: visiveis.filter((p) => typeof p.ml?.preco === 'number').length,
+          // v49: de onde vem o peso usado no frete
+          frete: (() => {
+            const m = visiveis.map((p) => medidasDoProduto(p));
+            return {
+              pesoDoMl: m.filter((x) => x.origemPeso === 'ml').length,
+              pesoDoTiny: m.filter((x) => x.origemPeso === 'tiny').length,
+              semPeso: m.filter((x) => x.origemPeso === null).length,
+              medidasDoMl: m.filter((x) => x.origemMedidas === 'ml').length,
+              ligado: config.medidasMl,
+            };
+          })(),
           pedidosPagos: listarPedidos().filter((p) => p.situacao === 'pago').length,
           pedidosForaDoTiny: listarPedidos().filter((p) => p.situacao === 'pago' && !p.tiny.pedidoId).length,
           encomendasNovas: listarEncomendas().filter((e) => e.situacao === 'nova').length,

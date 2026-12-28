@@ -40,7 +40,7 @@ vi.mock('../tiny/produtos', async (orig) => ({
     ],
   }),
 }));
-const anuncio = (sku: string) => ({ sku, itemId: `MLB-${sku}`, titulo: sku, categoria: 'Acessórios para Veículos > Peças', fotos: [], variacao: null, preco: 100 });
+const anuncio = (sku: string) => ({ sku, itemId: `MLB-${sku}`, titulo: sku, categoria: 'Acessórios para Veículos > Peças', fotos: [], variacao: null, preco: 100, embalagem: null });
 let anuncios = new Map(['SO-ANUNCIO', 'KIT-AD', 'SH-AD', '1156 BRANCO'].map((s) => [s, anuncio(s)]));
 vi.mock('../ml/anuncios', () => ({ anunciosLigados: () => true, lerAnuncios: async () => anuncios, lerDescricao: async () => null }));
 vi.mock('../oauth/tokenStore', () => ({ loadToken: () => ({ access_token: 'x' }) }));

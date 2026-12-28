@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v48 (2026-12-23)',
+  appVersion: 'v49 (2026-12-28)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -67,6 +67,8 @@ export const config = {
   mlDescricao: (process.env.B2B_ML_DESCRICAO || 'true').toLowerCase() !== 'false',
   /** v31: nome do produto no site = titulo do anuncio do ML (com a cor/opcao da variacao). false volta ao nome do Tiny. */
   tituloMl: (process.env.B2B_TITULO_ML || 'true').toLowerCase() !== 'false',
+  /** v49: peso e medidas do frete saem do anuncio do ML (o Tiny so completa o que faltar). B2B_MEDIDAS_ML=false volta a usar so o Tiny. */
+  medidasMl: (process.env.B2B_MEDIDAS_ML || 'true').toLowerCase() !== 'false',
   /** Categorias de primeiro nivel grandes demais, que o menu abre no segundo nivel. */
   categoriasAbrir: lista(process.env.B2B_CATEGORIAS_ABRIR || 'Acessórios para Veículos'),
 
@@ -123,7 +125,7 @@ export const config = {
   melhorEnvioToken: process.env.MELHOR_ENVIO_TOKEN || '',
   melhorEnvioUrl: (process.env.MELHOR_ENVIO_SANDBOX || '').toLowerCase() === 'true' ? 'https://sandbox.melhorenvio.com.br' : 'https://melhorenvio.com.br',
   cepOrigem: (process.env.CEP_ORIGEM || '').replace(/\D/g, ''),
-  /** Medidas usadas no frete quando o produto nao tem peso ou tamanho no Tiny (kg e cm). */
+  /** Medidas usadas no frete quando nem o anuncio do ML nem o Tiny tem peso ou tamanho (kg e cm). */
   pacotePadrao: {
     peso: Number(process.env.FRETE_PESO_PADRAO || 0.5),
     altura: Number(process.env.FRETE_ALTURA_PADRAO || 10),

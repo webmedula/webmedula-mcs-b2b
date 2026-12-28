@@ -1,5 +1,5 @@
 import { config } from '../config';
-import { estaVisivel, maximoCompravel, paraPublico, precoAtacado } from '../core/catalogo';
+import { estaVisivel, maximoCompravel, medidasDoProduto, paraPublico, precoAtacado } from '../core/catalogo';
 import { lerRegras, precoNoPix } from '../core/precos';
 import { faltaParaVender, fonte, lojaLigada } from '../core/vitrine';
 
@@ -88,10 +88,16 @@ export function montarCarrinho(pedidos: unknown, atacado = false): Carrinho {
       total: Math.round(unitario * quantidade * 100) / 100,
       maximo,
       multiplo: pub.multiploVenda,
-      peso: medida(p.pesoBruto, config.pacotePadrao.peso),
-      altura: medida(p.altura, config.pacotePadrao.altura),
-      largura: medida(p.largura, config.pacotePadrao.largura),
-      comprimento: medida(p.comprimento, config.pacotePadrao.comprimento),
+      // v49: peso e medidas do anuncio do ML; o Tiny completa o que faltar; depois o pacote padrao.
+      ...(() => {
+        const m = medidasDoProduto(p);
+        return {
+          peso: medida(m.peso, config.pacotePadrao.peso),
+          altura: medida(m.altura, config.pacotePadrao.altura),
+          largura: medida(m.largura, config.pacotePadrao.largura),
+          comprimento: medida(m.comprimento, config.pacotePadrao.comprimento),
+        };
+      })(),
     });
   }
   const subtotal = Math.round(linhas.reduce((s, l) => s + l.total, 0) * 100) / 100;

@@ -20,7 +20,7 @@ const prod = (id: string, codigo: string, extra: Partial<ProdutoSync> = {}): Pro
   categoria: null, pesoBruto: null, altura: null, largura: null, comprimento: null, descricaoComplementar: null, dataAlteracao: null,
   imagensTiny: [], imagens: [], estoque: null, estoqueEm: null, detalheEm: '2026-12-01T00:00:00Z', criadoEm: '2020-01-01T00:00:00Z', ...extra,
 } as ProdutoSync);
-const ad = (sku: string, itemId: string): [string, AnuncioDoSku] => [sku.toUpperCase(), { sku, itemId, titulo: `Anuncio ${itemId}`, categoria: null, fotos: [], variacao: null, preco: 10 }];
+const ad = (sku: string, itemId: string): [string, AnuncioDoSku] => [sku.toUpperCase(), { sku, itemId, titulo: `Anuncio ${itemId}`, categoria: null, fotos: [], variacao: null, preco: 10, embalagem: null }];
 
 describe('anuncios do ML que nao entraram no site', () => {
   it('conta quem entrou e explica cada um que ficou de fora', () => {

@@ -192,6 +192,44 @@ function fmtNum(n: number, casas = 2): string {
   return n.toLocaleString('pt-BR', { maximumFractionDigits: casas });
 }
 
+export interface MedidasDoProduto {
+  peso: number | null;
+  altura: number | null;
+  largura: number | null;
+  comprimento: number | null;
+  /** De onde veio o peso: anuncio do ML, Tiny ou nenhum. */
+  origemPeso: 'ml' | 'tiny' | null;
+  /** De onde vieram as medidas: 'ml' so quando as tres vieram do anuncio. */
+  origemMedidas: 'ml' | 'tiny' | 'misto' | null;
+}
+
+const positivo = (v: number | null | undefined): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+
+/**
+ * v49: peso (kg) e medidas (cm) do produto para o frete e a ficha. Vale o que esta no anuncio do Mercado
+ * Livre (o mesmo que o ML usa no frete dele); o que o anuncio nao informa sai do cadastro do Tiny.
+ */
+export function medidasDoProduto(p: ProdutoSync, usarMl = config.medidasMl): MedidasDoProduto {
+  const e = usarMl ? p.ml?.embalagem ?? null : null;
+  const um = (doMl: number | null | undefined, doTiny: number | null) => {
+    const ml = positivo(doMl);
+    if (ml != null) return { v: ml, o: 'ml' as const };
+    const t = positivo(doTiny);
+    return t != null ? { v: t, o: 'tiny' as const } : { v: null, o: null };
+  };
+  const peso = um(e?.pesoKg, p.pesoBruto);
+  const dims = [um(e?.alturaCm, p.altura), um(e?.larguraCm, p.largura), um(e?.comprimentoCm, p.comprimento)];
+  const origens = new Set(dims.map((d) => d.o).filter(Boolean));
+  return {
+    peso: peso.v,
+    altura: dims[0].v,
+    largura: dims[1].v,
+    comprimento: dims[2].v,
+    origemPeso: peso.o,
+    origemMedidas: !origens.size ? null : dims.every((d) => d.o === 'ml') ? 'ml' : origens.has('ml') ? 'misto' : 'tiny',
+  };
+}
+
 export function montarFicha(p: ProdutoSync, c: ConteudoProduto | undefined): ItemFicha[] {
   const f: ItemFicha[] = [{ rotulo: 'Código MCS', valor: p.codigo }];
   if (c?.codigosOriginais?.length) f.push({ rotulo: 'Referência original', valor: c.codigosOriginais.join(', ') });
@@ -202,11 +240,12 @@ export function montarFicha(p: ProdutoSync, c: ConteudoProduto | undefined): Ite
   for (const item of c?.ficha ?? []) {
     if (item.rotulo?.trim() && item.valor?.trim()) f.push({ rotulo: item.rotulo.trim(), valor: item.valor.trim() });
   }
-  if (p.altura || p.largura || p.comprimento) {
-    const d = [p.comprimento, p.largura, p.altura].map((x) => (x ? fmtNum(x, 1) : '–')).join(' × ');
+  const m = medidasDoProduto(p);
+  if (m.altura || m.largura || m.comprimento) {
+    const d = [m.comprimento, m.largura, m.altura].map((x) => (x ? fmtNum(x, 1) : '–')).join(' × ');
     f.push({ rotulo: 'Dimensões (C × L × A, cm)', valor: d });
   }
-  if (p.pesoBruto) f.push({ rotulo: 'Peso bruto', valor: `${fmtNum(p.pesoBruto, 3)} kg` });
+  if (m.peso) f.push({ rotulo: 'Peso bruto', valor: `${fmtNum(m.peso, 3)} kg` });
   if (p.gtin) f.push({ rotulo: 'EAN', valor: p.gtin });
   if (p.ncm) f.push({ rotulo: 'NCM', valor: p.ncm });
   if (p.unidade) f.push({ rotulo: 'Unidade', valor: p.unidade });

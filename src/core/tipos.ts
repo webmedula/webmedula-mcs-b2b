@@ -52,6 +52,15 @@ export interface AnuncioMl {
   preco?: number | null;
   /** undefined = ainda nao lida; null = o anuncio nao tem descricao. */
   descricao?: string | null;
+  /** v49: peso (kg) e medidas (cm) da embalagem no anuncio, os mesmos que o ML usa no frete dele. */
+  embalagem?: EmbalagemMl | null;
+}
+
+export interface EmbalagemMl {
+  pesoKg: number | null;
+  alturaCm: number | null;
+  larguraCm: number | null;
+  comprimentoCm: number | null;
 }
 
 export interface ItemFicha {

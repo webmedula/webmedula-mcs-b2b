@@ -1,4 +1,5 @@
 import { config } from '../config';
+import type { EmbalagemMl } from '../core/tipos';
 
 /**
  * Anuncios do Mercado Livre, lidos pelo analytics da MCS (que ja esta conectado ao ML).
@@ -13,6 +14,18 @@ export interface AnuncioDoSku {
   fotos: string[];
   variacao: string | null;
   preco: number | null;
+  /** v49: peso e medidas da embalagem do anuncio (analytics v123+). null quando o anuncio nao informa. */
+  embalagem: EmbalagemMl | null;
+}
+
+const medidaOk = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+
+/** Aceita so numeros positivos; sem nenhum, null. */
+export function lerEmbalagem(bruto: unknown): EmbalagemMl | null {
+  if (!bruto || typeof bruto !== 'object') return null;
+  const b = bruto as Record<string, unknown>;
+  const e: EmbalagemMl = { pesoKg: medidaOk(b.pesoKg), alturaCm: medidaOk(b.alturaCm), larguraCm: medidaOk(b.larguraCm), comprimentoCm: medidaOk(b.comprimentoCm) };
+  return Object.values(e).some((v) => v != null) ? e : null;
 }
 
 export function anunciosLigados(): boolean {
@@ -68,6 +81,7 @@ function mapaDosItens(itens: unknown): Map<string, AnuncioDoSku> {
       fotos: Array.isArray(a.fotos) ? a.fotos.filter((u): u is string => typeof u === 'string' && /^https:\/\//.test(u)) : [],
       variacao: typeof a.variacao === 'string' && a.variacao.trim() ? a.variacao.trim() : null,
       preco: typeof a.preco === 'number' && Number.isFinite(a.preco) && a.preco > 0 ? a.preco : null,
+      embalagem: lerEmbalagem((bruto as any).embalagem),
     });
   }
   return mapa;
