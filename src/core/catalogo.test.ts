@@ -144,7 +144,7 @@ describe('categoria e anuncios do Mercado Livre', () => {
       const p: ProdutoSync = { ...base, id: '9', codigo: 'ar24v', categoria: null };
       const outro: ProdutoSync = { ...base, id: '10', codigo: 'SEM-ANUNCIO', ml: { itemId: 'MLB0', titulo: '', categoria: null, fotosUrl: [], variacao: null } };
       const atuais = new Map([[p.id, p], [outro.id, outro]]);
-      const anuncios = new Map([['AR24V', { sku: 'AR24V', itemId: 'MLB1', titulo: 'Ar 24V', categoria: 'Acessórios para Veículos > Peças de Carros e Caminhonetes > Climatização', fotos: ['https://x/a.jpg'], variacao: null, preco: 100 }]]);
+      const anuncios = new Map([['AR24V', { sku: 'AR24V', itemId: 'MLB1', titulo: 'Ar 24V', categoria: 'Acessórios para Veículos > Peças de Carros e Caminhonetes > Climatização', fotos: ['https://x/a.jpg'], variacao: null, preco: 100, embalagem: null }]]);
       const fetchOrig = global.fetch;
       global.fetch = (async () => { throw new Error('sem rede no teste'); }) as any;
       let r;

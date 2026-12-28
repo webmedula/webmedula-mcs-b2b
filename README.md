@@ -98,7 +98,8 @@ No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam 
 | `EMPRESA_RAZAO_SOCIAL`, `EMPRESA_ENDERECO`, `EMAIL_ATENDIMENTO` | v40: razão social, endereço e e-mail de atendimento que aparecem nas páginas de políticas (`/trocas-e-devolucoes`, `/politica-de-privacidade`, `/termos-de-uso`). A razão social e o endereço já vêm no código e as variáveis só sobrescrevem; o e-mail padrão é `atendimento@mcs.ind.br` |
 | `GA4_ID` | Opcional. Id de medição do Google Analytics (ex.: `G-XXXXXXX`). Liga o aviso de cookies; só carrega para quem aceita |
 | `CLARITY_ID` | Opcional. Id do projeto no Microsoft Clarity. Mesmo comportamento |
-| `FRETE_PESO_PADRAO`, `FRETE_ALTURA_PADRAO`, `FRETE_LARGURA_PADRAO`, `FRETE_COMPRIMENTO_PADRAO` | Medidas usadas no frete quando o produto não tem peso ou tamanho no Tiny (kg e cm; padrão 0,5 / 10 / 15 / 20) |
+| `FRETE_PESO_PADRAO`, `FRETE_ALTURA_PADRAO`, `FRETE_LARGURA_PADRAO`, `FRETE_COMPRIMENTO_PADRAO` | Medidas usadas no frete quando nem o anúncio do ML nem o Tiny têm peso ou tamanho (kg e cm; padrão 0,5 / 10 / 15 / 20) |
+| `B2B_MEDIDAS_ML` | Padrão `true`: peso e medidas do frete saem da embalagem informada no anúncio do Mercado Livre (precisa do analytics v123+); o que o anúncio não tiver vem do Tiny. `false` volta a usar só o Tiny |
 | `B2B_ML_DESCRICAO` | `false` para não usar a descrição do anúncio (padrão: usa) |
 | `B2B_TITULO_ML` | Padrão `true`: o nome do produto no site é o título do anúncio do Mercado Livre (com a cor ou opção da variação no fim). `false` volta ao nome do Tiny. Nome dado no painel vale mais |
 | `B2B_SO_COM_ANUNCIO` | `true` para sincronizar só produtos que têm anúncio ativo no ML com o mesmo SKU (os outros nem têm o detalhe lido). Kit com anúncio próprio entra mesmo com `B2B_OCULTAR_TIPOS=K`. Junto com `B2B_CATEGORIA_SITE` as duas somam: entra quem tem anúncio ou está na categoria |

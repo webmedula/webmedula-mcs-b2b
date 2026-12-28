@@ -1,5 +1,5 @@
 import { config } from '../config';
-import { descricaoDoAnuncio } from './catalogo';
+import { descricaoDoAnuncio, medidasDoProduto } from './catalogo';
 import { fonte, vitrine } from './vitrine';
 
 /**
@@ -27,6 +27,7 @@ export function feedMerchant(): { xml: string; total: number } {
     const gtin = gtinValido(b?.gtin);
     const marca = (b?.marca ?? '').trim() || config.empresaNome;
     const temDesconto = pub.precoDe != null && pub.precoDe > pub.preco;
+    const pesoFrete = b ? medidasDoProduto(b).peso : null;
     const campos = [
       `<g:id>${xml(pub.codigo)}</g:id>`,
       `<g:title>${xml(pub.nome.slice(0, 150))}</g:title>`,
@@ -42,7 +43,7 @@ export function feedMerchant(): { xml: string; total: number } {
       gtin ? `<g:gtin>${gtin}</g:gtin>` : `<g:mpn>${xml(pub.codigo)}</g:mpn>`,
       ...(gtin ? [] : ['<g:identifier_exists>no</g:identifier_exists>']),
       `<g:product_type>${xml(pub.linha)}</g:product_type>`,
-      ...(b?.pesoBruto ? [`<g:shipping_weight>${b.pesoBruto} kg</g:shipping_weight>`] : []),
+      ...(pesoFrete ? [`<g:shipping_weight>${pesoFrete} kg</g:shipping_weight>`] : []),
     ];
     itens.push(`<item>\n  ${campos.join('\n  ')}\n</item>`);
   }

@@ -140,6 +140,7 @@ export async function aplicarAnuncios(
         // Analytics antigo nao manda preco: guarda o ultimo conhecido em vez de apagar.
         preco: a.preco ?? (mesmoAnuncio ? p.ml?.preco ?? null : null),
         descricao: mesmoAnuncio ? p.ml?.descricao : undefined,
+        embalagem: a.embalagem ?? null,
       },
     };
     // Descricao: uma leitura por anuncio, so na primeira vez (ou quando o anuncio troca).
