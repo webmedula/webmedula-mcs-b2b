@@ -57,7 +57,7 @@
   }
   $('menu-abrir').addEventListener('click', () => menuCelular(!$('menu-lado').classList.contains('aberto')));
   function mostrar(aba) {
-    if (!document.querySelector(`[data-painel="${CSS.escape(aba)}"]`) || (aba === 'usuarios' && !souAdmin)) aba = 'geral';
+    if (!document.querySelector(`[data-painel="${CSS.escape(aba)}"]`) || ((aba === 'usuarios' || aba === 'pesotiny') && !souAdmin)) aba = 'geral';
     document.querySelectorAll('[data-aba]').forEach((b) => {
       const ativo = b.dataset.aba === aba;
       b.setAttribute('aria-selected', String(ativo));
@@ -76,6 +76,7 @@
     if (aba === 'escolher') escolherAba();
     if (aba === 'precos') precosAba();
     if (aba === 'usuarios') usuariosAba();
+    if (aba === 'pesotiny') pesoTinyAba();
   }
 
   let souAdmin = false;
@@ -376,6 +377,64 @@ ${s.totais.frete ? `<div>Peso no frete: <strong>${s.totais.frete.pesoDoMl}</stro
           ${c.situacao !== 'recusado' ? `<button class="btn btn-linha btn-pequeno" style="color:var(--tinta)" data-c="${c.id}" data-s="recusado">Recusar</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum cadastro ainda.</td></tr>';
   }
   // ---------- Usuários (v30) ----------
+  // ---------- v50: peso e medidas do ML no Tiny ----------
+  const NOME_CAMPO = { pesoBruto: 'Peso', altura: 'Altura', largura: 'Largura', comprimento: 'Comprimento' };
+  const fmtCampo = (campo, v) => (v == null ? '<span class="tag tag-nao">vazio</span>' : campo === 'pesoBruto' ? `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg` : `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} cm`);
+  let pesoItens = [];
+  async function pesoTinyAba() {
+    const r = await api('/api/painel/peso-tiny').catch((e) => (aviso('erro', esc(e.message)), null));
+    if (!r) return;
+    pesoItens = r.itens;
+    desenharPeso();
+    $('pt-msg').innerHTML = [
+      r.sincronizando ? '<div class="msg msg-info">A sincronização está rodando. Dá para olhar, mas só dá para gravar quando ela terminar.</div>' : '',
+      r.variacoes ? `<div class="msg msg-info">${r.variacoes} variação(ões) (cor, medida) também têm diferença, mas ficam de fora por enquanto: ajuste no produto pai, direto no Tiny.</div>` : '',
+    ].join('');
+    $('pt-hist').innerHTML = r.historico.length
+      ? `<table class="tabela"><thead><tr><th>Quando</th><th>Quem</th><th>Código</th><th>O que mudou</th></tr></thead><tbody>${r.historico.map((h) => `<tr><td>${quando(h.em)}</td><td>${esc(h.quem)}</td><td>${esc(h.codigo)}</td><td>${h.campos.map((c) => `${NOME_CAMPO[c.campo]}: ${fmtCampo(c.campo, c.tiny)} → ${fmtCampo(c.campo, c.ml)}`).join('<br>')}${h.alterados ? `<br><span class="tag tag-nao">o Tiny mudou também: ${esc(h.alterados.join(', '))}</span>` : ''}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="muted" style="margin:0">Nada gravado ainda.</p>';
+  }
+  function desenharPeso() {
+    const soVazios = $('pt-so-vazios').checked;
+    const lista = soVazios ? pesoItens.filter((i) => i.campos.every((c) => c.acao === 'preencher')) : pesoItens;
+    const preencher = pesoItens.filter((i) => i.campos.some((c) => c.acao === 'preencher')).length;
+    const corrigir = pesoItens.filter((i) => i.campos.some((c) => c.acao === 'corrigir')).length;
+    $('pt-total').textContent = `${pesoItens.length} produto(s): ${preencher} com campo vazio no Tiny, ${corrigir} com valor diferente`;
+    $('n-peso').textContent = pesoItens.length ? String(pesoItens.length) : '';
+    $('pt-todos').checked = false;
+    $('pt-lista').innerHTML = lista.length
+      ? lista.map((i) => `<tr><td><input type="checkbox" data-pt="${esc(i.id)}" aria-label="Marcar ${esc(i.codigo)}"></td><td>${esc(i.codigo)}</td><td>${esc(i.nome)}<br><a class="muted" href="https://produto.mercadolivre.com.br/${esc(i.itemId.replace(/^MLB/, 'MLB-'))}" target="_blank" rel="noopener">${esc(i.itemId)}</a></td>
+          <td>${i.campos.map((c) => `${NOME_CAMPO[c.campo]}: ${fmtCampo(c.campo, c.tiny)}`).join('<br>')}</td>
+          <td>${i.campos.map((c) => `${NOME_CAMPO[c.campo]}: <strong>${fmtCampo(c.campo, c.ml)}</strong>${c.acao === 'corrigir' ? ' <span class="muted">(corrige)</span>' : ' <span class="muted">(preenche)</span>'}`).join('<br>')}</td></tr>`).join('')
+      : '<tr><td colspan="5" class="muted">Nenhuma diferença: o Tiny já tem o mesmo peso e as mesmas medidas dos anúncios (ou os anúncios ainda não informam). Se acabou de implantar, rode uma sincronização.</td></tr>';
+  }
+  $('pt-so-vazios')?.addEventListener('change', desenharPeso);
+  $('pt-todos')?.addEventListener('change', (e) => document.querySelectorAll('[data-pt]').forEach((c) => (c.checked = e.target.checked)));
+  $('pt-gravar')?.addEventListener('click', async () => {
+    const ids = [...document.querySelectorAll('[data-pt]:checked')].map((c) => c.dataset.pt);
+    if (!ids.length) return aviso('erro', 'Marque pelo menos um produto.');
+    const botao = $('pt-gravar');
+    botao.disabled = true;
+    const ok = [];
+    const erros = [];
+    let parou = false;
+    try {
+      for (let i = 0; i < ids.length && !parou; i += 10) {
+        botao.textContent = `Gravando ${Math.min(i + 10, ids.length)} de ${ids.length}...`;
+        const r = await api('/api/painel/peso-tiny/gravar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids.slice(i, i + 10) }) });
+        for (const x of r.resultados) (x.ok ? ok : erros).push(x);
+        if (r.resultados.some((x) => x.alterados?.length)) parou = true;
+      }
+      aviso(erros.length ? 'erro' : 'ok', `${ok.length} produto(s) gravado(s) no Tiny.${erros.length ? `<br>${erros.length} com problema:<br>${erros.map((x) => `${esc(x.codigo)}: ${esc(x.erro)}`).join('<br>')}` : ''}`);
+    } catch (e) {
+      aviso('erro', `${ok.length ? `${ok.length} gravado(s) antes do erro. ` : ''}${esc(e.message)}`);
+    } finally {
+      botao.disabled = false;
+      botao.textContent = 'Gravar no Tiny';
+      pesoTinyAba();
+    }
+  });
+
   async function usuariosAba() {
     const r = await api('/api/painel/usuarios').catch((e) => (aviso('erro', esc(e.message)), null));
     if (!r) return;
