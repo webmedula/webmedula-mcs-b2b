@@ -403,12 +403,20 @@ ${s.totais.frete ? `<div>Peso no frete: <strong>${s.totais.frete.pesoDoMl}</stro
     $('n-peso').textContent = pesoItens.length ? String(pesoItens.length) : '';
     $('pt-todos').checked = false;
     $('pt-lista').innerHTML = lista.length
-      ? lista.map((i) => `<tr><td><input type="checkbox" data-pt="${esc(i.id)}" aria-label="Marcar ${esc(i.codigo)}"></td><td>${esc(i.codigo)}</td><td>${esc(i.nome)}<br><a class="muted" href="https://produto.mercadolivre.com.br/${esc(i.itemId.replace(/^MLB/, 'MLB-'))}" target="_blank" rel="noopener">${esc(i.itemId)}</a></td>
+      ? lista.map((i) => `<tr><td><input type="checkbox" data-pt="${esc(i.id)}" aria-label="Marcar ${esc(i.codigo)}"></td><td>${esc(i.codigo)}</td><td>${esc(i.nome)}<br><a class="muted" href="https://produto.mercadolivre.com.br/${esc(i.itemId.replace(/^MLB/, 'MLB-'))}" target="_blank" rel="noopener">${esc(i.itemId)}</a> · <button type="button" class="btn-link" data-ptx="${esc(i.id)}" style="background:none;border:0;padding:0;color:var(--tinta);text-decoration:underline;cursor:pointer;font:inherit">Raio-x</button><pre data-ptx-out="${esc(i.id)}" hidden style="white-space:pre-wrap;font-size:.75rem;max-width:520px;margin:6px 0 0"></pre></td>
           <td>${i.campos.map((c) => `${NOME_CAMPO[c.campo]}: ${fmtCampo(c.campo, c.tiny)}`).join('<br>')}</td>
           <td>${i.campos.map((c) => `${NOME_CAMPO[c.campo]}: <strong>${fmtCampo(c.campo, c.ml)}</strong>${c.acao === 'corrigir' ? ' <span class="muted">(corrige)</span>' : ' <span class="muted">(preenche)</span>'}`).join('<br>')}</td></tr>`).join('')
       : '<tr><td colspan="5" class="muted">Nenhuma diferença: o Tiny já tem o mesmo peso e as mesmas medidas dos anúncios (ou os anúncios ainda não informam). Se acabou de implantar, rode uma sincronização.</td></tr>';
   }
   $('pt-so-vazios')?.addEventListener('change', desenharPeso);
+  $('pt-lista')?.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ptx]');
+    if (!b) return;
+    const out = document.querySelector(`[data-ptx-out="${CSS.escape(b.dataset.ptx)}"]`);
+    out.hidden = false;
+    out.textContent = 'Lendo no Tiny...';
+    try { out.textContent = JSON.stringify(await api(`/api/painel/peso-tiny/raio-x/${encodeURIComponent(b.dataset.ptx)}`), null, 2); } catch (err) { out.textContent = err.message; }
+  });
   $('pt-todos')?.addEventListener('change', (e) => document.querySelectorAll('[data-pt]').forEach((c) => (c.checked = e.target.checked)));
   $('pt-gravar')?.addEventListener('click', async () => {
     const ids = [...document.querySelectorAll('[data-pt]:checked')].map((c) => c.dataset.pt);

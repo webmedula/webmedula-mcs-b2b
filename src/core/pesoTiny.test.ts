@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'b2b-peso-'));
 
-const { camposAlterados, corpoDoPut, diferencasDePeso, gravarUm, historicoPeso, mudancasDe } = await import('./pesoTiny');
+const { camposAlterados, corpoDoPut, diferencasDePeso, explicarErro, gravarUm, historicoPeso, mudancasDe, paiDoBruto } = await import('./pesoTiny');
 const { salvarProdutos, todosProdutos } = await import('./store');
 
 const produto = (id: string, extra: Record<string, unknown> = {}) =>
@@ -55,11 +55,12 @@ describe('diferencasDePeso e gravarUm', () => {
     const tiny = { sku: 'C1', descricao: 'Produto 1', dimensoes: { pesoBruto: null, altura: 10, largura: 25, comprimento: 30 } };
     const r = await gravarUm('1', 'Teste', {
       ler: async () => (puts.length ? { ...tiny, dimensoes: { ...tiny.dimensoes, pesoBruto: 0.5 } } : tiny),
-      put: async (id, corpo) => puts.push({ id, corpo }),
+      put: async (caminho, corpo) => puts.push({ caminho, corpo }),
     });
     expect(r.ok).toBe(true);
     expect(r.campos?.map((c) => c.campo)).toEqual(['pesoBruto']);
     expect(puts).toHaveLength(1);
+    expect(puts[0].caminho).toBe('/produtos/1');
     expect((puts[0].corpo as any).dimensoes).toEqual({ pesoBruto: 0.5, altura: 10, largura: 25, comprimento: 30 });
     expect(todosProdutos().find((p) => p.id === '1')?.pesoBruto).toBe(0.5);
     expect(historicoPeso()[0].codigo).toBe('C1');
@@ -81,5 +82,28 @@ describe('diferencasDePeso e gravarUm', () => {
     salvarProdutos([produto('2', { paiId: '9' })]);
     const r = await gravarUm('2', 'Teste', { ler: async () => ({}), put: async () => { throw new Error('nao devia gravar'); } });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('v51: variacao pelo pai e erro explicado', () => {
+  it('cadastro com pai grava em /produtos/{pai}/variacoes/{id}, sem descricao', async () => {
+    salvarProdutos([produto('5')]);
+    const puts: any[] = [];
+    const tiny = { sku: 'C5', descricao: 'Produto 5 Preto', produtoPai: { id: 99 }, dimensoes: { pesoBruto: null, altura: 10, largura: 25, comprimento: 30 } };
+    const r = await gravarUm('5', 'Teste', { ler: async () => tiny, put: async (caminho, corpo) => puts.push({ caminho, corpo }) });
+    expect(r.ok).toBe(true);
+    expect(puts[0].caminho).toBe('/produtos/99/variacoes/5');
+    expect(puts[0].corpo.descricao).toBeUndefined();
+    expect(paiDoBruto({ idProdutoPai: 7 })).toBe('7');
+    expect(paiDoBruto({ sku: 'X' })).toBeNull();
+  });
+
+  it('erro diz o passo e o HTTP', async () => {
+    salvarProdutos([produto('6')]);
+    const e404 = Object.assign(new Error('Produto não encontrado'), { status: 404 });
+    const r = await gravarUm('6', 'Teste', { ler: async () => ({ sku: 'C6', descricao: 'P6', dimensoes: {} }), put: async () => { throw e404; } });
+    expect(r.erro).toContain('ao gravar no Tiny');
+    expect(r.erro).toContain('HTTP 404');
+    expect(explicarErro('ler', Object.assign(new Error('x'), { status: 403 }))).toContain('reconectar');
   });
 });
