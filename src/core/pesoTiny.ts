@@ -120,6 +120,23 @@ export function camposAlterados(antes: any, depois: any): string[] {
   return VIGIADOS.filter(([, f]) => norm(f(a)) !== norm(f(d))).map(([nome]) => nome);
 }
 
+/** v51: id do produto pai quando o cadastro lido e de uma variacao (o Tiny so aceita gravar a variacao pelo pai). */
+export function paiDoBruto(bruto: any): string | null {
+  const p = bruto?.produto ?? bruto ?? {};
+  const v = p.produtoPai?.id ?? p.pai?.id ?? p.idProdutoPai ?? p.idPai ?? p.produtoPaiId ?? null;
+  return v != null && String(v).trim() ? String(v) : null;
+}
+
+/** v51: diz em que passo falhou e o codigo HTTP, para entender recusas como "Produto nao encontrado". */
+export function explicarErro(passo: 'ler' | 'gravar', err: unknown): string {
+  const status = (err as { status?: number })?.status;
+  const msg = (err as Error)?.message ?? String(err);
+  const onde = passo === 'ler' ? 'ao ler o produto no Tiny' : 'ao gravar no Tiny';
+  if (status === 403 || /permiss/i.test(msg)) return `O Tiny recusou ${onde} (HTTP 403: ${msg}). Falta a permissão de escrita em Produtos no app do site no Tiny, ou falta reconectar o Tiny no painel depois de dar a permissão.`;
+  if (status === 404) return `O Tiny respondeu "${msg}" ${onde} (HTTP 404). Use "Raio-x" na linha do produto para ver o cadastro que o Tiny devolve.`;
+  return `Erro ${onde}${status ? ` (HTTP ${status})` : ''}: ${msg}`;
+}
+
 export interface RegistroPeso {
   em: string;
   quem: string;
@@ -159,14 +176,15 @@ export interface ResultadoGravacao {
 export async function gravarUm(
   id: string,
   quem: string,
-  deps: { ler?: (id: string) => Promise<any>; put?: (id: string, corpo: unknown) => Promise<unknown> } = {},
+  deps: { ler?: (id: string) => Promise<any>; put?: (caminho: string, corpo: unknown) => Promise<unknown> } = {},
 ): Promise<ResultadoGravacao> {
   const ler = deps.ler ?? lerProdutoBruto;
-  const put = deps.put ?? ((pid: string, corpo: unknown) => tinyRequest('PUT', `/produtos/${encodeURIComponent(pid)}`, { body: corpo }));
+  const put = deps.put ?? ((caminho: string, corpo: unknown) => tinyRequest('PUT', caminho, { body: corpo }));
   const p = todosProdutos().find((x) => x.id === id);
   if (!p) return { id, codigo: '', ok: false, erro: 'Produto não encontrado no site.' };
   if (p.paiId) return { id, codigo: p.codigo, ok: false, erro: 'Variação: grave no Tiny pelo produto pai (ainda não automático).' };
   if (!p.ml?.embalagem) return { id, codigo: p.codigo, ok: false, erro: 'O anúncio não tem peso nem medidas.' };
+  let passo: 'ler' | 'gravar' = 'ler';
   try {
     const bruto = await ler(id);
     const atual = bruto?.produto ?? bruto ?? {};
@@ -176,7 +194,14 @@ export async function gravarUm(
       atualizarProduto({ ...p, pesoBruto: positivo(dims.pesoBruto) ?? p.pesoBruto, altura: positivo(dims.altura) ?? p.altura, largura: positivo(dims.largura) ?? p.largura, comprimento: positivo(dims.comprimento) ?? p.comprimento });
       return { id, codigo: p.codigo, ok: true, campos: [] };
     }
-    await put(id, corpoDoPut(bruto, campos));
+    passo = 'gravar';
+    // v51: variacao (o cadastro lido aponta um pai) grava pela rota da variacao; o resto pela do produto.
+    const pai = paiDoBruto(bruto);
+    const caminho = pai ? `/produtos/${encodeURIComponent(pai)}/variacoes/${encodeURIComponent(id)}` : `/produtos/${encodeURIComponent(id)}`;
+    const corpo = corpoDoPut(bruto, campos);
+    if (pai) delete corpo.descricao;
+    await put(caminho, corpo);
+    passo = 'ler';
     const novo: ProdutoSync = { ...p };
     for (const c of campos) novo[c.campo] = c.ml;
     atualizarProduto(novo);
@@ -195,9 +220,9 @@ export async function gravarUm(
     logger.info(`[PESO TINY] ${p.codigo}: ${campos.map((c) => `${c.campo} ${c.tiny ?? 'vazio'} -> ${c.ml}`).join(', ')} (${quem})`);
     return { id, codigo: p.codigo, ok: true, campos };
   } catch (err) {
-    const msg = (err as Error).message;
-    logger.warn(`[PESO TINY] ${p.codigo}: ${msg}`);
-    return { id, codigo: p.codigo, ok: false, erro: /403|permiss/i.test(msg) ? `O Tiny recusou (${msg}). Falta a permissão de escrita em Produtos no app do site no Tiny.` : msg };
+    const erro = explicarErro(passo, err);
+    logger.warn(`[PESO TINY] ${p.codigo} (id ${id}): ${erro}`);
+    return { id, codigo: p.codigo, ok: false, erro };
   }
 }
 
@@ -211,4 +236,17 @@ export async function gravarVarios(ids: string[], quem: string): Promise<{ resul
     if (r.alterados?.length) break;
   }
   return { resultados };
+}
+
+/** v51: o que o Tiny devolve hoje para o produto (so os campos que importam aqui), para conferir uma recusa. */
+export async function raioXPeso(id: string, ler: (id: string) => Promise<any> = lerProdutoBruto): Promise<Record<string, unknown>> {
+  const p = todosProdutos().find((x) => x.id === id);
+  const base = { id, codigo: p?.codigo ?? null, tipoNoSite: p?.tipo ?? null, paiNoSite: p?.paiId ?? null, anuncio: p?.ml?.itemId ?? null, embalagemDoAnuncio: p?.ml?.embalagem ?? null };
+  try {
+    const bruto = await ler(id);
+    const t = bruto?.produto ?? bruto ?? {};
+    return { ...base, tiny: { id: t.id ?? null, sku: t.sku ?? t.codigo ?? null, descricao: t.descricao ?? null, tipo: t.tipo ?? null, situacao: t.situacao ?? null, pai: paiDoBruto(bruto), dimensoes: t.dimensoes ?? null, campos: Object.keys(t) } };
+  } catch (err) {
+    return { ...base, erro: explicarErro('ler', err) };
+  }
 }
