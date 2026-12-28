@@ -75,6 +75,10 @@ Depois da primeira resposta da IA, o chat mostra um cartão opcional com nome, W
 - **Empresa (marcou "Compro para empresa" e informou o CNPJ):** entra como cadastro pendente na aba **Cadastros**, com a consulta à Receita, igual ao formulário de `/cadastro`.
 - Os dois avisam a equipe no Telegram, se `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` estiverem preenchidos.
 
+## Peso e medidas do ML no Tiny (v50)
+
+Aba **Peso do ML no Tiny** no painel (só administrador): lista os produtos cujo peso ou medida da embalagem no anúncio do Mercado Livre está vazio ou diferente no cadastro do Tiny. Os produtos marcados são gravados no Tiny (`PUT /produtos/{id}`), só nos campos mostrados. Antes de gravar, o sistema lê o Tiny de novo; depois, relê e confere que nenhum outro campo mudou. Se mudou, para tudo e avisa. Precisa da permissão de **escrita em Produtos** no app do site no Tiny. Variações (cor, medida) ficam de fora. Histórico (com o cadastro de antes) em `data/peso-tiny.json`.
+
 ## Anúncios do Mercado Livre (fotos, categoria e descrição)
 
 No Tiny da MCS, as fotos, a árvore de categoria e a descrição completa ficam no anúncio do Mercado Livre, não no cadastro do produto. O portal pede esses dados ao analytics (ml-analytics, rota `/api/vitrine-b2b/anuncios`) e casa pelo SKU.

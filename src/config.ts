@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v49 (2026-12-28)',
+  appVersion: 'v50 (2026-12-28)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -159,6 +159,8 @@ export const config = {
   variacoesPath: path.join(dataDir, 'tiny-variacoes.json'),
   escolhasPath: path.join(dataDir, 'escolhas.json'),
   precosPath: path.join(dataDir, 'precos.json'),
+  /** v50: historico do peso e das medidas gravados no Tiny a partir do anuncio do ML. */
+  pesoTinyPath: path.join(dataDir, 'peso-tiny.json'),
   usuariosPath: path.join(dataDir, 'usuarios.json'),
   /** v24: opcionais. Com eles o site mostra o aviso de cookies e so carrega os dois depois do aceite. */
   ga4Id: /^G-[A-Z0-9]{4,20}$/.test((process.env.GA4_ID || '').trim()) ? (process.env.GA4_ID || '').trim() : '',

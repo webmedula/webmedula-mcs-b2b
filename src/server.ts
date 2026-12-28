@@ -30,6 +30,7 @@ import { registrarVisita, resumoVisitas } from './core/visitas';
 import { escolher, listaParaEscolher } from './core/escolher';
 import { aplicarCupom, hojeBr, lerRegras, normalizarRegras, salvarRegras, slugDep } from './core/precos';
 import { departamentoDe, medidasDoProduto, precoDoSite } from './core/catalogo';
+import { diferencasDePeso, gravarVarios, historicoPeso, variacoesComDiferenca } from './core/pesoTiny';
 import { anunciosFora } from './core/anunciosFora';
 import { alterarUsuario, apagarUsuario, criarUsuario, entrar, ErroUsuario, listarUsuarios, quemE, sairDaSessao, type QuemEntrou } from './core/usuarios';
 import { anunciosLigados, lerAnunciosCompleto } from './ml/anuncios';
@@ -636,6 +637,24 @@ export async function buildServer() {
       ...raioX(todosProdutos()),
       regras: { tiposOcultos: config.tiposOcultos, nomesOcultos: config.nomesOcultos, codigosPermitidos: config.codigosPermitidos, categorias: config.categoriasPermitidas },
     }));
+
+    // v50: peso e medidas do anuncio do ML -> cadastro do Tiny (previa + gravar o que ele marcar). So administrador.
+    painel.get('/api/painel/peso-tiny', { preHandler: exigirGerente }, async () => ({
+      itens: diferencasDePeso(),
+      variacoes: variacoesComDiferenca(),
+      historico: historicoPeso(30).map(({ antes: _a, ...r }) => r),
+      sincronizando: !!lerEstado().rodando,
+    }));
+    painel.post('/api/painel/peso-tiny/gravar', { preHandler: exigirGerente }, async (req, reply) => {
+      const ids = (req.body as { ids?: unknown })?.ids;
+      if (!Array.isArray(ids) || !ids.length || !ids.every((x) => typeof x === 'string')) return reply.code(400).send({ erro: 'Marque pelo menos um produto.' });
+      if (!getAuthStatus().authenticated) return reply.code(400).send({ erro: 'O Tiny não está conectado.' });
+      try {
+        return await gravarVarios(ids as string[], (quemPorPedido.get(req) ?? DONO).nome);
+      } catch (err) {
+        return reply.code(409).send({ erro: (err as Error).message });
+      }
+    });
 
     // v29: anuncios ativos do ML que nao viraram produto no site, com o motivo.
     painel.get('/api/painel/anuncios-fora', async (_req, reply) => {
