@@ -15,6 +15,8 @@ export interface ProdutoSync {
   /** Preco de venda do cadastro do Tiny. Usado no site quando o produto nao tem anuncio no Mercado Livre. */
   precoTiny?: number | null;
   pesoBruto: number | null;
+  /** v53: peso liquido do cadastro do Tiny (so para levar o peso do ML ao Tiny; o frete usa o bruto). */
+  pesoLiquido?: number | null;
   altura: number | null;
   largura: number | null;
   comprimento: number | null;

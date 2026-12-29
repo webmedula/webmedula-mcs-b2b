@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v52 (2026-12-29)',
+  appVersion: 'v53 (2026-12-29)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */
@@ -69,6 +69,8 @@ export const config = {
   tituloMl: (process.env.B2B_TITULO_ML || 'true').toLowerCase() !== 'false',
   /** v49: peso e medidas do frete saem do anuncio do ML (o Tiny so completa o que faltar). B2B_MEDIDAS_ML=false volta a usar so o Tiny. */
   medidasMl: (process.env.B2B_MEDIDAS_ML || 'true').toLowerCase() !== 'false',
+  /** v53: ao gravar o peso do ML no Tiny, grava tambem o peso liquido (mesmo valor). */
+  pesoLiquidoTiny: (process.env.B2B_PESO_LIQUIDO_TINY || 'true').toLowerCase() !== 'false',
   /** Categorias de primeiro nivel grandes demais, que o menu abre no segundo nivel. */
   categoriasAbrir: lista(process.env.B2B_CATEGORIAS_ABRIR || 'Acessórios para Veículos'),
 

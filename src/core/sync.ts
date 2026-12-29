@@ -18,7 +18,7 @@ import type { ProdutoSync } from './tipos';
 
 const MAX_IMAGENS = 6;
 /** Aumente quando mudar a leitura do detalhe: os produtos gravados por versao antiga sao lidos de novo. */
-export const DETALHE_VERSAO = 4;
+export const DETALHE_VERSAO = 5;
 const MAX_BYTES_IMAGEM = 6 * 1024 * 1024;
 
 function agoraIso(): string {
@@ -70,6 +70,7 @@ function mesclar(antigo: ProdutoSync | undefined, d: ProdutoTinyDetalhe): Produt
     categoria: d.categoria,
     precoTiny: d.preco,
     pesoBruto: d.pesoBruto,
+    pesoLiquido: d.pesoLiquido,
     altura: d.altura,
     largura: d.largura,
     comprimento: d.comprimento,
