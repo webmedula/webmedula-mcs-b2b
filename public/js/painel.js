@@ -391,7 +391,7 @@ ${s.totais.frete ? `<div>Peso no frete: <strong>${s.totais.frete.pesoDoMl}</stro
       r.variacoes ? `<div class="msg msg-info">${r.variacoes} variação(ões) (cor, medida) também têm diferença, mas ficam de fora por enquanto: ajuste no produto pai, direto no Tiny.</div>` : '',
     ].join('');
     $('pt-hist').innerHTML = r.historico.length
-      ? `<table class="tabela"><thead><tr><th>Quando</th><th>Quem</th><th>Código</th><th>O que mudou</th></tr></thead><tbody>${r.historico.map((h) => `<tr><td>${quando(h.em)}</td><td>${esc(h.quem)}</td><td>${esc(h.codigo)}</td><td>${h.campos.map((c) => `${NOME_CAMPO[c.campo]}: ${fmtCampo(c.campo, c.tiny)} → ${fmtCampo(c.campo, c.ml)}`).join('<br>')}${h.alterados ? `<br><span class="tag tag-nao">o Tiny mudou também: ${esc(h.alterados.join(', '))}</span>` : ''}</td></tr>`).join('')}</tbody></table>`
+      ? `<table class="tabela"><thead><tr><th>Quando</th><th>Quem</th><th>Código</th><th>O que mudou</th></tr></thead><tbody>${r.historico.map((h) => `<tr><td>${quando(h.em)}</td><td>${esc(h.quem)}</td><td>${esc(h.codigo)}</td><td>${h.campos.map((c) => `${NOME_CAMPO[c.campo]}: ${fmtCampo(c.campo, c.tiny)} → ${fmtCampo(c.campo, c.ml)}`).join('<br>')}${h.alterados ? `<br><span class="tag tag-nao">o Tiny mudou também: ${esc(h.alterados.join(', '))}</span>` : ''}${h.naoAplicados ? `<br><span class="tag tag-nao">o Tiny aceitou mas não mudou: ${esc(h.naoAplicados.map((c) => NOME_CAMPO[c]).join(', '))}</span>` : h.semConferencia ? '<br><span class="muted">não deu para conferir</span>' : h.alterados ? '' : '<br><span class="muted">conferido no Tiny</span>'}</td></tr>`).join('')}</tbody></table>`
       : '<p class="muted" style="margin:0">Nada gravado ainda.</p>';
   }
   function desenharPeso() {

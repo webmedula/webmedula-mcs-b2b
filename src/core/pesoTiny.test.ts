@@ -90,7 +90,7 @@ describe('v51: variacao pelo pai e erro explicado', () => {
     salvarProdutos([produto('5')]);
     const puts: any[] = [];
     const tiny = { sku: 'C5', descricao: 'Produto 5 Preto', produtoPai: { id: 99 }, dimensoes: { pesoBruto: null, altura: 10, largura: 25, comprimento: 30 } };
-    const r = await gravarUm('5', 'Teste', { ler: async () => tiny, put: async (caminho, corpo) => puts.push({ caminho, corpo }) });
+    const r = await gravarUm('5', 'Teste', { ler: async () => (puts.length ? { ...tiny, dimensoes: puts[0].corpo.dimensoes } : tiny), put: async (caminho, corpo) => puts.push({ caminho, corpo }) });
     expect(r.ok).toBe(true);
     expect(puts[0].caminho).toBe('/produtos/99/variacoes/5');
     expect(puts[0].corpo.descricao).toBeUndefined();
@@ -105,5 +105,17 @@ describe('v51: variacao pelo pai e erro explicado', () => {
     expect(r.erro).toContain('ao gravar no Tiny');
     expect(r.erro).toContain('HTTP 404');
     expect(explicarErro('ler', Object.assign(new Error('x'), { status: 403 }))).toContain('reconectar');
+  });
+});
+
+describe('v52: confere se o Tiny aplicou', () => {
+  it('Tiny responde 204 mas o peso continua igual: avisa e a copia local fica com o valor real', async () => {
+    salvarProdutos([produto('7')]);
+    const tiny = { sku: 'C7', descricao: 'P7', tipo: 'K', dimensoes: { pesoBruto: 0.028, altura: 10, largura: 20, comprimento: 30 } };
+    const r = await gravarUm('7', 'Teste', { ler: async () => tiny, put: async () => undefined });
+    expect(r.ok).toBe(false);
+    expect(r.naoAplicados).toEqual(['pesoBruto', 'largura']);
+    expect(r.erro).toContain('tipo do produto no Tiny: K');
+    expect(todosProdutos().find((p) => p.id === '7')?.pesoBruto).toBe(0.028);
   });
 });
