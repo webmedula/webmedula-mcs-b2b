@@ -77,7 +77,7 @@ Depois da primeira resposta da IA, o chat mostra um cartão opcional com nome, W
 
 ## Peso e medidas do ML no Tiny (v50)
 
-Aba **Peso do ML no Tiny** no painel (só administrador): lista os produtos cujo peso ou medida da embalagem no anúncio do Mercado Livre está vazio ou diferente no cadastro do Tiny. Os produtos marcados são gravados no Tiny (`PUT /produtos/{id}`), só nos campos mostrados. Antes de gravar, o sistema lê o Tiny de novo; depois, relê e confere que nenhum outro campo mudou. Se mudou, para tudo e avisa. Precisa da permissão de **escrita em Produtos** no app do site no Tiny. Variações (cor, medida) ficam de fora. Histórico (com o cadastro de antes) em `data/peso-tiny.json`.
+Aba **Peso do ML no Tiny** no painel (só administrador): lista os produtos cujo peso ou medida da embalagem no anúncio do Mercado Livre está vazio ou diferente no cadastro do Tiny. Os produtos marcados são gravados no Tiny (`PUT /produtos/{id}`), só nos campos mostrados. Antes de gravar, o sistema lê o Tiny de novo; depois, relê e confere que nenhum outro campo mudou. Se mudou, para tudo e avisa. Precisa da permissão de **escrita em Produtos** no app do site no Tiny. Variações (cor, medida) ficam de fora. Histórico (com o cadastro de antes) em `data/peso-tiny.json`. Desde a v53 o peso líquido recebe o mesmo peso do anúncio (`B2B_PESO_LIQUIDO_TINY=false` desliga); o frete usa só o bruto.
 
 ## Anúncios do Mercado Livre (fotos, categoria e descrição)
 

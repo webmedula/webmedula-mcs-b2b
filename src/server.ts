@@ -30,6 +30,7 @@ import { registrarVisita, resumoVisitas } from './core/visitas';
 import { escolher, listaParaEscolher } from './core/escolher';
 import { aplicarCupom, hojeBr, lerRegras, normalizarRegras, salvarRegras, slugDep } from './core/precos';
 import { departamentoDe, medidasDoProduto, precoDoSite } from './core/catalogo';
+import { NOVIDADES } from './core/novidades';
 import { diferencasDePeso, gravarVarios, historicoPeso, raioXPeso, variacoesComDiferenca } from './core/pesoTiny';
 import { anunciosFora } from './core/anunciosFora';
 import { alterarUsuario, apagarUsuario, criarUsuario, entrar, ErroUsuario, listarUsuarios, quemE, sairDaSessao, type QuemEntrou } from './core/usuarios';
@@ -673,6 +674,7 @@ export async function buildServer() {
       const eu = quemPorPedido.get(req) ?? DONO;
       return {
         versao: config.appVersion,
+        novidades: NOVIDADES.slice(0, 5),
         eu: { nome: eu.nome, papel: eu.papel, principal: eu.id === null },
         tiny: getAuthStatus(),
         sync: { ...lerEstado(), foraIds: undefined },

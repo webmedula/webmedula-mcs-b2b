@@ -92,6 +92,7 @@
   // ---------- Visão geral ----------
   let relogio = null;
   let versaoDaTela = null;
+  fetch('/api/site').then((r) => r.json()).then((d) => { if (d?.versao && !$('versao-topo').textContent) $('versao-topo').textContent = d.versao; }).catch(() => {});
   async function geral() {
     const s = await api('/api/painel/status').catch((e) => (aviso('erro', esc(e.message)), null));
     if (!s) return;
@@ -103,6 +104,7 @@
     // O servidor foi atualizado com esta aba aberta: recarrega para pegar a tela nova.
     if (versaoDaTela && s.versao !== versaoDaTela) { location.reload(); return; }
     versaoDaTela = s.versao;
+    $('versao-topo').textContent = s.versao;
     const t = s.tiny.authenticated;
     const sy = s.sync;
     document.querySelector('[data-painel="geral"]').innerHTML = `
@@ -153,6 +155,7 @@ ${s.totais.frete ? `<div>Peso no frete: <strong>${s.totais.frete.pesoDoMl}</stro
         <div id="anfora-saida" hidden></div>
         <pre id="amostra-saida" hidden style="margin:0;max-height:360px;overflow:auto;background:#f6f7f7;border:1px solid #e3e5e8;border-radius:8px;padding:12px;font-size:.8rem;white-space:pre-wrap;word-break:break-all"></pre>
         <p class="muted" style="margin:0;font-size:.88rem">O portal só lê o Tiny. Regras: ${s.regras.visibilidade === 'manual' ? 'só aparecem produtos ligados aqui' : 'todo produto ativo aparece, salvo os que você desligar'}${s.regras.categorias.length ? `; categorias: ${esc(s.regras.categorias.join(', '))}` : ''}; estoque mostrado em ${s.regras.estoqueExibicao === 'numero' ? 'número' : 'faixas'}. Versão ${esc(s.versao)}.</p>
+        ${(s.novidades || []).length ? `<div class="form-caixa" style="margin-top:16px"><h3 style="margin:0 0 8px">Novidades das últimas versões</h3>${s.novidades.map((n) => `<div style="margin:0 0 8px"><strong>${esc(n.versao)}</strong> <span class="muted">(${esc(n.data.split('-').reverse().join('/'))})</span><ul style="margin:4px 0 0 18px;padding:0">${n.itens.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}
       </div>`;
     $('conectar').onclick = async () => {
       try { const r = await api('/api/painel/tiny/login-url', { method: 'POST' }); location.href = r.url; } catch (e) { aviso('erro', esc(e.message)); }
@@ -378,9 +381,19 @@ ${s.totais.frete ? `<div>Peso no frete: <strong>${s.totais.frete.pesoDoMl}</stro
   }
   // ---------- Usuários (v30) ----------
   // ---------- v50: peso e medidas do ML no Tiny ----------
-  const NOME_CAMPO = { pesoBruto: 'Peso', altura: 'Altura', largura: 'Largura', comprimento: 'Comprimento' };
-  const fmtCampo = (campo, v) => (v == null ? '<span class="tag tag-nao">vazio</span>' : campo === 'pesoBruto' ? `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg` : `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} cm`);
+  const NOME_CAMPO = { pesoBruto: 'Peso bruto', pesoLiquido: 'Peso líquido', altura: 'Altura', largura: 'Largura', comprimento: 'Comprimento' };
+  const fmtCampo = (campo, v) => (v == null ? '<span class="tag tag-nao">vazio</span>' : campo === 'pesoBruto' || campo === 'pesoLiquido' ? `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} kg` : `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} cm`);
   let pesoItens = [];
+  let ultimoResumo = [];
+  function mostrarResumo() {
+    if (!ultimoResumo.length) return;
+    const linhas = ultimoResumo.map((x) => {
+      const mud = (x.campos || []).map((c) => `${NOME_CAMPO[c.campo]}: ${fmtCampo(c.campo, c.tiny)} → ${fmtCampo(c.campo, c.ml)}`).join('<br>') || '<span class="muted">já estava igual no Tiny</span>';
+      const sit = x.ok ? '<span class="tag tag-sim">conferido no Tiny</span>' : `<span class="tag tag-nao">problema</span><br><span style="font-size:.85rem">${esc(x.erro || '')}</span>`;
+      return `<tr><td>${esc(x.codigo)}</td><td>${mud}</td><td>${sit}</td></tr>`;
+    }).join('');
+    $('pt-msg').insertAdjacentHTML('afterbegin', `<div class="form-caixa" style="margin:0 0 12px"><h3 style="margin:0 0 8px">O que foi feito agora</h3><div style="overflow-x:auto"><table class="tabela"><thead><tr><th>Código</th><th>Antes → depois</th><th>Resultado</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`);
+  }
   async function pesoTinyAba() {
     const r = await api('/api/painel/peso-tiny').catch((e) => (aviso('erro', esc(e.message)), null));
     if (!r) return;
@@ -433,13 +446,15 @@ ${s.totais.frete ? `<div>Peso no frete: <strong>${s.totais.frete.pesoDoMl}</stro
         for (const x of r.resultados) (x.ok ? ok : erros).push(x);
         if (r.resultados.some((x) => x.alterados?.length)) parou = true;
       }
-      aviso(erros.length ? 'erro' : 'ok', `${ok.length} produto(s) gravado(s) no Tiny.${erros.length ? `<br>${erros.length} com problema:<br>${erros.map((x) => `${esc(x.codigo)}: ${esc(x.erro)}`).join('<br>')}` : ''}`);
+      aviso(erros.length ? 'erro' : 'ok', `${ok.length} produto(s) gravado(s) e conferido(s) no Tiny${erros.length ? `, ${erros.length} com problema` : ''}. O resumo está logo abaixo.`);
+      ultimoResumo = [...ok, ...erros];
     } catch (e) {
       aviso('erro', `${ok.length ? `${ok.length} gravado(s) antes do erro. ` : ''}${esc(e.message)}`);
     } finally {
       botao.disabled = false;
       botao.textContent = 'Gravar no Tiny';
-      pesoTinyAba();
+      await pesoTinyAba();
+      mostrarResumo();
     }
   });
 

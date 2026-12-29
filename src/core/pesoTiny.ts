@@ -13,10 +13,12 @@ import type { ProdutoSync } from './tipos';
  * So grava o que ele marcar na previa do painel. Variacoes (cor, medida) ficam de fora nesta versao.
  */
 
-export type CampoMedida = 'pesoBruto' | 'altura' | 'largura' | 'comprimento';
-export const CAMPOS: CampoMedida[] = ['pesoBruto', 'altura', 'largura', 'comprimento'];
+export type CampoMedida = 'pesoBruto' | 'pesoLiquido' | 'altura' | 'largura' | 'comprimento';
+/** v53: o peso liquido recebe o mesmo peso do anuncio (o ML so informa um peso); desliga com B2B_PESO_LIQUIDO_TINY=false. */
+export const camposAtivos = (): CampoMedida[] => (config.pesoLiquidoTiny ? ['pesoBruto', 'pesoLiquido', 'altura', 'largura', 'comprimento'] : ['pesoBruto', 'altura', 'largura', 'comprimento']);
 const DO_ML: Record<CampoMedida, 'pesoKg' | 'alturaCm' | 'larguraCm' | 'comprimentoCm'> = {
   pesoBruto: 'pesoKg',
+  pesoLiquido: 'pesoKg',
   altura: 'alturaCm',
   largura: 'larguraCm',
   comprimento: 'comprimentoCm',
@@ -44,7 +46,7 @@ const positivo = (v: unknown): number | null => {
 
 /** Peso com 3 casas (gramas), medidas com 1 casa (milimetros): diferenca menor que isso e igual. */
 function iguais(campo: CampoMedida, a: number, b: number): boolean {
-  const casas = campo === 'pesoBruto' ? 1000 : 10;
+  const casas = campo === 'pesoBruto' || campo === 'pesoLiquido' ? 1000 : 10;
   return Math.round(a * casas) === Math.round(b * casas);
 }
 
@@ -53,7 +55,9 @@ export function mudancasDe(tiny: Partial<Record<CampoMedida, number | null>>, ml
   const e = ml?.embalagem;
   if (!e) return [];
   const out: MudancaCampo[] = [];
-  for (const campo of CAMPOS) {
+  for (const campo of camposAtivos()) {
+    // Copia local antiga (antes da v53) nao tem o peso liquido: so a releitura no Tiny decide.
+    if (!(campo in tiny)) continue;
     const doMl = positivo(e[DO_ML[campo]]);
     if (doMl == null) continue;
     const doTiny = positivo(tiny[campo]);
@@ -109,7 +113,6 @@ const VIGIADOS: Array<[string, (p: any) => unknown]> = [
   ['categoria', (p) => p.categoria?.id],
   ['marca', (p) => p.marca?.id ?? p.marca?.nome],
   ['descrição complementar', (p) => p.descricaoComplementar],
-  ['peso líquido', (p) => (p.dimensoes ?? {}).pesoLiquido],
 ];
 
 /** O que o PUT mudou alem do peso e das medidas. Vazio = tudo certo. Funcao pura. */
@@ -137,7 +140,7 @@ export function explicarErro(passo: 'ler' | 'gravar', err: unknown): string {
   return `Erro ${onde}${status ? ` (HTTP ${status})` : ''}: ${msg}`;
 }
 
-const NOMES: Record<CampoMedida, string> = { pesoBruto: 'peso bruto', altura: 'altura', largura: 'largura', comprimento: 'comprimento' };
+const NOMES: Record<CampoMedida, string> = { pesoBruto: 'peso bruto', pesoLiquido: 'peso líquido', altura: 'altura', largura: 'largura', comprimento: 'comprimento' };
 
 /** v52: campos mandados que o Tiny NAO tem depois da gravacao (releitura). Funcao pura. */
 export function conferirAplicados(dimsDepois: Record<string, unknown>, campos: MudancaCampo[]): CampoMedida[] {
@@ -203,7 +206,7 @@ export async function gravarUm(
     const bruto = await ler(id);
     const atual = bruto?.produto ?? bruto ?? {};
     const dims = atual.dimensoes ?? atual.dimensao ?? {};
-    const campos = mudancasDe({ pesoBruto: dims.pesoBruto ?? atual.pesoBruto, altura: dims.altura, largura: dims.largura, comprimento: dims.comprimento }, p.ml);
+    const campos = mudancasDe({ pesoBruto: dims.pesoBruto ?? atual.pesoBruto, pesoLiquido: dims.pesoLiquido ?? atual.pesoLiquido ?? null, altura: dims.altura, largura: dims.largura, comprimento: dims.comprimento }, p.ml);
     if (!campos.length) {
       atualizarProduto({ ...p, pesoBruto: positivo(dims.pesoBruto) ?? p.pesoBruto, altura: positivo(dims.altura) ?? p.altura, largura: positivo(dims.largura) ?? p.largura, comprimento: positivo(dims.comprimento) ?? p.comprimento });
       return { id, codigo: p.codigo, ok: true, campos: [] };

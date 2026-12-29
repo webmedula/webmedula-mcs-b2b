@@ -39,7 +39,7 @@ describe('camposAlterados', () => {
   it('acusa quando o Tiny apaga ou muda outro campo', () => {
     const antes = { descricao: 'X', sku: 'C1', ncm: '123', precos: { preco: 10 }, dimensoes: { pesoLiquido: 0.4 } };
     expect(camposAlterados(antes, { ...antes, dimensoes: { pesoLiquido: 0.4, pesoBruto: 0.5 } })).toEqual([]);
-    expect(camposAlterados(antes, { descricao: 'X', sku: 'C1', ncm: null, precos: {}, dimensoes: {} })).toEqual(['NCM', 'preço de venda', 'peso líquido']);
+    expect(camposAlterados(antes, { descricao: 'X', sku: 'C1', ncm: null, precos: {}, dimensoes: {} })).toEqual(['NCM', 'preço de venda']);
   });
 });
 
@@ -54,14 +54,14 @@ describe('diferencasDePeso e gravarUm', () => {
     const puts: any[] = [];
     const tiny = { sku: 'C1', descricao: 'Produto 1', dimensoes: { pesoBruto: null, altura: 10, largura: 25, comprimento: 30 } };
     const r = await gravarUm('1', 'Teste', {
-      ler: async () => (puts.length ? { ...tiny, dimensoes: { ...tiny.dimensoes, pesoBruto: 0.5 } } : tiny),
+      ler: async () => (puts.length ? { ...tiny, dimensoes: { ...tiny.dimensoes, pesoBruto: 0.5, pesoLiquido: 0.5 } } : tiny),
       put: async (caminho, corpo) => puts.push({ caminho, corpo }),
     });
     expect(r.ok).toBe(true);
-    expect(r.campos?.map((c) => c.campo)).toEqual(['pesoBruto']);
+    expect(r.campos?.map((c) => c.campo)).toEqual(['pesoBruto', 'pesoLiquido']);
     expect(puts).toHaveLength(1);
     expect(puts[0].caminho).toBe('/produtos/1');
-    expect((puts[0].corpo as any).dimensoes).toEqual({ pesoBruto: 0.5, altura: 10, largura: 25, comprimento: 30 });
+    expect((puts[0].corpo as any).dimensoes).toEqual({ pesoBruto: 0.5, pesoLiquido: 0.5, altura: 10, largura: 25, comprimento: 30 });
     expect(todosProdutos().find((p) => p.id === '1')?.pesoBruto).toBe(0.5);
     expect(historicoPeso()[0].codigo).toBe('C1');
   });
@@ -114,7 +114,7 @@ describe('v52: confere se o Tiny aplicou', () => {
     const tiny = { sku: 'C7', descricao: 'P7', tipo: 'K', dimensoes: { pesoBruto: 0.028, altura: 10, largura: 20, comprimento: 30 } };
     const r = await gravarUm('7', 'Teste', { ler: async () => tiny, put: async () => undefined });
     expect(r.ok).toBe(false);
-    expect(r.naoAplicados).toEqual(['pesoBruto', 'largura']);
+    expect(r.naoAplicados).toEqual(['pesoBruto', 'pesoLiquido', 'largura']);
     expect(r.erro).toContain('tipo do produto no Tiny: K');
     expect(todosProdutos().find((p) => p.id === '7')?.pesoBruto).toBe(0.028);
   });
