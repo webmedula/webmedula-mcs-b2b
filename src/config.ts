@@ -12,7 +12,7 @@ function lista(v: string | undefined): string[] {
 
 export const config = {
   /** Versao exibida no rodape do painel e em /health (sempre vinda do servidor). */
-  appVersion: 'v51 (2026-12-28)',
+  appVersion: 'v52 (2026-12-29)',
 
   port: Number(process.env.PORT || 3010),
   /** Endereco publico do site, usado em links (ex.: https://b2b.mcs.ind.br). */

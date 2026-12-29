@@ -137,6 +137,16 @@ export function explicarErro(passo: 'ler' | 'gravar', err: unknown): string {
   return `Erro ${onde}${status ? ` (HTTP ${status})` : ''}: ${msg}`;
 }
 
+const NOMES: Record<CampoMedida, string> = { pesoBruto: 'peso bruto', altura: 'altura', largura: 'largura', comprimento: 'comprimento' };
+
+/** v52: campos mandados que o Tiny NAO tem depois da gravacao (releitura). Funcao pura. */
+export function conferirAplicados(dimsDepois: Record<string, unknown>, campos: MudancaCampo[]): CampoMedida[] {
+  return campos.filter((c) => {
+    const v = positivo(dimsDepois?.[c.campo]);
+    return v == null || !iguais(c.campo, v, c.ml);
+  }).map((c) => c.campo);
+}
+
 export interface RegistroPeso {
   em: string;
   quem: string;
@@ -147,6 +157,9 @@ export interface RegistroPeso {
   antes?: unknown;
   /** Campos que mudaram sem querer (a gravacao parou). */
   alterados?: string[];
+  /** v52: campos que o Tiny aceitou mas nao mudou (releitura). */
+  naoAplicados?: CampoMedida[];
+  semConferencia?: boolean;
 }
 
 function registrar(r: RegistroPeso): void {
@@ -167,6 +180,7 @@ export interface ResultadoGravacao {
   erro?: string;
   /** O Tiny mudou outro campo junto: parar tudo e conferir. */
   alterados?: string[];
+  naoAplicados?: CampoMedida[];
 }
 
 /**
@@ -202,22 +216,37 @@ export async function gravarUm(
     if (pai) delete corpo.descricao;
     await put(caminho, corpo);
     passo = 'ler';
-    const novo: ProdutoSync = { ...p };
-    for (const c of campos) novo[c.campo] = c.ml;
-    atualizarProduto(novo);
-    // Rele e confere que so o peso e as medidas mudaram (a API nao diz se o PUT e parcial).
-    let alterados: string[] = [];
+    // v52: rele e confere (1) que o Tiny aplicou o peso e as medidas e (2) que nada mais mudou.
+    let depois: any = null;
     try {
-      alterados = camposAlterados(bruto, await ler(id));
+      depois = await ler(id);
     } catch (err) {
       logger.warn(`[PESO TINY] ${p.codigo}: nao consegui reler para conferir: ${(err as Error).message}`);
     }
-    registrar({ em: new Date().toISOString(), quem, id, codigo: p.codigo, campos, antes: atual, ...(alterados.length ? { alterados } : {}) });
+    const dd = depois ? ((depois?.produto ?? depois)?.dimensoes ?? {}) : null;
+    const naoAplicados = dd ? conferirAplicados(dd, campos) : [];
+    const alterados = depois ? camposAlterados(bruto, depois) : [];
+    // Copia local fica com o que o Tiny tem de verdade (sem releitura, assume o que foi mandado).
+    const novo: ProdutoSync = { ...p };
+    for (const c of campos) novo[c.campo] = dd ? positivo(dd[c.campo]) : c.ml;
+    atualizarProduto(novo);
+    registrar({
+      em: new Date().toISOString(), quem, id, codigo: p.codigo, campos, antes: atual,
+      ...(alterados.length ? { alterados } : {}),
+      ...(naoAplicados.length ? { naoAplicados } : {}),
+      ...(depois ? {} : { semConferencia: true }),
+    });
     if (alterados.length) {
       logger.error(`[PESO TINY] ${p.codigo}: o Tiny mudou tambem ${alterados.join(', ')}. Gravacao parada.`);
       return { id, codigo: p.codigo, ok: false, campos, alterados, erro: `Peso gravado, mas o Tiny mudou também: ${alterados.join(', ')}. Paramos as próximas gravações. Confira esse produto no Tiny (o cadastro de antes ficou guardado no histórico).` };
     }
-    logger.info(`[PESO TINY] ${p.codigo}: ${campos.map((c) => `${c.campo} ${c.tiny ?? 'vazio'} -> ${c.ml}`).join(', ')} (${quem})`);
+    if (naoAplicados.length) {
+      const tipo = (depois?.produto ?? depois)?.tipo;
+      const nomes = naoAplicados.map((c) => NOMES[c]).join(', ');
+      logger.warn(`[PESO TINY] ${p.codigo}: Tiny aceitou (204) mas nao mudou ${nomes}. tipo=${tipo} dimensoes depois=${JSON.stringify(dd)}`);
+      return { id, codigo: p.codigo, ok: false, campos, naoAplicados, erro: `O Tiny aceitou a gravação, mas ao reler o cadastro ${nomes} continua(m) como antes${tipo ? ` (tipo do produto no Tiny: ${tipo})` : ''}. Clique em Raio-x nesta linha e me mande o print.` };
+    }
+    logger.info(`[PESO TINY] ${p.codigo}: ${campos.map((c) => `${c.campo} ${c.tiny ?? 'vazio'} -> ${c.ml}`).join(', ')} (${quem})${depois ? ' conferido' : ' sem conferencia'}`);
     return { id, codigo: p.codigo, ok: true, campos };
   } catch (err) {
     const erro = explicarErro(passo, err);
